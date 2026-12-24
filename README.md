@@ -59,3 +59,7 @@ uv run vrt pipeline --symbol SSE:600036 --full --data-dir /tmp/vrt-check/data --
 - [架构](docs/ARCHITECTURE.md) · [上游审计](docs/AUDIT.md) · [进度](PROGRESS.md) · [限制](KNOWN_ISSUES.md)
 
 代码沿用 ValuationRadar 的 MIT 许可。数据授权独立于代码许可，发布前请核实所有来源的使用和再分发权。
+
+### 年报复核
+
+个股「财报」现可查看三家公司的 2025 年合并与母公司年报摘录，点击页码定位原 PDF。「估值」中选择长江电力的 fcff 可查看年度现金流估算、企业至股权价值的调整及反向增长率。仅更新本地年报证据可运行 `uv run vrt pipeline --filings-only`，这不会刷新外部行情。见[年报工作流](docs/DATA_SOURCES.md)及[模型口径](docs/VALUATION_MODELS.md)。

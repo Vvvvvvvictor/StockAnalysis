@@ -47,7 +47,7 @@ def pipeline(db, cfg, a, symbols, keys):
                     summary["datasets_stale"].append([s, k])
             ok = all(
                 report[s][k]["status"] == "FRESH"
-                for k in [PRICE, "financial_ratios"]
+                for k in (keys if len(keys) == 1 else [PRICE, "financial_ratios"])
                 if k in keys
             )
             summary["stocks_succeeded" if ok else "stocks_failed"] += 1

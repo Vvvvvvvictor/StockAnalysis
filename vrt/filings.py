@@ -1,0 +1,164 @@
+"""Reviewed disclosures. No approximations for missing line items."""
+
+import re
+from math import isclose, isfinite
+
+SCOPES = ("consolidated", "parent")
+CHECKS = {
+    "total_assets": "TOTAL_ASSETS",
+    "equity": "TOTAL_EQUITY",
+    "attributable": "PARENTNETPROFIT",
+    "profit": "net_profit",
+    "cfo": "NETCASH_OPERATE",
+    "capex": "CONSTRUCT_LONG_ASSET",
+    "pretax": "TOTAL_PROFIT",
+    "tax": "INCOME_TAX",
+}
+
+
+def normalize(report: dict) -> dict:
+    if not re.fullmatch(
+        r"https://[A-Za-z0-9.-]+/[A-Za-z0-9_./%-]+", report["url"]
+    ) or not re.fullmatch("[a-f0-9]{64}", report["sha256"]):
+        raise ValueError("invalid filing reference")
+    if not report["period"].endswith("-12-31"):
+        raise ValueError("expected calendar FY")
+    row = {k: report[k] for k in ("period", "published", "url", "sha256")}
+    row.update(unit="元", currency="CNY", pages={}, scope="separate and consolidated")
+    for scope in SCOPES:
+        row[scope] = {}
+        row["pages"][scope] = {}
+        for key, pair in report[scope].items():
+            if len(pair) not in (2, 3):
+                raise ValueError("invalid cell")
+            page, amount = pair[:2]
+            scale = pair[2] if len(pair) == 3 else report["multiplier"]
+            if (
+                type(page) != int
+                or page < 1
+                or type(amount) not in (float, int)
+                or not isfinite(amount)
+                or scale not in (1, 1000000, 100000000)
+            ):
+                raise ValueError("invalid unit or page")
+            row[scope][key] = amount * scale
+            row["pages"][scope][key] = page
+        if not {"profit", "cash", "cfo"} <= row[scope].keys():
+            raise ValueError("incomplete reviewed statement")
+    return row
+
+
+def reconcile(filing: dict, r: dict) -> dict:
+    c = filing["consolidated"]
+    conflicts = []
+    missing = []
+    for key, other in CHECKS.items():
+        if key not in c:
+            continue
+        if r.get(other) is None:
+            missing.append(other)
+        elif not isclose(c[key], r[other], abs_tol=0.01, rel_tol=0):
+            conflicts.append(other)
+    result = dict(conflicts=conflicts, missing=missing)
+    if "debt" in c:
+        result["net_debt"] = c["debt"] - c["cash"]
+    if (
+        c.get("interest_expense") is not None
+        and c["interest_expense"] > 0
+        and "pretax" in c
+    ):
+        result["interest_coverage"] = (c["pretax"] + c["interest_expense"]) / c[
+            "interest_expense"
+        ]
+    return result
+
+
+def bridge(filing: dict, wacc: float) -> dict:
+    """Operating cash flow excludes interest paid. Remove its tax shield, not interest twice."""
+    c = filing["consolidated"]
+    if c["pretax"] <= 0 or not 0 <= c["tax"] < c["pretax"]:
+        raise ValueError("无法采用有效税率")
+    tax = c["tax"] / c["pretax"]
+
+    def investments(prefix):
+        return sum(
+            c[prefix + k]
+            for k in (
+                "debt_investments",
+                "long_equity",
+                "other_equity",
+                "other_financial",
+            )
+        )
+
+    def capital(prefix):
+        return (
+            c[prefix + "equity"]
+            + c[prefix + "debt"]
+            - c[prefix + "cash"]
+            - investments(prefix)
+        )
+
+    invested = (capital("opening_") + capital("")) / 2
+    if invested <= 0:
+        raise ValueError("平均投入资本非正")
+    nopat = (
+        c["pretax"]
+        + c["interest_expense"]
+        - c["interest_income"]
+        - c["investment_income"]
+    ) * (1 - tax)
+    shield = c["interest_expense"] * tax
+    cash_interest = c["cfo_interest_received"] * (1 - tax)
+    fcff = c["cfo"] - c["capex"] - shield - cash_interest
+    return dict(
+        tax_rate=tax,
+        interest_tax_shield=shield,
+        cash_interest_after_tax=cash_interest,
+        fcff=fcff,
+        net_debt=c["debt"] - c["cash"],
+        non_operating=investments(""),
+        minority=c["minority"],
+        dividends_payable=c["payable_dividends"],
+        average_capital=invested,
+        nopat=nopat,
+        roic=nopat / invested,
+        roic_spread=nopat / invested - wacc,
+        wacc=wacc,
+    )
+
+
+def assess(data: dict, metrics: list, health: dict, config: dict, symbol: str) -> list:
+    reports = data.get("annual_filings", [])
+    periods = {r["period"]: r for r in metrics}
+    for f in reports:
+        row = periods.get(f["period"], {})
+        f["reconciliation"] = reconcile(f, row)
+        if row:
+            row["published"] = f["published"]
+        approval = config.get("fcff_filings", {}).get(symbol)
+        if not approval:
+            continue
+        if f["revision"] != approval:
+            f["blocked"] = "年报摘录版本未经模型复核"
+            continue
+        if f["reconciliation"]["missing"] or f["reconciliation"]["conflicts"]:
+            f["blocked"] = "年报与财务摘要缺项或不符"
+            continue
+        if any(
+            health[k]["status"] != "FRESH"
+            for k in [
+                "annual_filings",
+                "cash_flow_statements",
+                "income_statements",
+                "balance_sheets",
+                "financial_ratios",
+            ]
+        ):
+            f["blocked"] = "年报或复核数据未通过时效检查"
+            continue
+        try:
+            f["bridge"] = bridge(f, config["scenarios"]["BASE_CASE"]["wacc"])
+        except (KeyError, ValueError) as e:
+            f["blocked"] = "缺少可核实的现金流桥接项 " + str(e)
+    return reports

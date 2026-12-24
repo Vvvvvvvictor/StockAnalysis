@@ -20,6 +20,7 @@ datasets:
   industry_metrics: [datacenter]
   earnings_forecasts: [reports]
   announcements: [notices]
+  annual_filings: [reviewed]
 reports:
   financial_ratios: RPT_F10_FINANCE_MAINFINADATA
   income_statements: RPT_DMSK_FN_INCOME

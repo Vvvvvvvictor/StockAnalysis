@@ -1,0 +1,43 @@
+{% macro annual(x) %}
+{% set labels={
+ 'total_assets':'总资产','goodwill':'商誉','minority':'少数股东权益','equity':'所有者权益','profit':'净利润','attributable':'归母净利润',
+ 'cfo':'经营现金流净额','capex':'购建长期资产支出','cash':'期末现金及现金等价物','minority_distributions':'子公司向少数股东分配',
+ 'ordinary_dividends_declared':'应付普通股股利（当年确认）','debt':'有息债务','retained':'未分配利润','investment_receipts':'取得投资收益收现',
+ 'dividends_and_interest':'股利、利润或利息合计支出','cost_method_income':'成本法长期股权投资收益','ordinary_dividends_paid':'实际支付普通股股利',
+ 'pretax':'利润总额','tax':'所得税费用','interest_expense':'利息费用','interest_income':'利息收入','investment_income':'投资收益',
+ 'payable_dividends':'期末应付股利','debt_investments':'债权投资','long_equity':'长期股权投资','other_equity':'其他权益工具投资',
+ 'other_financial':'其他非流动金融资产','cfo_interest_received':'经营活动中利息收现'} %}
+{% for f in x.annual_filings %}
+<section class="filing">
+<h2>{{f.period[:4]}} 年报核对　<a href="{{f.url}}">原始 PDF ↗</a></h2>
+<small>首次披露 {{f.published}}　·　摘录入库 {{f.retrieved[:10]}}　·　金额已换算为人民币元</small>
+{% set rec=f.reconciliation %}
+{% if rec.conflicts or rec.missing %}<p class="warn">数值不符 {{rec.conflicts|join('、') or '无'}}　缺少对照项 {{rec.missing|join('、') or '无'}}</p>
+{% else %}<p class="accent">可比项目与财务摘要一致</p>{% endif %}
+{% if f.blocked %}<p class="warn">{{f.blocked}}</p>{% endif %}
+<div class="scroll"><table><thead><tr><th>年报科目</th><th>合并</th><th>母公司</th></tr></thead>
+<tbody>
+{% for key,label in labels.items() if key in f.parent or key in f.consolidated %}
+<tr><td>{{label}}</td>
+{% for scope in ['consolidated','parent'] %}<td>
+{% if key in f[scope] %}{% set page=f.pages[scope][key] %}
+<span title="{{f[scope][key]}} 元">{{f[scope][key]|f}}</span> <a href="{{f.url}}#page={{page}}">p.{{page}}</a>
+{% else %}<small>未摘录</small>{% endif %}
+</td>{% endfor %}</tr>
+{% endfor %}
+</tbody></table></div>
+{% if rec.net_debt is defined %}<p>净债务 {{rec.net_debt|f}} 元　{% if rec.interest_coverage is defined %}利息保障倍数 {{rec.interest_coverage|f}}×{% endif %}</p>{% endif %}
+<p>母公司未分配利润和期末现金均不能单独证明分红能力。投资收益收现还可能含其他投资回报，未核实子公司实际向母公司支付的股息。</p>
+</section>
+{% else %}<p>尚无核对过的年报摘录，请查阅原始披露。</p>{% endfor %}
+{% endmacro %}
+
+{% macro bridge(b) %}
+<h3>经营现金流到股权价值 · 年度参考口径</h3>
+<p>ROIC 估计 {{b.roic|f(true)}}　WACC {{b.wacc|f(true)}}　差额 {{'%.2f'|format(100*b.roic_spread)}} 个百分点</p>
+<div class="scroll"><table><tbody>
+{% for key,label in [('nopat','估计税后经营利润'),('average_capital','平均投入资本'),('interest_tax_shield','扣减 · 估算利息税盾'),('cash_interest_after_tax','扣减 · 经营现金流中税后利息收现'),('fcff','扣除资本开支与以上两项后的 FCFF'),('net_debt','企业价值减 · 净债务'),('non_operating','加 · 四类投资账面价值'),('minority','减 · 少数股东权益账面价值'),('dividends_payable','减 · 期末应付股利')] %}
+<tr><td>{{label}}</td><td>{{b[key]|f}} 元</td></tr>
+{% endfor %}</tbody></table></div>
+<p>有效税率 {{b.tax_rate|f(true)}}。假设利息支出在筹资活动列报，经营现金流中仅调减税盾。投资与少数股东权益实际价值可能偏离账面值。</p>
+{% endmacro %}

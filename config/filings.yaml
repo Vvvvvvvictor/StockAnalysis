@@ -1,0 +1,97 @@
+# Reviewed annual disclosures. Each pair is [PDF page (one-based), amount in source units].
+SZSE:000915:
+  - period: '2025-12-31'
+    published: '2026-04-24'
+    url: https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-04-24/b2e16407-1a96-4b48-abd6-fcd85a311353.PDF
+    sha256: 55cb1fe4c47d5e936a6c2dc3773206c4a3557bd359c1e56bf63172a108153808
+    multiplier: 1
+    consolidated:
+      total_assets: [46, 4998195049.68]
+      goodwill: [46, 26133365.56]
+      minority: [47, 1489838071.75]
+      equity: [48, 4350742960.72]
+      profit: [51, 1028547308.77]
+      attributable: [51, 535082160.59]
+      cfo: [53, 1271522660.70]
+      capex: [53, 48320939.39]
+      cash: [53, 1998585567.37]
+      minority_distributions: [53, 504412474.00]
+      ordinary_dividends_declared: [101, 585828712.50]
+      debt: [14, 0]  # Explicit statement 无有息负债
+    parent:
+      retained: [50, 863871958.49]
+      profit: [52, 577425240.06]
+      cfo: [54, 35744552.35]
+      investment_receipts: [54, 550633416.21]
+      capex: [54, 40327.86]
+      dividends_and_interest: [54, 585828712.50]
+      cash: [54, 929196715.94]
+      cost_method_income: [125, 549587526.00]
+SSE:600900:
+  - period: '2025-12-31'
+    published: '2026-04-30'
+    url: https://static.cninfo.com.cn/finalpage/2026-04-30/1225262036.PDF
+    sha256: aa0cdb92e3aad81b1e6454594a64cacbcfeb9013b10dd31f47a93a94e7a70f91
+    multiplier: 1
+    consolidated:
+      debt: [70, 2891.61, 100000000]
+      opening_debt: [70, 2982.78, 100000000]
+      debt_investments: [80, 1139012015.88]
+      long_equity: [80, 74936308441.59]
+      other_equity: [80, 4524103815.98]
+      other_financial: [80, 3288159400.78]
+      opening_debt_investments: [80, 1016091728.01]
+      opening_long_equity: [80, 73319357743.59]
+      opening_other_equity: [80, 3914542906.75]
+      opening_other_financial: [80, 1881358777.49]
+      total_assets: [81, 559208340046.84]
+      goodwill: [81, 1116546264.67]
+      payable_dividends: [81, 5210727780.39]
+      minority: [82, 12022650677.73]
+      equity: [82, 233360661317.65]
+      opening_equity: [82, 222084093713.76]
+      interest_expense: [84, 9508718717.67]
+      interest_income: [84, 148748619.61]
+      investment_income: [84, 4958543639.59]
+      pretax: [85, 41739840157.92]
+      tax: [85, 6790569270.37]
+      profit: [85, 34949270887.55]
+      attributable: [85, 34502809176.39]
+      cfo: [88, 60562925570.41]
+      capex: [88, 18488466859.29]
+      minority_distributions: [88, 649469714.09]
+      cash: [89, 4534864386.02]
+      opening_cash: [89, 6525546969.61]
+      ordinary_dividends_declared: [185, 23073529306.19]
+      cfo_interest_received: [191, 148723398.28]
+    parent:
+      retained: [84, 53110599094.67]
+      profit: [87, 31895893653.80]
+      cfo: [89, 16245054948.04]
+      investment_receipts: [89, 15971302007.70]
+      capex: [89, 5045985994.90]
+      dividends_and_interest: [89, 27230793705.42]
+      cash: [90, 833553521.56]
+      cost_method_income: [257, 19609321300.28]
+SSE:600036:
+  - period: '2025-12-31'
+    published: '2026-03-28'
+    url: https://pdf.dfcfw.com/pdf/H2_AN202603271820811738_1.pdf
+    sha256: abe612a273468072b176dd51ea460c1e1596f8ca729cbc6db3fa28ba9a57ea79
+    multiplier: 1000000
+    consolidated:
+      total_assets: [127, 13070523]
+      goodwill: [127, 9954]
+      minority: [128, 8024]
+      equity: [128, 1280899]
+      profit: [131, 151126]
+      attributable: [131, 150181]
+      cfo: [135, 451457]
+      cash: [136, 709822]
+    parent:
+      retained: [130, 591919]
+      profit: [133, 136184]
+      cfo: [137, 408485]
+      investment_receipts: [137, 114118]
+      cash: [138, 634300]
+      ordinary_dividends_paid: [138, 50440]

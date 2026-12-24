@@ -54,6 +54,7 @@ def configure(folder: Path) -> dict:
             }
     if not stocks:
         raise ValueError("empty watchlist")
+    cfg["providers"]["filings"] = cfg.get("filings", {})
     cfg["stocks"] = stocks
     return cfg
 

@@ -8,6 +8,7 @@ from statistics import median
 import requests
 import yaml
 
+from .filings import normalize
 from .store import CN, ROOT, dump, now, rows, save
 
 PRICE = "daily_prices"
@@ -51,6 +52,12 @@ def freshness(k, r, at, policy):
     if not r:
         return "MISSING"
     d = date.fromisoformat(at[:10])
+    if k == "annual_filings":
+        return (
+            "FRESH"
+            if (d - date.fromisoformat(r["period"])).days <= policy["annual_days"]
+            else "STALE"
+        )
     if k == PRICE:
         expected = session(at[:10], datetime.fromisoformat(at).hour >= 15)
         return "FRESH" if r["period"] >= expected else "STALE"
@@ -103,6 +110,11 @@ class Provider:
     def fetch(self, p, k, s, old, full) -> list:
         ex, code = s.split(":")
         sh = ex == "SSE"
+        if k == "annual_filings" and p == "reviewed":
+            items = [normalize(f) for f in self.cfg["filings"].get(s, [])]
+            if len({f["period"] for f in items}) != len(items):
+                raise ValueError("duplicate annual filing")
+            return sorted(items, key=lambda f: f["period"], reverse=True)
         url = self.cfg["providers"][p]
         if k == PRICE and p in ("tencent", "eastmoney"):
             if p == "tencent":
@@ -312,6 +324,7 @@ class Provider:
         success = last["success_at"] if last else None
         if (
             not full
+            and k != "annual_filings"
             and last
             and last["status"] == "SUCCESS"
             and (
@@ -368,7 +381,8 @@ class Provider:
                     else "INVALID"
                 )
                 errors.append(p + " " + type(e).__name__)
-                self.fail[p] += 1
+                if isinstance(e, requests.RequestException):
+                    self.fail[p] += 1
         with db:
             if status == "SUCCESS":
                 save(db, s, k, p, items, at)

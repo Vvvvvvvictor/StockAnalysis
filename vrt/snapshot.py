@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 from jsonschema import validate
 
+from .filings import assess
 from .models import VERSION, evaluate, metrics
 from .providers import PRICE, quality
 from .store import digest, dump, now, rows
@@ -76,8 +77,9 @@ def create(db, cfg, s):
     data = {k: rows(db, s, k, at) for k in cfg["providers"]["datasets"]}
     q = {k: quality(db, s, k, at, cfg["data_quality"]) for k in data}
     quote = next(iter(data[PRICE]), {})
-    models, grids, rev = evaluate(c, data, q, conf, at)
     fin = metrics(data)
+    filings = assess(data, fin, q, conf, s)
+    models, grids, rev = evaluate(c, data, q, conf, at)
     annual = next((r for r in fin if r["period"].endswith("12-31")), None)
     if (
         annual
@@ -157,22 +159,32 @@ def create(db, cfg, s):
     warnings = [k + " " + v["status"] for k, v in q.items() if v["status"] != "FRESH"]
     if q["income_statements"].get("discrepancy"):
         warnings.append(q["income_statements"]["discrepancy"])
+    for f in filings:
+        if f["reconciliation"]["conflicts"]:
+            warnings.append(f["period"] + " 年报与摘要不一致，详见财报")
+        if f.get("blocked"):
+            warnings.append(f["blocked"])
     warnings += [
-        "缺少母公司可支配现金、子公司上划和独立报表。合并现金不能证明分红能力。",
+        "母公司现金等价物不等于可分配现金。投资收益收现不等于子公司上划股息，仍需单独核实。"
+        if filings
+        else "缺少母公司独立报表与现金传递证据。",
         "估值仅供研究，参数未经校准，未作投资建议。",
     ]
     params = dict(
         source=conf["source"],
         scenarios=conf["scenarios"],
         overrides=conf["overrides"].get(s, {}),
+        fcff_approval=conf.get("fcff_filings", {}).get(s),
     )
     sources = list(
         dict.fromkeys(
             cfg["providers"]["providers"][a["provider"]]
             for a in q.values()
-            if a.get("success_at") and a.get("provider")
+            if a.get("success_at")
+            and a.get("provider") in cfg["providers"]["providers"]
         )
     )
+    sources.extend(f["url"] for f in filings)
     sources.append(
         "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=" + s.split(":")[1]
     )
@@ -190,6 +202,7 @@ def create(db, cfg, s):
                 "cash_flow_statements",
             ]
         },
+        annual_filings=filings,
         financial_metrics=fin,
         dividends=dividends,
         industry_data=data["industry_metrics"],
@@ -260,6 +273,10 @@ def create(db, cfg, s):
                     and category not in h["changes"]
                 ):
                     h["changes"].append(category)
+        if [r["revision"] for r in previous.get("annual_filings", [])] != [
+            r["revision"] for r in filings
+        ]:
+            h["changes"].append("annual_filing")
         if previous["industry_data"] != x["industry_data"]:
             h["changes"].append("industry")
         if previous["macro_data"] != x["macro_data"]:

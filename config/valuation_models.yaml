@@ -11,3 +11,6 @@ scenarios:
   BASE_CASE: {growth: 0.03, pe: 16, ke: 0.10, g: 0.02, wacc: 0.09}
   BULL_CASE: {growth: 0.08, pe: 20, ke: 0.09, g: 0.03, wacc: 0.08}
 overrides: {}
+# Explicit opt-in by normalized disclosure revision. Only for the dated reference model.
+fcff_filings:
+  SSE:600900: 478fbe4c7782e4b19dc7f5d77a03d3178a08986c41d5de4b5cd9d1b786ca99aa

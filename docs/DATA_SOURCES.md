@@ -20,3 +20,11 @@
 日历采用 exchange_calendars XSHG，补充 [2027 年上交所休市日](https://www.sse.com.cn/disclosure/dealinstruc/closed/)。若超出范围，升级依赖或按公告补充 config/xshg.yaml 的月日区间，周末自动排除。行情基于最近已收盘交易日。公告日距离和报告期距离共同约束季报，三季报单独放宽跨年窗口，年报另设 490 天门限。其他数据各有 YAML 阈值。失败时 retained 表明是否保留旧值，freshness 单列，status 表示最近尝试或有效数据新鲜度。启用的主估值只依赖行情、指标及模型所需文件。其他模块失败标记降级。检查 data_quality_report.json，再按 symbol 重试。现金流等不同报表可独立缺失，缺失不插值。
 
 增加来源需更新 config/providers.yaml 和 vrt/providers.py 的 fetch，返回新到旧且每期唯一的记录，带 period、published、口径、单位、币种。新增模型需在 models.py 增加公式、适用性、所需参数与测试，同时校准 app.js 的临时计算，提升 VERSION。数据契约变化需升级 snapshot.py schema 并规划迁移。重算不会改写原研究时点。
+
+## 年报证据与版本
+
+config/filings.yaml 是人工核读的年报摘录，按股票、期间、合并与母公司区分。每个值依次为 PDF 物理页号、原始金额及可选的单位倍率。已核读[华特达因](https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-04-24/b2e16407-1a96-4b48-abd6-fcd85a311353.PDF)、[长江电力](https://static.cninfo.com.cn/finalpage/2026-04-30/1225262036.PDF)、[招商银行](https://pdf.dfcfw.com/pdf/H2_AN202603271820811738_1.pdf) 2025 年报。华特达因年末无有息负债有第 14 页的明确文字依据。招商银行以百万元列报，长江电力合并有息债务表以亿元列报。原 PDF 不进 Git。
+
+下载对应 PDF 后用 Poppler 的 pdftotext 与 `uv run python scripts/verify_filing.py SSE:600900 2025-12-31 /path/to/file.pdf` 核对文件摘要和页内数字。程序无法判断列归属、科目、单位与会计性质，这些必须人工核读。年报重述时替换该期间摘录与 SHA-256，重跑校验及入库，旧值留在 records。新增年度追加同代号条目。日常 pipeline 只读本地摘录，不自动抓取或解析新 PDF。仅更新摘录可执行 `uv run vrt pipeline --filings-only`。记录的首次披露日与各报表源最晚日期分开显示，回溯查询仍受实际入库时间限制。
+
+启用自动参考模型需复核各项口径后在 valuation_models.yaml 的 fcff_filings 显式配置该条规范化记录的 revision。revision 覆盖 URL、文档摘要、数值、期间与页码。字段变更、过期、缺失或跨表金额不符会停用自动桥接。母公司投资收益收现、成本法投资收益、筹资现金支出与实际股息分别列示。

@@ -4,9 +4,9 @@ from datetime import date
 from math import isfinite
 from statistics import median
 
-VERSION = "1.0"
+VERSION = "1.1"
 FORMULA = {
-    "fcff": "(Σ PV(FCFF) + PV(TV) − net debt + non-operating assets − minority) / shares",
+    "fcff": "(Σ PV(FCFF) + PV(TV) − net debt + non-operating assets − minority − 已确认应付股利调整) / shares",
     "fcfe": "(Σ PV(FCFE) + PV(TV)) / shares",
     "ddm": "Σ PV(DPS) + PV(TV)",
     "pb_roe": "BVPS × (ROE − g) / (Ke − g)",
@@ -62,7 +62,12 @@ def calculate(model: str, p: dict) -> dict:
         value = out["total"]
         if model == "fcff":
             out["enterprise"] = value
-            value += p["non_operating"] - p["net_debt"] - p["minority"]
+            value += (
+                p["non_operating"]
+                - p["net_debt"]
+                - p["minority"]
+                - p.get("dividends_payable", 0)
+            )
         if model != "ddm":
             out["equity"] = value
             value /= positive(p["shares"])
@@ -111,7 +116,10 @@ def reverse(model, p, price):
         return (
             d["total"]
             + (
-                q["non_operating"] - q["net_debt"] - q["minority"]
+                q["non_operating"]
+                - q["net_debt"]
+                - q["minority"]
+                - q.get("dividends_payable", 0)
                 if model == "fcff"
                 else 0
             )
@@ -172,6 +180,7 @@ def metrics(data: dict) -> list:
             )
 
         r["fcf"] = diff("NETCASH_OPERATE", "CONSTRUCT_LONG_ASSET")
+        r["latest_source_date"] = r["published"]
         r["nonrecurring"] = diff("PARENTNETPROFIT", "KCFJCXSYJLR")
         r["operating_margin"] = ratio(
             r.get("OPERATE_PROFIT"), r.get("TOTALOPERATEREVE")
@@ -256,6 +265,39 @@ def evaluate(company, data, health, config, at):
             if latest["TOTAL_SHARE"] != shares:
                 raise ValueError("股本变动待复核")
             base = dict(shares=shares)
+            if m == "fcff" and not config["overrides"].get(s, {}).get(m):
+                filing = next(iter(data.get("annual_filings", [])), None)
+                if not filing or not filing.get("bridge"):
+                    raise ValueError(
+                        (filing or {}).get(
+                            "blocked", "缺少经复核的年度 FCFF 及权益调整依据"
+                        )
+                    )
+                if (
+                    filing["period"] != annual[0]["period"]
+                    or annual[0]["TOTAL_SHARE"] != shares
+                ):
+                    raise ValueError("年报期间或股本不一致")
+                base.update(
+                    {
+                        k: filing["bridge"][k]
+                        for k in (
+                            "fcff",
+                            "net_debt",
+                            "non_operating",
+                            "minority",
+                            "dividends_payable",
+                        )
+                    }
+                )
+                base.update(
+                    period=filing["period"],
+                    source=filing["url"],
+                    document=filing["sha256"],
+                )
+                result["basis"] = (
+                    "年报基准日参考情景。经营现金流已剔除估算利息税盾和税后利息收现，投资资产和少数权益按账面值近似，未滚动至当前交易日。"
+                )
             if m == "forward_pe":
                 if annual[0]["TOTAL_SHARE"] != shares:
                     raise ValueError("年报后股本变动待复核")

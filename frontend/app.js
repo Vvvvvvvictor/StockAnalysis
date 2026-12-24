@@ -72,7 +72,7 @@ if($('#model')){
    let html='<table><tr><th>'+g.y+' ↓</th>'+xs.map(v=>'<th>'+v.toFixed(3)+'</th>').join('')+'</tr>'
    g.ys.forEach((_,j)=>{
     const y=b*(8+j)/10
-    html+='<tr><td>'+y.toFixed(3)+'</td>'
+    html+='<tr><th scope="row">'+y.toFixed(3)+'</th>'
     xs.forEach(x=>{
      let v=x*y
      if(g.x==='revenue_growth')v=p.revenue*(1+x)*y/1e8
@@ -82,7 +82,7 @@ if($('#model')){
       let cf=p[key],pv=0,stages=p.stages||Array(5).fill(p.growth)
       stages.forEach((rate,i)=>{cf*=1+rate;pv+=cf/(1+y)**(i+1)})
       v=pv+cf*(p.exit_multiple??((1+x)/(y-x)))/(1+y)**stages.length
-      if(key==='fcff')v+=p.non_operating-p.net_debt-p.minority
+      if(key==='fcff')v+=p.non_operating-p.net_debt-p.minority-(p.dividends_payable??0)
       if(key!=='ddm')v/=p.shares
      }
      const ok=Number.isFinite(v)&&(g.x==='revenue_growth'?x>-1&&y<=1:v>0&&y>0&&(g.x==='g'?x>-1&&(x<y||p.exit_multiple):g.x==='roe'?y>p.g&&x>p.g:x>0))

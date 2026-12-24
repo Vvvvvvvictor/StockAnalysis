@@ -18,7 +18,7 @@ def main():
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     g = parser.add_mutually_exclusive_group()
-    for flag in ["quotes-only", "financials", "full"]:
+    for flag in ["quotes-only", "financials", "full", "filings-only"]:
         g.add_argument("--" + flag, action="store_true")
     a = parser.parse_args()
     cfg = configure(a.config)
@@ -28,7 +28,9 @@ def main():
     keys = [
         k
         for k in cfg["providers"]["datasets"]
-        if (not a.quotes_only or k == PRICE) and (not a.financials or k != PRICE)
+        if (not a.filings_only or k == "annual_filings")
+        and (not a.quotes_only or k == PRICE)
+        and (not a.financials or k != PRICE)
     ]
     if a.dry_run:
         print(dump([a.cmd, symbols, keys]))

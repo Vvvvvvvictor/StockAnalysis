@@ -1,5 +1,6 @@
 """Run against a generated directory mounted under a repository subpath."""
 
+import json
 import sys
 import threading
 from functools import partial
@@ -44,7 +45,25 @@ def smoke(site):
             assert folder.name in page.url
             if "--live" in sys.argv:
                 assert page.locator("#value svg").count()
+            snapshot = json.loads((folder / "research.json").read_text())
             original = page.locator("#model").input_value()
+            if snapshot.get("annual_filings"):
+                page.click('nav a[href="#finance"]')
+                page.locator(".filing").first.wait_for()
+                assert "母公司" in page.locator(".filing").first.inner_text()
+                assert page.locator('.filing a[href*="#page="]').count()
+                page.click('nav a[href="#value"]')
+            if "fcff" in snapshot["reverse_valuation"]:
+                page.select_option("#model", label="fcff")
+                grid = page.locator('.model[data-id="fcff"] .grid')
+                expected = snapshot["sensitivity_analysis"]["fcff"]["values"]
+                cells = grid.locator("td").all_inner_texts()
+                for i, row in enumerate(expected):
+                    for j, price in enumerate(row):
+                        assert cells[i * 5 + j] == (
+                            f"{price:.2f}" if price is not None else "无效"
+                        )
+                page.select_option("#model", label=original)
             if page.locator("#model option").count() > 1:
                 page.select_option("#model", index=1)
                 page.select_option("#model", label=original)
