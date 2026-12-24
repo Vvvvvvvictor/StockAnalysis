@@ -5,7 +5,7 @@ from .providers import Provider, PRICE, quality
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("cmd", choices="init update doctor".split())
+    parser.add_argument("cmd", choices="init update doctor valuate".split())
     parser.add_argument("--config", type=Path, default=ROOT / "config")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data")
     parser.add_argument("--symbol")
@@ -30,6 +30,13 @@ def main():
     db = connect(a.data_dir, cfg)
     provider = Provider(cfg["providers"])
     if a.cmd == "init":
+        return
+    if a.cmd == "valuate":
+        from .snapshot import create
+
+        with db:
+            for s in symbols:
+                print(dump(create(db, cfg, s)))
         return
     for s in symbols:
         for k in keys:
