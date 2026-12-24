@@ -1,0 +1,110 @@
+name: VRT Pages
+on:
+  schedule:
+    - cron: '35 9 * * *'
+  workflow_dispatch:
+    inputs:
+      symbol:
+        description: 'Optional exchange:symbol'
+        type: string
+      full:
+        type: boolean
+        default: false
+      local:
+        description: 'Deploy validated static files from vrt-site branch'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: vrt-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref_name == github.event.repository.default_branch && vars.VRT_PUBLISH == 'yes'
+    runs-on: ${{ vars.VRT_RUNNER || 'ubuntu-latest' }}
+    outputs:
+      publish: ${{ steps.calendar.outputs.publish }}
+    env:
+      VRT_PUBLIC_URL: ${{ vars.VRT_PUBLIC_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.11'
+      - run: uv sync --locked
+      - id: calendar
+        run: |
+          uv run python - <<'PY' >> "$GITHUB_OUTPUT"
+          import os
+          from vrt.providers import session,now
+          today=now()[:10]
+          ok=os.environ['GITHUB_EVENT_NAME']!='schedule' or session(today)==today
+          print('publish='+str(ok).lower())
+          PY
+      - if: steps.calendar.outputs.publish == 'true' && !inputs.local
+        env:
+          GH_TOKEN: ${{ secrets.VRT_DATA_TOKEN }}
+          DATA_REPO: ${{ vars.VRT_DATA_REPO }}
+        run: |
+          test -n "$DATA_REPO"
+          test "$(gh api "repos/$DATA_REPO" --jq .private)" = true
+      - uses: actions/checkout@v4
+        if: steps.calendar.outputs.publish == 'true' && !inputs.local
+        with:
+          repository: ${{ vars.VRT_DATA_REPO }}
+          token: ${{ secrets.VRT_DATA_TOKEN }}
+          path: history
+      - if: steps.calendar.outputs.publish == 'true' && !inputs.local
+        env:
+          SYMBOL: ${{ inputs.symbol }}
+          FULL: ${{ inputs.full }}
+        run: |
+          uv run vrt init
+          uv run python scripts/archive.py restore data/vrt.sqlite history
+          args=()
+          if [ -n "$SYMBOL" ]; then args+=(--symbol "$SYMBOL"); fi
+          if [ "$FULL" = true ]; then args+=(--full); fi
+          uv run vrt pipeline "${args[@]}"
+          uv run python scripts/archive.py save data/vrt.sqlite history
+          git -C history config user.name vrt-actions
+          git -C history config user.email vrt-actions@users.noreply.github.com
+          git -C history add 'batch-*.json.gz'
+          git -C history commit -m "VRT $GITHUB_RUN_ID"
+          git -C history push
+      - uses: actions/checkout@v4
+        if: steps.calendar.outputs.publish == 'true' && inputs.local
+        with:
+          ref: vrt-site
+          path: local-site
+          persist-credentials: false
+      - if: steps.calendar.outputs.publish == 'true'
+        run: |
+          if [ -d local-site ]; then
+            mkdir site
+            git -C local-site archive HEAD | tar -x -C site
+          fi
+          uv run python scripts/gate.py site
+          uv run playwright install chromium --only-shell
+          uv run python tests/browser.py site
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.calendar.outputs.publish == 'true'
+        with:
+          path: site
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v4
+      - if: always()
+        run: echo "Pages · ${{ steps.publish.outcome }}" >> "$GITHUB_STEP_SUMMARY"

@@ -1,13 +1,14 @@
 import argparse
-from .store import ROOT, Path, configure, connect, now, dump
-from .providers import Provider, PRICE, quality
+
+from .providers import PRICE, quality
+from .store import ROOT, Path, configure, connect, dump, now
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
         "cmd",
-        choices="init update doctor valuate build serve export prompt research serve-api".split(),
+        choices="init pipeline update doctor valuate build serve export prompt research serve-api".split(),
     )
     parser.add_argument("--config", type=Path, default=ROOT / "config")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data")
@@ -33,14 +34,15 @@ def main():
         print(dump([a.cmd, symbols, keys]))
         return
     if a.cmd == "serve":
-        from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
         from functools import partial
+        from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
         ThreadingHTTPServer(
             ("127.0.0.1", a.port), partial(SimpleHTTPRequestHandler, directory=a.site)
         ).serve_forever()
     if a.cmd == "serve-api":
         import uvicorn
+
         from plugins.llm.api import server
 
         uvicorn.run(
@@ -51,11 +53,15 @@ def main():
         )
         return
     db = connect(a.data_dir, cfg)
-    provider = Provider(cfg["providers"])
+    if a.cmd in ("pipeline", "update"):
+        from .pipeline import pipeline
+
+        return pipeline(db, cfg, a, symbols, keys)
     if a.cmd in ("prompt", "research"):
         if not a.symbol:
             parser.error("--symbol required")
-        from plugins.llm.service import research, prompt
+        from plugins.llm.service import prompt, research
+
         from .snapshot import load
 
         x = load(db, a.symbol)
@@ -89,6 +95,4 @@ def main():
         return
     for s in symbols:
         for k in keys:
-            if a.cmd == "update":
-                provider.update(db, s, k, a.full)
             print(dump(quality(db, s, k, now(), cfg["data_quality"])), flush=True)

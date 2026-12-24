@@ -1,5 +1,6 @@
 import pytest
-from vrt.models import calculate, reverse, scan, metrics
+
+from vrt.models import calculate, metrics, reverse, scan
 
 P = dict(
     fcfe=10,

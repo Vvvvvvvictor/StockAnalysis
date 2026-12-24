@@ -1,6 +1,8 @@
-import pytest, requests
-from vrt.store import ROOT, configure, connect, rows, now, dump
-from vrt.providers import Provider, PRICE, quality, session
+import pytest
+import requests
+
+from vrt.providers import PRICE, Provider, quality, session
+from vrt.store import ROOT, configure, connect, dump, now, rows
 
 
 def test_retention(tmp_path, monkeypatch):

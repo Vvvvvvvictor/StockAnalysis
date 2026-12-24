@@ -1,8 +1,11 @@
+import time
+from collections import Counter
 from datetime import date, datetime, timedelta
 from functools import lru_cache
-import time, requests
-from collections import Counter
-from .store import CN, now, rows, save, dump
+
+import requests
+
+from .store import CN, dump, now, rows, save
 
 PRICE = "daily_prices"
 FIELDS = {

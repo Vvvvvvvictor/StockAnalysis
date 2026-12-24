@@ -1,9 +1,11 @@
 """Run against a generated directory mounted under a repository subpath."""
 
-import sys, threading
+import sys
+import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
 from playwright.sync_api import sync_playwright
 
 

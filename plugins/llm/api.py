@@ -1,11 +1,17 @@
-import json, os, time, secrets
+import json
+import os
+import secrets
+import time
 from collections import deque
+
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
-from .service import TASKS, research
+
 from vrt.snapshot import check
+
+from .service import TASKS, research
 
 
 def server(cfg, data, site):
