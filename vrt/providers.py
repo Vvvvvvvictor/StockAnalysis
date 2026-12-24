@@ -13,6 +13,9 @@ from .store import CN, ROOT, dump, now, rows, save
 
 PRICE = "daily_prices"
 FIELDS = {
+    "balance_details": "GOODWILL MINORITY_EQUITY TOTAL_PARENT_EQUITY TOTAL_CURRENT_ASSETS TOTAL_CURRENT_LIAB SHORT_LOAN LONG_LOAN BOND_PAYABLE LEASE_LIAB NONCURRENT_LIAB_1YEAR",
+    "income_details": "NETPROFIT MINORITY_INTEREST FE_INTEREST_EXPENSE FE_INTEREST_INCOME RESEARCH_EXPENSE",
+    "cash_details": "END_CCE BEGIN_CCE RECEIVE_LOAN_CASH PAY_DEBT_CASH SUBSIDIARY_PAY_DIVIDEND RECEIVE_INVEST_INCOME",
     "financial_ratios": "EPSJB EPSKCJB BPS TOTALOPERATEREVE MLR PARENTNETPROFIT KCFJCXSYJLR ROEJQ ZZCJLL XSJLL XSMLL LD ZCFZL TOTAL_SHARE INTEREST_COVERAGE_RATIO NON_PERFORMING_LOAN",
     "balance_sheets": "TOTAL_ASSETS TOTAL_LIABILITIES TOTAL_EQUITY MONETARYFUNDS ACCOUNTS_RECE INVENTORY",
     "income_statements": "INDUSTRY_CODE INDUSTRY_NAME TOTAL_OPERATE_INCOME OPERATE_PROFIT PARENT_NETPROFIT DEDUCT_PARENT_NETPROFIT TOTAL_PROFIT INCOME_TAX",
@@ -265,8 +268,15 @@ class Provider:
         if macro and self.macro:
             return self.macro
         key = "SOLAR_DATE" if macro else "REPORT_DATE"
+        report = self.cfg["reports"][k]
+        detailed = isinstance(report, dict)
+        if detailed:
+            kind = self.cfg["types"][s]
+            if kind in ("insurance", "etf"):
+                raise NotImplementedError
+            report = report["bank" if kind == "bank" else "general"]
         params = dict(
-            reportName=self.cfg["reports"][k],
+            reportName=report,
             columns="ALL",
             sortColumns=key,
             sortTypes=-1,
@@ -274,9 +284,17 @@ class Provider:
         )
         if not macro:
             params["filter"] = f'(SECURITY_CODE="{code}")'
+        if detailed:
+            secucode = code + (".SH" if sh else ".SZ")
+            params["filter"] = f'(SECUCODE="{secucode}")'
         if old and not full and not macro:
             params["pageSize"] = 2
-        raw = self.get(url, **params).json()["result"]["data"]
+        response = self.get(url, **params).json()
+        if not response.get("result"):
+            if response.get("message") == "返回数据为空":
+                raise MissingData
+            raise ValueError("invalid report response")
+        raw = response["result"]["data"]
         out = []
         for a in raw:
             if not macro and (
@@ -285,6 +303,13 @@ class Provider:
             ):
                 raise ValueError("identity")
             values = {f: a.get(f) for f in FIELDS[k].split()}
+            if detailed:
+                if a["CURRENCY"] != "CNY" or (self.cfg["types"][s] == "bank") != (
+                    a["ORG_TYPE"] == "银行"
+                ):
+                    raise ValueError("report scope mismatch")
+                if not any(v is not None for v in values.values()) and out:
+                    continue
             if not any(isinstance(v, (float, int)) for v in values.values()):
                 raise ValueError("empty")
             period = a[key][:10]
@@ -304,8 +329,9 @@ class Provider:
                     else "issuer"
                     if k == "dividends"
                     else "consolidated",
-                    unit="%" if macro else "CNY / 股 / %",
+                    unit="元" if detailed else "%" if macro else "CNY / 股 / %",
                     updated=a.get("UPDATE_DATE"),
+                    **({"report": report} if detailed else {}),
                 )
             )
         if macro:

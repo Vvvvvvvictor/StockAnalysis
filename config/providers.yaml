@@ -21,7 +21,13 @@ datasets:
   earnings_forecasts: [reports]
   announcements: [notices]
   annual_filings: [reviewed]
+  balance_details: [datacenter]
+  income_details: [datacenter]
+  cash_details: [datacenter]
 reports:
+  balance_details: {general: RPT_F10_FINANCE_GBALANCE, bank: RPT_F10_FINANCE_BBALANCE}
+  income_details: {general: RPT_F10_FINANCE_GINCOME, bank: RPT_F10_FINANCE_BINCOME}
+  cash_details: {general: RPT_F10_FINANCE_GCASHFLOW, bank: RPT_F10_FINANCE_BCASHFLOW}
   financial_ratios: RPT_F10_FINANCE_MAINFINADATA
   income_statements: RPT_DMSK_FN_INCOME
   balance_sheets: RPT_DMSK_FN_BALANCE

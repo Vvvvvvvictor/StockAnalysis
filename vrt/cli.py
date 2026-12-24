@@ -20,15 +20,19 @@ def main():
     g = parser.add_mutually_exclusive_group()
     for flag in ["quotes-only", "financials", "full", "filings-only"]:
         g.add_argument("--" + flag, action="store_true")
+    g.add_argument("--dataset", action="append", help="更新指定数据集，可重复")
     a = parser.parse_args()
     cfg = configure(a.config)
     if a.symbol and a.symbol not in cfg["stocks"]:
         parser.error("unknown symbol")
     symbols = [a.symbol] if a.symbol else list(cfg["stocks"])
+    if a.dataset and set(a.dataset) - cfg["providers"]["datasets"].keys():
+        parser.error("unknown dataset")
     keys = [
         k
         for k in cfg["providers"]["datasets"]
-        if (not a.filings_only or k == "annual_filings")
+        if (not a.dataset or k in a.dataset)
+        and (not a.filings_only or k == "annual_filings")
         and (not a.quotes_only or k == PRICE)
         and (not a.financials or k != PRICE)
     ]

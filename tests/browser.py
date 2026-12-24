@@ -52,6 +52,21 @@ def smoke(site):
                 page.locator(".filing").first.wait_for()
                 assert "母公司" in page.locator(".filing").first.inner_text()
                 assert page.locator('.filing a[href*="#page="]').count()
+                if "--live" in sys.argv:
+                    for freq in ["quarter", "ttm"]:
+                        page.select_option("#frequency", value=freq)
+                        page.select_option("#series", value="TOTALOPERATEREVE")
+                        data = [
+                            r
+                            for r in snapshot["financial_metrics"]
+                            if r.get("TOTALOPERATEREVE_" + freq) is not None
+                        ]
+                        bars = page.locator("#finance .chart rect")
+                        assert bars.count() == len(data) > 0
+                        assert (
+                            data[0]["period"]
+                            in bars.last.locator("title").text_content()
+                        )
                 page.click('nav a[href="#value"]')
             if "fcff" in snapshot["reverse_valuation"]:
                 page.select_option("#model", label="fcff")

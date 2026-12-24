@@ -163,8 +163,11 @@ def metrics(data: dict) -> list:
         "balance_sheets",
         "income_statements",
         "cash_flow_statements",
+        "income_details",
+        "cash_details",
+        "balance_details",
     ):
-        for r in data[k]:
+        for r in data.get(k, []):
             a = periods.setdefault(r["period"], {"period": r["period"]})
             a.update({key: v for key, v in r.items() if key.isupper()})
             a["published"] = max(a.get("published", ""), r["published"])
@@ -179,6 +182,16 @@ def metrics(data: dict) -> list:
                 r[x] - r[y] if r.get(x) is not None and r.get(y) is not None else None
             )
 
+        r["current_ratio"] = ratio(
+            r.get("TOTAL_CURRENT_ASSETS"), r.get("TOTAL_CURRENT_LIAB")
+        )
+        r["net_borrowing_cash"] = diff("RECEIVE_LOAN_CASH", "PAY_DEBT_CASH")
+        if (
+            r.get("FE_INTEREST_EXPENSE") is not None
+            and r["FE_INTEREST_EXPENSE"] > 0
+            and r.get("TOTAL_PROFIT") is not None
+        ):
+            r["interest_coverage"] = 1 + r["TOTAL_PROFIT"] / r["FE_INTEREST_EXPENSE"]
         r["fcf"] = diff("NETCASH_OPERATE", "CONSTRUCT_LONG_ASSET")
         r["latest_source_date"] = r["published"]
         r["nonrecurring"] = diff("PARENTNETPROFIT", "KCFJCXSYJLR")
@@ -217,6 +230,29 @@ def metrics(data: dict) -> list:
                 r[f + "_ttm"] = r.get(f)
             elif all(a.get(f) is not None for a in [r, fy, prior]):
                 r[f + "_ttm"] = r[f] + fy[f] - prior[f]
+    # Flows are cumulative YTD. Require the immediately preceding quarter in this FY.
+    offsets = {"03-31": None, "06-30": "03-31", "09-30": "06-30", "12-31": "09-30"}
+    for d, r in periods.items():
+        if d[5:] not in offsets:
+            continue
+        prior = offsets[d[5:]]
+        prev = periods.get(d[:5] + prior, {}) if prior else {}
+        for k in (
+            "PARENTNETPROFIT",
+            "TOTALOPERATEREVE",
+            "NETCASH_OPERATE",
+            "CONSTRUCT_LONG_ASSET",
+        ):
+            if r.get(k) is not None and (not prior or prev.get(k) is not None):
+                r[k + "_quarter"] = r[k] - prev[k] if prior else r[k]
+        for suffix in ("_quarter", "_ttm"):
+            if (
+                r.get("NETCASH_OPERATE" + suffix) is not None
+                and r.get("CONSTRUCT_LONG_ASSET" + suffix) is not None
+            ):
+                r["fcf" + suffix] = (
+                    r["NETCASH_OPERATE" + suffix] - r["CONSTRUCT_LONG_ASSET" + suffix]
+                )
     return [periods[d] for d in sorted(periods, reverse=True)]
 
 

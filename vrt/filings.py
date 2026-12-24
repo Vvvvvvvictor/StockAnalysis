@@ -59,7 +59,23 @@ def reconcile(filing: dict, r: dict) -> dict:
             missing.append(other)
         elif not isclose(c[key], r[other], abs_tol=0.01, rel_tol=0):
             conflicts.append(other)
-    result = dict(conflicts=conflicts, missing=missing)
+    supplemental = {
+        "goodwill": "GOODWILL",
+        "minority": "MINORITY_EQUITY",
+        "cash": "END_CCE",
+        "profit": "NETPROFIT",
+        "interest_expense": "FE_INTEREST_EXPENSE",
+        "minority_distributions": "SUBSIDIARY_PAY_DIVIDEND",
+    }
+    verified = []
+    for key, other in supplemental.items():
+        if key not in c or r.get(other) is None:
+            continue
+        if not isclose(c[key], r[other], abs_tol=0.01, rel_tol=0):
+            conflicts.append(other)
+        else:
+            verified.append(other)
+    result = dict(conflicts=conflicts, missing=missing, matched_detail_fields=verified)
     if "debt" in c:
         result["net_debt"] = c["debt"] - c["cash"]
     if (

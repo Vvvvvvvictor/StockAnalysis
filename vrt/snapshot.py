@@ -200,6 +200,9 @@ def create(db, cfg, s):
                 "income_statements",
                 "balance_sheets",
                 "cash_flow_statements",
+                "income_details",
+                "cash_details",
+                "balance_details",
             ]
         },
         annual_filings=filings,

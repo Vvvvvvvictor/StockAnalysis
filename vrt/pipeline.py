@@ -45,11 +45,11 @@ def pipeline(db, cfg, a, symbols, keys):
                     summary["provider_errors"].append([s, k, v["error"]])
                 if v["freshness"] == "STALE" or v["retained"]:
                     summary["datasets_stale"].append([s, k])
-            ok = all(
-                report[s][k]["status"] == "FRESH"
-                for k in (keys if len(keys) == 1 else [PRICE, "financial_ratios"])
-                if k in keys
-            )
+            required = set(keys) & {PRICE, "financial_ratios"}
+            if required:
+                ok = all(report[s][k]["status"] == "FRESH" for k in required)
+            else:
+                ok = any(report[s][k]["status"] == "FRESH" for k in keys)
             summary["stocks_succeeded" if ok else "stocks_failed"] += 1
         if a.cmd == "pipeline":
             with db:

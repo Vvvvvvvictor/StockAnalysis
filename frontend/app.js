@@ -28,9 +28,9 @@ function plot(el,rows,keys){
   let prev=null
   rows.forEach((r,i)=>{
    const v=r[k],a=x(i),b=y(v),width=(w-64)/rows.length*.57,c=['var(--a)','var(--gold)','#8a98ff','#8a98ff'][n]
-   if(!n&&i%Math.ceil(rows.length*44/w)===0)svg+='<text x="'+a+'" y="200" text-anchor="middle" fill="var(--muted)" font-size="10">'+(r.period||r.date).slice(0,r.period?4:10)+'</text>'
+   if(!n&&i%Math.ceil(rows.length*(r.label?75:44)/w)===0)svg+='<text x="'+a+'" y="200" text-anchor="middle" fill="var(--muted)" font-size="10">'+(r.label||(r.period||r.date).slice(0,r.period?4:10))+'</text>'
    if(!Number.isFinite(v)){prev=null;return}
-   const title='<title>'+k+' '+v.toFixed(2)+'</title>'
+   const title='<title>'+(r.period||r.date)+' '+(k==='v'?'亿元':k)+' '+v.toFixed(2)+'</title>'
    if(keys.length===1)svg+='<rect rx="3" opacity=".82" x="'+(a-width/2)+'" y="'+Math.min(b,y(0))+'" width="'+width+'" height="'+Math.abs(b-y(0))+'" fill="'+c+'">'+title+'</rect>'
    else{
     if(prev)svg+='<path stroke="'+c+'" stroke-width="2" d="M'+prev+' L'+a+' '+b+'"/>'
@@ -43,8 +43,10 @@ function plot(el,rows,keys){
 function charts(){
  for(const el of all('.chart')){
   if(!el.clientWidth)continue
-  const k=el.closest('#finance')?$('#series').value:'PARENTNETPROFIT'
-  plot(el,JSON.parse(el.dataset.series).filter(r=>r.period.endsWith('12-31')).reverse().map(r=>({period:r.period,v:r[k]==null?null:r[k]/1e8})),['v'])
+  const finance=el.closest('#finance'),freq=finance?$('#frequency').value:'year'
+  const k=finance?$('#series').value+(freq==='year'?'':'_'+freq):'PARENTNETPROFIT'
+  const rows=JSON.parse(el.dataset.series).filter(r=>freq!=='year'||r.period.endsWith('12-31')).reverse()
+  plot(el,rows.map(r=>({period:r.period,label:freq==='year'?null:r.period.slice(0,7),v:r[k]==null?null:r[k]/1e8})),['v'])
  }
  const t=$('#trend')
  if(t&&t.clientWidth){
@@ -62,7 +64,7 @@ window.onhashchange=tab;window.onresize=charts
 if($('#model')){
  const pick=()=>all('.model').forEach(d=>d.hidden=d.dataset.id!==$('#model').value)
  $('#model').oninput=pick;pick()
- $('#series').oninput=$('#range').oninput=charts
+ $('#frequency').oninput=$('#series').oninput=$('#range').oninput=charts
  for(const el of all('.grid')){
   let g=JSON.parse(el.dataset.grid),p=JSON.parse(el.dataset.params)
   el.innerHTML=g.x+'<input type="number" step="any" value="'+g.xs[2]+'">'+g.y+'<input type="number" step="any" value="'+g.ys[2]+'"><div class="scroll"></div>'

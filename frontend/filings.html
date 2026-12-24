@@ -13,7 +13,7 @@
 <small>首次披露 {{f.published}}　·　摘录入库 {{f.retrieved[:10]}}　·　金额已换算为人民币元</small>
 {% set rec=f.reconciliation %}
 {% if rec.conflicts or rec.missing %}<p class="warn">数值不符 {{rec.conflicts|join('、') or '无'}}　缺少对照项 {{rec.missing|join('、') or '无'}}</p>
-{% else %}<p class="accent">可比项目与财务摘要一致</p>{% endif %}
+{% else %}<p class="accent">可比项目与财务摘要一致　·　额外匹配 {{rec.matched_detail_fields|length}} 项明细</p>{% endif %}
 {% if f.blocked %}<p class="warn">{{f.blocked}}</p>{% endif %}
 <div class="scroll"><table><thead><tr><th>年报科目</th><th>合并</th><th>母公司</th></tr></thead>
 <tbody>
