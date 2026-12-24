@@ -1,0 +1,17 @@
+{% macro latest(x) %}
+{% set r=x.latest_quarter %}
+{% if r %}<section id="latest"><small>最新正式财报　/　{{r.period}} · {{r.quarter}}　公告 {{r.published}}　{{x.data_quality.financial_ratios.status}}</small>
+<h2>滚动十二个月 <small>合并报表 · CNY</small></h2>
+<div class="kpis">{% for key,label,pct in [('eps_ttm','EPS 估算',false),('TOTALOPERATEREVE_ttm','营收',false),('fcf_ttm','简单 FCF',false),('roic_ttm','ROIC 近似',true),('roe_ttm','ROE',true),('normalized_eps_ttm','期末股本 EPS',false),('PARENTNETPROFIT_quarter_yoy','单季归母同比',true),('PARENTNETPROFIT_yoy','累计归母同比',true)] %}<div><small>{{label}}</small><strong>{{r[key]|f(pct)}}</strong></div>{% endfor %}</div>
+<p>EPS 估算仅在股本稳定时拼接披露值，受舍入影响。期末股本 EPS 按归母利润计算。银行普通股口径另计。</p>
+{% if x.primary=='pb_roe' %}<p>模型多年 ROE 中位数 {{x.valuation_scenarios.BASE_CASE.inputs.roe|f(true)}}</p>{% endif %}
+{% for f in x.quarterly_filings if f.period==r.period %}<details><summary>原始报告核对 · 母公司与合并报表</summary><a href="{{f.url}}">PDF ↗</a><p>母公司现金 {{f.parent.cash|f}} · 未分配利润 {{f.parent.retained|f}} · 投资收益收现 {{f.parent.investment_receipts|f}}。可分配金额及上划需另核。</p><pre>{{f|tojson(indent=2)}}</pre></details>{% endfor %}
+</section>{% endif %}
+{% endmacro %}
+{% macro multiples(h) %}
+{% if h.windows %}<h2>历史估值 <small>BaoStock · 未复权 · {{h.as_of}}</small></h2>
+<p>当日倍数与同源正值比较，同值按半权。PCF 分母为现金及等价物净增加额。各排除比例按预期交易日计算。</p>
+<div class="scroll"><table><thead><tr>{% for t in ['指标','窗口','当前','分位','P10','P20','P50','P80','P90','有效起始','有效日','覆盖','非正','缺失','异常','停牌'] %}<th>{{t}}</th>{% endfor %}</tr></thead><tbody>
+{% for r in h.windows|sort(attribute='metric') %}<tr><td>{{r.metric}}</td><td>{{r.window}}</td><td>{{r.current|f}}</td><td class="accent">{{r.percentile|f(true)}}</td>{% for v in r.levels %}<td>{{v|f}}</td>{% endfor %}<td>{{r.start}}</td><td>{{r.n}}</td>{% for k in ['coverage','nonpositive','missing','invalid','suspended'] %}<td>{{'%.2f%%'|format(r[k]*100)}}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>{% endif %}
+{% endmacro %}

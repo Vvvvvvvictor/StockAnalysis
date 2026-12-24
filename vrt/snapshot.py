@@ -3,7 +3,8 @@ from datetime import date, timedelta
 
 from jsonschema import validate
 
-from .filings import assess
+from .filings import assess, reconcile
+from .history import summarize
 from .models import VERSION, evaluate, metrics
 from .providers import PRICE, quality
 from .store import digest, dump, now, rows
@@ -77,19 +78,34 @@ def create(db, cfg, s):
     data = {k: rows(db, s, k, at) for k in cfg["providers"]["datasets"]}
     q = {k: quality(db, s, k, at, cfg["data_quality"]) for k in data}
     quote = next(iter(data[PRICE]), {})
-    fin = metrics(data)
+    data["bank"] = c["type"] == "bank"
+    fin = data["metrics"] = metrics(data)
+    for f in data["quarterly_filings"]:
+        r = next((a for a in fin if a["period"] == f["period"]), {})
+        f["reconciliation"] = reconcile(f, r)
+        if f["reconciliation"]["conflicts"] and r:
+            r["source_discrepancy"] = True
+    hist = (
+        summarize(data["historical_valuation"], quote, cfg["data_quality"])
+        if q[PRICE]["status"] == "FRESH"
+        else dict(windows=[], reason="缺少有效当日收盘价")
+    )
+    if not hist["windows"]:
+        q["historical_valuation"]["error"] = hist["reason"]
+        if q["historical_valuation"]["status"] == "FRESH":
+            q["historical_valuation"]["status"] = "INVALID"
+
     filings = assess(data, fin, q, conf, s)
     models, grids, rev = evaluate(c, data, q, conf, at)
-    annual = next((r for r in fin if r["period"].endswith("12-31")), None)
+    latest = next(iter(fin), {})
     if (
-        annual
-        and annual.get("operating_margin")
-        and annual.get("TOTALOPERATEREVE")
+        latest.get("operating_margin_ttm") is not None
+        and latest.get("TOTALOPERATEREVE_ttm")
         and q["income_statements"]["status"] == "FRESH"
     ):
-        p = dict(revenue=annual["TOTALOPERATEREVE"], period=annual["period"])
+        p = dict(revenue=latest["TOTALOPERATEREVE_ttm"], period=latest["period"])
         xs = [-0.1, -0.05, 0, 0.05, 0.1]
-        ys = [annual["operating_margin"] * v / 10 for v in range(8, 13)]
+        ys = [latest["operating_margin_ttm"] * v / 10 for v in range(8, 13)]
         grids["operations"] = dict(
             x="revenue_growth",
             y="margin",
@@ -98,23 +114,23 @@ def create(db, cfg, s):
             inputs=p,
             values=[[p["revenue"] * (1 + x) * y / 1e8 for x in xs] for y in ys],
         )
-    if any(r.get("source_discrepancy") for r in fin[:4]):
+    if any(r.get("source_discrepancy") for r in fin[:5]):
         q["income_statements"]["discrepancy"] = "归母利润与指标表存在差异，需复核"
-        if any(
-            r.get("source_discrepancy")
-            for r in fin[:4]
-            if r["period"].endswith("12-31")
-        ):
-            for entry in models.values():
-                entry.update(
-                    status="INSUFFICIENT_DATA",
-                    reason="近期年报归母利润口径不一致",
-                    cases={},
-                )
-            grids = {}
-            rev = {}
+        for entry in models.values():
+            entry.update(
+                status="INSUFFICIENT_DATA",
+                reason="近期正式报表存在冲突",
+                cases={},
+            )
+        grids = {}
+        rev = {}
     dividends = data["dividends"]
     for d in dividends:
+        d["payment_status"] = (
+            "EX_DATE_PASSED_UNVERIFIED"
+            if d.get("EX_DIVIDEND_DATE") and d["EX_DIVIDEND_DATE"][:10] <= at[:10]
+            else "NOT_VERIFIED"
+        )
         if d["PRETAX_BONUS_RMB"] is not None:
             d["dps"] = d["PRETAX_BONUS_RMB"] / 10
             if d["TOTAL_SHARES"]:
@@ -149,10 +165,6 @@ def create(db, cfg, s):
         ]
         if trailing:
             quote["yield"] = sum(trailing) / quote["price"]
-        if quote.get("pb") is not None:
-            pb = [r["pb"] for r in data[PRICE] if r.get("pb") is not None]
-            if len(pb) > 1:
-                quote["pb_percentile"] = sum(v <= quote["pb"] for v in pb) / len(pb)
     available = [m for m, v in models.items() if v["status"] == "REFERENCE_ONLY"]
     primary = available[0] if available else None
     cases = models[primary]["cases"] if primary else {}
@@ -174,6 +186,7 @@ def create(db, cfg, s):
         source=conf["source"],
         scenarios=conf["scenarios"],
         overrides=conf["overrides"].get(s, {}),
+        quarterly_approval=conf.get("quarterly_approval", {}).get(s),
         fcff_approval=conf.get("fcff_filings", {}).get(s),
     )
     sources = list(
@@ -184,7 +197,7 @@ def create(db, cfg, s):
             and a.get("provider") in cfg["providers"]["providers"]
         )
     )
-    sources.extend(f["url"] for f in filings)
+    sources.extend(f["url"] for f in filings + data["quarterly_filings"])
     sources.append(
         "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=" + s.split(":")[1]
     )
@@ -206,6 +219,9 @@ def create(db, cfg, s):
             ]
         },
         annual_filings=filings,
+        quarterly_filings=data["quarterly_filings"],
+        historical_valuation=hist,
+        latest_quarter=latest,
         financial_metrics=fin,
         dividends=dividends,
         industry_data=data["industry_metrics"],
@@ -261,6 +277,24 @@ def create(db, cfg, s):
                 (old[-1]["data_snapshot_id"],),
             ).fetchone()[0]
         )
+        old_fin = next(iter(previous["financial_metrics"]), {})
+        if old_fin.get("period") != latest.get("period"):
+            h["changes"].append("new_filing")
+        elif any(
+            old_fin.get(k) != latest.get(k)
+            for k in [
+                "PARENTNETPROFIT",
+                "TOTALOPERATEREVE",
+                "TOTAL_SHARE",
+                "NETCASH_OPERATE",
+            ]
+        ):
+            h["changes"].append("statement_revision")
+        if any(
+            previous["valuation_parameters"].get(k) != params.get(k)
+            for k in ["scenarios", "overrides", "fcff_approval"]
+        ):
+            h["changes"].append("assumptions")
         before = previous["valuation_scenarios"].get("BASE_CASE", {}).get("inputs", {})
         after = cases.get("BASE_CASE", {}).get("inputs", {})
         if before and after and previous["primary"] == primary:

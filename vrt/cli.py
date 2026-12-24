@@ -20,7 +20,7 @@ def main():
     g = parser.add_mutually_exclusive_group()
     for flag in ["quotes-only", "financials", "full", "filings-only"]:
         g.add_argument("--" + flag, action="store_true")
-    g.add_argument("--dataset", action="append", help="更新指定数据集，可重复")
+    parser.add_argument("--dataset", action="append", help="更新指定数据集，可重复")
     a = parser.parse_args()
     cfg = configure(a.config)
     if a.symbol and a.symbol not in cfg["stocks"]:

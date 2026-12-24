@@ -2,6 +2,7 @@
 <main class="report"><a href="./">← VRT</a><h1>{{x.company.name}} · {{x.company.symbol}}</h1>
 <p>{{x.company.industry}} · 收盘 ¥ {{x.market_price.price|f}} · {{x.generated_at}}</p>
 {% for url in x.sources %}<p><a href="{{url}}">{{url}}</a></p>{% endfor %}
+{% from "quarter.html" import latest,multiples %}{{latest(x)}}{{multiples(x.historical_valuation)}}
 {% from "filings.html" import annual,bridge %}{{annual(x)}}
 {% for f in x.annual_filings if f.bridge %}{{bridge(f.bridge)}}{% endfor %}
 {% for k,v in x.items() %}<h2>{{k}}</h2><pre>{{v|tojson(indent=2)}}</pre>{% endfor %}</main></html>

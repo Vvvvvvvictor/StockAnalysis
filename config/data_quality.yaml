@@ -6,3 +6,6 @@ macro_data: 10
 earnings_forecasts: 90
 announcements: 30
 q3_days: 210
+history_min_days: 120
+history_coverage: 0.80
+history_max_multiple: 1000

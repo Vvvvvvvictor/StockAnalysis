@@ -1,4 +1,7 @@
+import json
 import re
+import subprocess
+import sys
 import time
 from collections import Counter
 from datetime import date, datetime, timedelta
@@ -13,10 +16,10 @@ from .store import CN, ROOT, dump, now, rows, save
 
 PRICE = "daily_prices"
 FIELDS = {
-    "balance_details": "GOODWILL MINORITY_EQUITY TOTAL_PARENT_EQUITY TOTAL_CURRENT_ASSETS TOTAL_CURRENT_LIAB SHORT_LOAN LONG_LOAN BOND_PAYABLE LEASE_LIAB NONCURRENT_LIAB_1YEAR",
+    "balance_details": "FIXED_ASSET DEVELOP_EXPENSE OTHER_EQUITY_TOOL DIVIDEND_PAYABLE GOODWILL MINORITY_EQUITY TOTAL_PARENT_EQUITY TOTAL_CURRENT_ASSETS TOTAL_CURRENT_LIAB SHORT_LOAN LONG_LOAN BOND_PAYABLE LEASE_LIAB NONCURRENT_LIAB_1YEAR",
     "income_details": "NETPROFIT MINORITY_INTEREST FE_INTEREST_EXPENSE FE_INTEREST_INCOME RESEARCH_EXPENSE",
-    "cash_details": "END_CCE BEGIN_CCE RECEIVE_LOAN_CASH PAY_DEBT_CASH SUBSIDIARY_PAY_DIVIDEND RECEIVE_INVEST_INCOME",
-    "financial_ratios": "EPSJB EPSKCJB BPS TOTALOPERATEREVE MLR PARENTNETPROFIT KCFJCXSYJLR ROEJQ ZZCJLL XSJLL XSMLL LD ZCFZL TOTAL_SHARE INTEREST_COVERAGE_RATIO NON_PERFORMING_LOAN",
+    "cash_details": "PAY_STAFF_CASH END_CCE BEGIN_CCE RECEIVE_LOAN_CASH PAY_DEBT_CASH SUBSIDIARY_PAY_DIVIDEND RECEIVE_INVEST_INCOME",
+    "financial_ratios": "ROIC EPSJB EPSKCJB BPS TOTALOPERATEREVE MLR PARENTNETPROFIT KCFJCXSYJLR ROEJQ ZZCJLL XSJLL XSMLL LD ZCFZL TOTAL_SHARE INTEREST_COVERAGE_RATIO NON_PERFORMING_LOAN",
     "balance_sheets": "TOTAL_ASSETS TOTAL_LIABILITIES TOTAL_EQUITY MONETARYFUNDS ACCOUNTS_RECE INVENTORY",
     "income_statements": "INDUSTRY_CODE INDUSTRY_NAME TOTAL_OPERATE_INCOME OPERATE_PROFIT PARENT_NETPROFIT DEDUCT_PARENT_NETPROFIT TOTAL_PROFIT INCOME_TAX",
     "cash_flow_statements": "NETCASH_OPERATE NETCASH_FINANCE NETCASH_INVEST CONSTRUCT_LONG_ASSET",
@@ -51,6 +54,39 @@ def session(day: str, closed: bool = True) -> str:
     )
 
 
+STATEMENTS = set(FIELDS) - {"dividends", "macro_data"}
+
+
+def due(day):
+    y = int(day[:4])
+    md = day[5:10]
+    if md > "10-31":
+        return f"{y}-09-30"
+    if md > "08-31":
+        return f"{y}-06-30"
+    if md > "04-30":
+        return f"{y}-03-31"
+    return f"{y - 1}-09-30"
+
+
+def event(title):
+    if "业绩快报" in title:
+        return "FLASH", None
+    if "业绩预告" in title:
+        return "GUIDANCE", None
+    match = re.search(r"(20[0-9]{2})年(度|半年度|第?一季度|第?三季度)报告", title)
+    if not match or any(
+        x in title for x in ["预约", "提示", "审议", "意见", "英文", "披露时间", "延期"]
+    ):
+        return "OTHER", None
+    suffix = {"度": "12-31", "半年度": "06-30", "一季度": "03-31", "三季度": "09-30"}[
+        match[2].lstrip("第")
+    ]
+    return ("REVISION" if re.search("更正|修订|更新|补充", title) else "FORMAL"), match[
+        1
+    ] + "-" + suffix
+
+
 def freshness(k, r, at, policy):
     if not r:
         return "MISSING"
@@ -61,9 +97,11 @@ def freshness(k, r, at, policy):
             if (d - date.fromisoformat(r["period"])).days <= policy["annual_days"]
             else "STALE"
         )
-    if k == PRICE:
+    if k in STATEMENTS or k == "quarterly_filings":
+        return "FRESH" if due(at) <= r["period"] <= at[:10] else "STALE"
+    if k in (PRICE, "historical_valuation"):
         expected = session(at[:10], datetime.fromisoformat(at).hour >= 15)
-        return "FRESH" if r["period"] >= expected else "STALE"
+        return "FRESH" if r["period"] == expected else "STALE"
     annual = r["period"].endswith("12-31")
     age = (d - date.fromisoformat(r["published"])).days
     limit = policy.get(k, policy["annual_days"] if annual else policy["quarter_days"])
@@ -94,6 +132,7 @@ class Provider:
         self.fail = Counter()
         self.last = 0
         self.macro = None
+        self.peers = {}
 
     def get(self, url, **params):
         for i in range(self.cfg["retries"] + 1):
@@ -113,6 +152,47 @@ class Provider:
     def fetch(self, p, k, s, old, full) -> list:
         ex, code = s.split(":")
         sh = ex == "SSE"
+        if k == "historical_valuation" and p == "baostock":
+            at = now()
+            end = session(at[:10], datetime.fromisoformat(at).hour >= 15)
+            start = str(int(end[:4]) - self.cfg.get("years", 10)) + end[4:].replace(
+                "-02-29", "-02-28"
+            )
+            if old and not full:
+                start = old[0]["period"]
+                if start == end:
+                    return [
+                        {
+                            k: v
+                            for k, v in old[0].items()
+                            if k not in ("provider", "retrieved", "revision")
+                        }
+                    ]
+            cmd = [
+                sys.executable,
+                "-m",
+                "vrt.bao",
+                ("sh." if sh else "sz.") + code,
+                start,
+                end,
+            ]
+            for attempt in range(self.cfg["retries"] + 1):
+                try:
+                    return json.loads(
+                        subprocess.run(
+                            cmd, capture_output=True, check=True, timeout=100
+                        ).stdout
+                    )
+                except subprocess.SubprocessError:
+                    if attempt == self.cfg["retries"]:
+                        raise requests.ConnectionError("BaoStock unavailable")
+                    time.sleep(2**attempt)
+        if k == "quarterly_filings" and p == "reviewed":
+            return sorted(
+                [normalize(f, True) for f in self.cfg["quarterly"].get(s, [])],
+                key=lambda a: a["period"],
+                reverse=True,
+            )
         if k == "annual_filings" and p == "reviewed":
             items = [normalize(f) for f in self.cfg["filings"].get(s, [])]
             if len({f["period"] for f in items}) != len(items):
@@ -166,7 +246,7 @@ class Provider:
             ]
         if k == "announcements" and p == "notices":
             raw = self.get(
-                url, stock_list=code, page_size=20, page_index=1, ann_type="A"
+                url, stock_list=code, page_size=100, page_index=1, ann_type="A"
             ).json()["data"]["list"]
             groups = {}
             for a in raw:
@@ -174,9 +254,14 @@ class Provider:
                     c["stock_code"] == code for c in a["codes"]
                 ) or not re.fullmatch("AN[0-9]+", a["art_code"]):
                     raise ValueError("identity")
-                day = a["display_time"][:10]
+                day = (a["display_time"] or a["notice_date"])[:10]
+                kind, period = event(a["title"])
                 groups.setdefault(day, []).append(
                     dict(
+                        kind=kind,
+                        report_period=period,
+                        notice_date=a["notice_date"][:10],
+                        display_time=a["display_time"],
                         title=a["title"],
                         url=f"https://data.eastmoney.com/notices/detail/{code}/{a['art_code']}.html",
                     )
@@ -205,6 +290,8 @@ class Provider:
                     groups.setdefault(day, []).append(
                         dict(
                             org=a["orgName"],
+                            target_year=int(day[:4]) + 1,
+                            expires=str(date.fromisoformat(day) + timedelta(days=90)),
                             id=a["infoCode"],
                             next_eps=number(a["predictNextYearEps"]),
                             current_eps=number(a.get("predictThisYearEps")),
@@ -226,6 +313,8 @@ class Provider:
             date_key = income["period"]
             if not industry or not str(industry).isdigit():
                 raise ValueError("industry")
+            if (industry, date_key) in self.peers:
+                return self.peers[industry, date_key]
             result = self.get(
                 url,
                 reportName=self.cfg["reports"]["income_statements"],
@@ -250,7 +339,7 @@ class Provider:
                 key: [a[key] for a in peers if a[key] is not None]
                 for key in ["TOI_RATIO", "PARENT_NETPROFIT_RATIO"]
             }
-            return [
+            self.peers[industry, date_key] = [
                 dict(
                     period=date_key,
                     published=max(a["NOTICE_DATE"][:10] for a in peers),
@@ -262,6 +351,7 @@ class Provider:
                     },
                 )
             ]
+            return self.peers[industry, date_key]
         if p != "datacenter" or k not in FIELDS:
             raise NotImplementedError
         macro = k == "macro_data"
@@ -350,7 +440,7 @@ class Provider:
         success = last["success_at"] if last else None
         if (
             not full
-            and k != "annual_filings"
+            and k not in ("annual_filings", "quarterly_filings")
             and last
             and last["status"] == "SUCCESS"
             and (
@@ -442,6 +532,32 @@ def quality(db, s, k, at, policy):
     info.update(attempts=stats[0], success_rate=stats[1])
     r = data[0] if data else {}
     fresh = freshness(k, r, at, policy)
+    if k in STATEMENTS:
+        required = due(at)
+        for day in rows(db, s, "announcements", at):
+            for ev in day["events"]:
+                if (
+                    ev.get("kind") in ("FORMAL", "REVISION")
+                    and ev["notice_date"] <= at[:10]
+                ):
+                    required = max(required, ev["report_period"])
+                    if ev["kind"] == "REVISION" and any(
+                        x["period"] == ev["report_period"]
+                        and (x.get("updated") or x["published"])[:10]
+                        < ev["notice_date"]
+                        for x in data
+                    ):
+                        fresh = "STALE"
+                        info["error"] = "修订公告尚未反映到报表"
+        if r.get("period", "") < required:
+            info["error"] = "缺少正式报告 " + required
+            if data:
+                fresh = "STALE"
+        if required[5:] == "03-31" and not any(
+            x["period"] == str(int(required[:4]) - 1) + "-12-31" for x in data
+        ):
+            fresh = "STALE" if data else "MISSING"
+            info["error"] = "缺少上年年报"
     return dict(
         info,
         status=fresh if not a or a["status"] == "SUCCESS" else a["status"],

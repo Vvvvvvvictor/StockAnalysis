@@ -41,6 +41,7 @@ function plot(el,rows,keys){
  el.innerHTML=svg+'</svg>'
 }
 function charts(){
+ for(const el of all('[data-monthly]'))if(el.clientWidth)plot(el,JSON.parse(el.dataset.monthly),['value','gap'])
  for(const el of all('.chart')){
   if(!el.clientWidth)continue
   const finance=el.closest('#finance'),freq=finance?$('#frequency').value:'year'

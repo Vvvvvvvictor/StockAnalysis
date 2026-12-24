@@ -6,6 +6,7 @@ from math import isclose, isfinite
 SCOPES = ("consolidated", "parent")
 CHECKS = {
     "total_assets": "TOTAL_ASSETS",
+    "quarter_profit": "PARENTNETPROFIT_quarter",
     "equity": "TOTAL_EQUITY",
     "attributable": "PARENTNETPROFIT",
     "profit": "net_profit",
@@ -16,12 +17,14 @@ CHECKS = {
 }
 
 
-def normalize(report: dict) -> dict:
+def normalize(report: dict, quarterly=False) -> dict:
     if not re.fullmatch(
         r"https://[A-Za-z0-9.-]+/[A-Za-z0-9_./%-]+", report["url"]
     ) or not re.fullmatch("[a-f0-9]{64}", report["sha256"]):
         raise ValueError("invalid filing reference")
-    if not report["period"].endswith("-12-31"):
+    if not report["period"].endswith(
+        ("-03-31", "-06-30", "-09-30") if quarterly else "-12-31"
+    ):
         raise ValueError("expected calendar FY")
     row = {k: report[k] for k in ("period", "published", "url", "sha256")}
     row.update(unit="元", currency="CNY", pages={}, scope="separate and consolidated")
@@ -43,7 +46,7 @@ def normalize(report: dict) -> dict:
                 raise ValueError("invalid unit or page")
             row[scope][key] = amount * scale
             row["pages"][scope][key] = page
-        if not {"profit", "cash", "cfo"} <= row[scope].keys():
+        if not quarterly and not {"profit", "cash", "cfo"} <= row[scope].keys():
             raise ValueError("incomplete reviewed statement")
     return row
 

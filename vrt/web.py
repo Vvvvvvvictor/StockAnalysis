@@ -9,6 +9,8 @@ from jinja2 import Environment, FileSystemLoader, Undefined
 
 from plugins.llm.service import TASKS, prompt
 
+from .history import monthly
+from .store import rows
 from .snapshot import check, load
 from .store import ROOT, dump
 
@@ -125,6 +127,18 @@ def build(db, cfg, site: Path, current=None):
 
         def render(folder, x=None):
             text = env.get_template("index.html").render(
+                charts=monthly(
+                    rows(
+                        db,
+                        x["company"]["symbol"],
+                        "historical_valuation",
+                        x["generated_at"],
+                    ),
+                    x["historical_valuation"],
+                    cfg["data_quality"],
+                )
+                if x and x.get("historical_valuation", {}).get("windows")
+                else {},
                 stocks=stocks,
                 x=x,
                 tasks=TASKS,

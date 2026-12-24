@@ -4,12 +4,15 @@ interval: 0.7
 breaker: 4
 cache_seconds: 900
 providers:
+  baostock: https://baostock.com/mainContent?file=pythonAPI.md
   notices: https://np-anotice-stock.eastmoney.com/api/security/ann
   reports: https://reportapi.eastmoney.com/report/list
   tencent: https://qt.gtimg.cn/q=
   eastmoney: https://push2.eastmoney.com/api/qt/stock/get
   datacenter: https://datacenter-web.eastmoney.com/api/data/v1/get
 datasets:
+  historical_valuation: [baostock]
+  quarterly_filings: [reviewed]
   daily_prices: [tencent]  # 仅在取得行情授权后添加 eastmoney
   financial_ratios: [datacenter]
   income_statements: [datacenter]

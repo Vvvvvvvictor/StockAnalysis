@@ -1,0 +1,49 @@
+SZSE:000915:
+  - period: '2026-09-30'
+    published: '2026-10-30'
+    url: https://pdf.dfcfw.com/pdf/H2_AN202610291831173650_1.pdf
+    sha256: 0278577c6eb421e8edacfbde4817ffc305bbafb9af6a1b0b6213b2622be2493a
+    multiplier: 1
+    consolidated:
+      total_assets: [5, 3932901930.40]
+      attributable: [1, 156483910.21]
+      quarter_profit: [1, -66929298.46]
+      cfo: [8, -332353610.24]
+      cash: [9, 535719187.96]
+    parent: {}
+SSE:600900:
+  - period: '2026-09-30'
+    published: '2026-10-31'
+    url: https://pdf.dfcfw.com/pdf/H2_AN202610301831239290_1.pdf
+    sha256: ba9cad3b152085beb53f5753982e76002c607291738839c42d5dae150a9e179e
+    multiplier: 1
+    consolidated:
+      total_assets: [7, 559296812699.17]
+      attributable: [10, 26343828523.43]
+      quarter_profit: [1, 11588133748.90]
+      cfo: [11, 40343091061.95]
+      cash: [12, 9408675065.70]
+    parent:
+      retained: [14, 44165824745.76]
+      profit: [16, 10385117646.73]
+      cfo: [17, 12844340795.33]
+      investment_receipts: [17, 17262494051.09]
+      cash: [17, 5493644566.71]
+SSE:600036:
+  - period: '2026-09-30'
+    published: '2026-10-31'
+    url: https://pdf.dfcfw.com/pdf/H2_AN202610301831241531_1.pdf
+    sha256: 41330517043bdff6350195aec6efad906555f3268aaa8dd386cf7257b0531d7c
+    multiplier: 1000000
+    consolidated:
+      total_assets: [2, 13760456]
+      attributable: [2, 116476]
+      quarter_profit: [2, 40031]
+      cfo: [21, 146188]
+      cash: [22, 629889]
+    parent:
+      retained: [16, 668253]
+      profit: [20, 103072]
+      cfo: [23, 83422]
+      investment_receipts: [23, 75887]
+      cash: [24, 549073]

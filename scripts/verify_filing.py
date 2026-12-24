@@ -48,7 +48,9 @@ if __name__ == "__main__":
     args = p.parse_args()
     report = next(
         f
-        for f in configure(ROOT / "config")["filings"][args.symbol]
+        for f in configure(ROOT / "config")[
+            "filings" if args.period.endswith("12-31") else "quarterly"
+        ][args.symbol]
         if f["period"] == args.period
     )
     print(args.symbol, verify(args.pdf, report), "page values matched")
