@@ -1,0 +1,281 @@
+from datetime import date, datetime, timedelta
+from functools import lru_cache
+import time, requests
+from collections import Counter
+from .store import CN, now, rows, save, dump
+
+PRICE = "daily_prices"
+FIELDS = {
+    "financial_ratios": "EPSJB EPSKCJB BPS TOTALOPERATEREVE MLR PARENTNETPROFIT KCFJCXSYJLR ROEJQ ZZCJLL XSJLL XSMLL LD ZCFZL TOTAL_SHARE INTEREST_COVERAGE_RATIO NON_PERFORMING_LOAN",
+    "balance_sheets": "TOTAL_ASSETS TOTAL_LIABILITIES TOTAL_EQUITY MONETARYFUNDS ACCOUNTS_RECE INVENTORY",
+    "income_statements": "TOTAL_OPERATE_INCOME OPERATE_PROFIT PARENT_NETPROFIT DEDUCT_PARENT_NETPROFIT TOTAL_PROFIT INCOME_TAX",
+    "cash_flow_statements": "NETCASH_OPERATE NETCASH_FINANCE NETCASH_INVEST CONSTRUCT_LONG_ASSET",
+    "dividends": "PRETAX_BONUS_RMB EX_DIVIDEND_DATE TOTAL_SHARES ASSIGN_PROGRESS",
+    "macro_data": "EMM00166466 EMM00166469",
+}
+
+
+@lru_cache
+def session(day: str, closed: bool = True) -> str:
+    import exchange_calendars as xc
+
+    cal = xc.get_calendar("XSHG")
+    d = date.fromisoformat(day)
+    if d > cal.last_session.date() and d.year > cal.last_session.year:
+        raise ValueError("XSHG calendar expired")
+    if not closed:
+        d -= timedelta(days=1)
+    return str(
+        cal.date_to_session(
+            min(d, cal.last_session.date()).isoformat(), direction="previous"
+        ).date()
+    )
+
+
+def freshness(k, r, at, policy):
+    if not r:
+        return "MISSING"
+    d = date.fromisoformat(at[:10])
+    if k == PRICE:
+        expected = session(at[:10], datetime.fromisoformat(at).hour >= 15)
+        return "FRESH" if r["period"] >= expected else "STALE"
+    annual = r["period"].endswith("12-31")
+    age = (d - date.fromisoformat(r["published"])).days
+    limit = policy.get(k, policy["annual_days"] if annual else policy["quarter_days"])
+    if (
+        k in FIELDS
+        and k not in policy
+        and (d - date.fromisoformat(r["period"])).days > 180
+    ):
+        return "STALE"
+    return "FRESH" if age <= limit else "STALE"
+
+
+def number(v):
+    return float(v) if v not in ("", "-", None) else None
+
+
+class Provider:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.http = requests.Session()
+        self.fail = Counter()
+        self.last = 0
+        self.macro = None
+
+    def get(self, url, **params):
+        for i in range(self.cfg["retries"] + 1):
+            time.sleep(max(0, self.last + self.cfg["interval"] - time.monotonic()))
+            self.last = time.monotonic()
+            try:
+                r = self.http.get(url, params=params, timeout=self.cfg["timeout"])
+                r.raise_for_status()
+                return r
+            except requests.RequestException as e:
+                if i == self.cfg["retries"] or (
+                    e.response is not None and e.response.status_code < 500
+                ):
+                    raise
+                time.sleep(2**i)
+
+    def fetch(self, p, k, s, old, full) -> list:
+        ex, code = s.split(":")
+        sh = ex == "SSE"
+        url = self.cfg["providers"][p]
+        if k == PRICE and p in ("tencent", "eastmoney"):
+            if p == "tencent":
+                # ValuationRadar data_fetch.fetch_spot, A-share fields only.
+                raw = (
+                    self.get(url + ("sh" if sh else "sz") + code)
+                    .content.decode("gbk")
+                    .split('"')[1]
+                    .split("~")
+                )
+                if raw[2] != code:
+                    raise ValueError("symbol")
+                t = datetime.strptime(raw[30], "%Y%m%d%H%M%S").replace(tzinfo=CN)
+                data = dict(
+                    price=float(raw[3]),
+                    change_pct=number(raw[32]),
+                    pe_ttm=number(raw[39]),
+                    pb=number(raw[46]),
+                    shares=number(raw[73]) if len(raw) > 73 else None,
+                )
+            else:
+                a = self.get(
+                    url, secid=f"{int(sh)}.{code}", fields="f43,f57,f86,f60,f59"
+                ).json()["data"]
+                if a["f57"] != code:
+                    raise ValueError("symbol")
+                t = datetime.fromtimestamp(a["f86"], CN)
+                data = dict(
+                    price=a["f43"] / 10 ** a["f59"],
+                    change_pct=(a["f43"] / a["f60"] - 1) * 100,
+                    pe_ttm=None,
+                    pb=None,
+                    shares=None,
+                )
+            if data["price"] <= 0 or t.hour < 15:
+                raise ValueError("no closing quote")
+            return [
+                dict(
+                    data,
+                    period=str(t.date()),
+                    published=str(t.date()),
+                    time=t.isoformat(),
+                    currency="CNY",
+                    unit="元/股",
+                )
+            ]
+        if p != "datacenter" or k not in FIELDS:
+            raise NotImplementedError
+        macro = k == "macro_data"
+        if macro and self.macro:
+            return self.macro
+        key = "SOLAR_DATE" if macro else "REPORT_DATE"
+        params = dict(
+            reportName=self.cfg["reports"][k],
+            columns="ALL",
+            sortColumns=key,
+            sortTypes=-1,
+            pageSize=1 if macro else 40,
+        )
+        if not macro:
+            params["filter"] = f'(SECURITY_CODE="{code}")'
+        if old and not full and not macro:
+            params["pageSize"] = 2
+        raw = self.get(url, **params).json()["result"]["data"]
+        out = []
+        for a in raw:
+            if not macro and (
+                a["SECUCODE"] != code + (".SH" if sh else ".SZ")
+                or a.get("CURRENCY", "CNY") != "CNY"
+            ):
+                raise ValueError("identity")
+            values = {f: a.get(f) for f in FIELDS[k].split()}
+            if all(v is None for v in values.values()):
+                raise ValueError("empty")
+            period = a[key][:10]
+            published = (
+                period
+                if macro
+                else (a.get("NOTICE_DATE") or a["PLAN_NOTICE_DATE"])[:10]
+            )
+            out.append(
+                dict(
+                    values,
+                    period=period,
+                    published=published,
+                    currency="CNY",
+                    scope="market"
+                    if macro
+                    else "issuer"
+                    if k == "dividends"
+                    else "consolidated",
+                    unit="%" if macro else "CNY / 股 / %",
+                    updated=a.get("UPDATE_DATE"),
+                )
+            )
+        if macro:
+            self.macro = out
+        return out
+
+    def update(self, db, s, k, full=False):
+        at = now()
+        old = rows(db, s, k, at)
+        last = db.execute(
+            "select * from attempts where symbol=? and dataset=? order by at desc limit 1",
+            (s, k),
+        ).fetchone()
+        success = last["success_at"] if last else None
+        if (
+            not full
+            and last
+            and last["status"] == "SUCCESS"
+            and (
+                datetime.fromisoformat(at) - datetime.fromisoformat(success)
+            ).total_seconds()
+            < self.cfg["cache_seconds"]
+        ):
+            return "SKIPPED"
+        errors = []
+        start = time.monotonic()
+        status = "NOT_SUPPORTED"
+        source = None
+        providers = self.cfg["datasets"][k] if s.startswith(("SZSE:", "SSE:")) else []
+        for p in providers:
+            source = p
+            if self.fail[p] >= self.cfg["breaker"]:
+                errors.append(p + " circuit open")
+                status = "FAILED"
+                continue
+            try:
+                items = self.fetch(p, k, s, old, full)
+                dump(items)
+                if not items or (old and items[0]["period"] < old[0]["period"]):
+                    raise ValueError("regression")
+                for r in items:
+                    if (
+                        not date.fromisoformat(r["period"])
+                        <= date.fromisoformat(r["published"])
+                        <= date.fromisoformat(at[:10])
+                    ):
+                        raise ValueError("date")
+                status = "SUCCESS"
+                success = at
+                self.fail[p] = 0
+                break
+            except (
+                requests.RequestException,
+                ValueError,
+                KeyError,
+                TypeError,
+                IndexError,
+                ArithmeticError,
+                NotImplementedError,
+            ) as e:
+                status = (
+                    "FAILED"
+                    if isinstance(e, requests.RequestException)
+                    else "NOT_SUPPORTED"
+                    if isinstance(e, NotImplementedError)
+                    else "INVALID"
+                )
+                errors.append(p + " " + type(e).__name__)
+                self.fail[p] += 1
+        with db:
+            if status == "SUCCESS":
+                save(db, s, k, p, items, at)
+            db.execute(
+                "insert into attempts values(?,?,?,?,?,?,?,?)",
+                (
+                    s,
+                    k,
+                    at,
+                    source,
+                    status,
+                    ", ".join(errors),
+                    round(1000 * (time.monotonic() - start)),
+                    success,
+                ),
+            )
+        return status
+
+
+def quality(db, s, k, at, policy):
+    data = rows(db, s, k, at)
+    a = db.execute(
+        "select * from attempts where symbol=? and dataset=? and at<=? order by at desc limit 1",
+        (s, k, at),
+    ).fetchone()
+    info = dict(a) if a else {}
+    r = data[0] if data else {}
+    fresh = freshness(k, r, at, policy)
+    return dict(
+        info,
+        status=fresh if not a or a["status"] == "SUCCESS" else a["status"],
+        freshness=fresh,
+        period=r.get("period"),
+        published=r.get("published"),
+        retained=bool(data and a and a["status"] != "SUCCESS"),
+    )

@@ -1,0 +1,4 @@
+watchlist:
+  - {symbol: 'SZSE:000915', name: 华特达因, industry: 医药, type: growth, valuation_models: [forward_pe, fcff]}
+  - {symbol: 'SSE:600900', name: 长江电力, industry: 电力, type: utility, valuation_models: [forward_pe, fcff, ddm]}
+  - {symbol: 'SSE:600036', name: 招商银行, industry: 银行, type: bank, valuation_models: [pb_roe, ddm]}
