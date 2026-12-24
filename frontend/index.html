@@ -41,7 +41,16 @@
 <article id="history"><h2>实算历史 <small>收盘 · 基准 · 悲观 / 乐观</small></h2><select id="range">{% for t in ['ALL','1M','3M','6M','1Y','3Y','5Y'] %}<option>{{t}}</option>{% endfor %}</select><div id="trend" data-history='{{x.valuation_history|tojson}}'></div>
 {% for a in x.valuation_history|reverse %}<p><a href="{{a.data_snapshot_id}}.json">{{a.date[:19]}}</a>　{{a.model|f}}　基准 {{a.base_value|f}}　价格 {{a.market_price|f}}　边际 {{a.margin_of_safety|f(true)}}　{{a.changes|join(' · ')}}</p>{% endfor %}</article>
 <article id="health"><h2>数据健康</h2>{{table(x.data_quality.values(),[('dataset','模块'),('status','状态'),('period','日期'),('provider','来源'),('retained','保留旧值'),('error','错误'),('ms','耗时 ms'),('success_at','最近成功')])}}<h3>流水线历史</h3><pre>{{runs|tojson(indent=2)}}</pre><h3>宏观与行业</h3><pre>{{[x.macro_data,x.industry_data]|tojson(indent=2)}}</pre></article>
-<article id="ai"><h2>研究导出</h2>{% for ext in ['html','md','json'] %}<a download href="research.{{ext}}">{{ext|upper}} ↓　</a>{% endfor %}</article>
+<article id="ai"><h2>研究导出</h2>
+<div id="manual" data-tasks='{{tasks|tojson}}' data-api="{{api or ''}}">
+<select id="task">{% for t in tasks %}<option>{{t}}</option>{% endfor %}</select>
+<label><input style="display:inline;width:auto" type="checkbox" id="compact"> 精简版（不含历史和报表明细）</label>
+<textarea id="custom" placeholder="附加研究问题" maxlength="1500"></textarea>
+<textarea id="preview" readonly rows="9"></textarea><p id="size"></p>
+<button id="copy">复制完整 Prompt</button> <button id="merge">复制 Prompt + 研究数据</button> <button id="link">复制报告链接</button> <a download="prompt.txt" id="txt" href="prompt.txt">TXT ↓</a>
+<p id="feedback" role="status"></p></div>
+<h3>API 分析</h3>
+{% if api %}<input type="password" autocomplete="off" id="token" placeholder="私人服务访问令牌（禁止填写模型密钥）"><button id="request">发送给已配置模型（可能计费）</button><button id="previous">对比历史报告</button><pre id="answer"></pre>{% else %}<p id="disabled">API 模式未启用，仍可复制或下载研究资料。</p>{% endif %}{% for ext in ['html','md','json'] %}<a download href="research.{{ext}}">{{ext|upper}} ↓　</a>{% endfor %}</article>
 {% endif %}
 <footer>VRT　 /　个人研究用途　 ·　 参考情景不构成投资建议</footer></main>
 <aside class="right">{% if x %}<h3>关键指标</h3>{% for label,v in [('PE TTM',q.pe_ttm),('PB',q.pb),('股息率',q.yield|f(true)),('ROE % · 本期',x.financial_metrics[0].ROEJQ if x.financial_metrics),('EPS · 本期',x.financial_metrics[0].EPSJB if x.financial_metrics)] %}<p>{{label}}<b>{{v|f}}</b></p>{% endfor %}

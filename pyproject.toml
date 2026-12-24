@@ -13,4 +13,4 @@ vrt="vrt.cli:main"
 requires=["setuptools>=68"]
 build-backend="setuptools.build_meta"
 [tool.setuptools]
-packages=["vrt"]
+packages=["vrt","plugins","plugins.llm"]

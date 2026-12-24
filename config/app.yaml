@@ -1,0 +1,17 @@
+public_url: http://127.0.0.1:8000
+api_url: null
+llm:
+  enabled: false
+  provider: openai_compatible
+  model: null
+  api_base_url: null
+  api_key_env: VRT_LLM_API_KEY
+  timeout: 180
+  max_output_tokens: 8000
+  max_input_bytes: 350000
+  cache_enabled: true
+  publish_reports: false
+  origins: [http://127.0.0.1:8000]
+  requests_per_minute: 3
+  reasoning_effort: null
+  capabilities: []

@@ -2,6 +2,7 @@ import json, shutil, tempfile, os, re
 from pathlib import Path
 from jinja2 import Environment, FileSystemLoader, Undefined
 from .snapshot import load
+from plugins.llm.service import TASKS, prompt
 from .store import ROOT, dump, atomic
 
 
@@ -70,6 +71,12 @@ def validate_site(site, stocks):
 def build(db, cfg, site: Path):
     env = Environment(loader=FileSystemLoader(ROOT / "frontend"), autoescape=True)
     env.filters.update(f=fmt, slug=slug)
+    app = cfg["app"]
+    api = app.get("api_url") if app["llm"]["enabled"] else None
+    if api and not re.fullmatch(
+        r"https://[a-zA-Z0-9.:-]+(/[a-zA-Z0-9_/-]*)?|http://127[.]0[.]0[.]1:[0-9]+", api
+    ):
+        raise ValueError("invalid API URL")
     stocks = {s: load(db, s) for s in cfg["stocks"]}
     runs = [
         json.loads(r[0])
@@ -86,7 +93,12 @@ def build(db, cfg, site: Path):
 
         def render(folder, x=None):
             text = env.get_template("index.html").render(
-                stocks=stocks, x=x, prefix="../../" if x else "./", runs=runs
+                stocks=stocks,
+                x=x,
+                tasks=TASKS,
+                api=api,
+                prefix="../../" if x else "./",
+                runs=runs,
             )
             (folder / "index.html").write_text(text)
 
@@ -95,6 +107,13 @@ def build(db, cfg, site: Path):
             folder = stage / "stocks" / slug(s)
             folder.mkdir(parents=True)
             (folder / "research.json").write_text(dump(x))
+            url = (
+                os.getenv("VRT_PUBLIC_URL", app["public_url"]).rstrip("/")
+                + "/stocks/"
+                + slug(s)
+                + "/research.html"
+            )
+            (folder / "prompt.txt").write_text(prompt(x, url))
             (folder / "research.md").write_text(report(x))
             (folder / "research.html").write_text(
                 env.get_template("research.html").render(x=x)

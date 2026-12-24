@@ -55,6 +55,11 @@ def smoke(site):
             for tab in ["finance", "quality", "dividend", "history", "health", "ai"]:
                 page.click('nav a[href="#' + tab + '"]')
                 page.locator("#" + tab).wait_for()
+            page.click("#merge")
+            page.wait_for_function(
+                "document.querySelector('#feedback').textContent.includes('复制成功')"
+            )
+            assert "snapshot_id" in page.evaluate("navigator.clipboard.readText()")
             with page.expect_download() as d:
                 page.click('a[download][href="research.json"]')
             assert d.value.suggested_filename == "research.json"

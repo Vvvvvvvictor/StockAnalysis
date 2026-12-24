@@ -95,3 +95,43 @@ if($('#model')){
  }
 }
 tab()
+async function manual(){
+ const tasks=JSON.parse($('#manual').dataset.tasks)
+ const url=new URL('research.html',location.href).href
+ const [prompt,data]=await Promise.all(['prompt.txt','research.json'].map(async name=>{
+  const response=await fetch(name,{cache:'no-store'})
+  if(!response.ok)throw Error(name)
+  return response.text()
+ }))
+ const snapshot=JSON.parse(data)
+ let merged,blob
+ function refresh(){
+  const lines=prompt.trimEnd().split('\n')
+  lines[3]=url;lines[lines.length-1]=tasks[$('#task').value]
+  const text=lines.join('\n')+'\n'+$('#custom').value
+  $('#preview').value=text
+  const compact=$('#compact').checked
+  const {financial_statements,valuation_history,financial_metrics,...rest}=snapshot
+  merged=text+'\n'+(compact?'精简资料，已省略报表和历史，仅含最近四期指标\n'+JSON.stringify({...rest,financial_metrics:financial_metrics.slice(0,4)}):data)
+  const size=new Blob([merged]).size
+  $('#size').textContent=size+' bytes · 约 '+Math.ceil(size/3)+' tokens（估计）'
+  if(blob)URL.revokeObjectURL(blob)
+  $('#txt').href=blob=URL.createObjectURL(new Blob([text],{type:'text/plain'}))
+ }
+ for(const id of ['task','compact','custom'])$('#'+id).oninput=refresh
+ refresh()
+ for(const id of ['copy','merge','link'])$('#'+id).onclick=async()=>{
+  try{await navigator.clipboard.writeText(id==='copy'?$('#preview').value:id==='link'?url:merged);$('#feedback').textContent='复制成功'}
+  catch{$('#feedback').textContent='浏览器不允许复制，请下载文件。'}
+ }
+ const api=$('#manual').dataset.api
+ if(api)for(const id of ['request','previous'])$('#'+id).onclick=async()=>{
+  $('#answer').textContent='处理中…'
+  try{
+   const r=await fetch(api+'/research',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+$('#token').value,'Content-Type':'application/json'},body:JSON.stringify({symbol:snapshot.company.symbol,snapshot_id:snapshot.snapshot_id,task:$('#task').value,custom:$('#custom').value,history:id==='previous'})})
+   if(!r.ok)throw Error(r.status)
+   $('#answer').textContent=JSON.stringify(await r.json(),null,2)
+  }catch{$('#answer').textContent='请求失败，请检查服务、授权、预算和快照版本。'}
+ }
+}
+if($('#manual'))manual().catch(()=>$('#feedback').textContent='资料读取失败，请通过 HTTP 服务访问。')

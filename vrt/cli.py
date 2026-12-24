@@ -6,7 +6,8 @@ from .providers import Provider, PRICE, quality
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument(
-        "cmd", choices="init update doctor valuate build serve export".split()
+        "cmd",
+        choices="init update doctor valuate build serve export prompt research serve-api".split(),
     )
     parser.add_argument("--config", type=Path, default=ROOT / "config")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data")
@@ -38,8 +39,39 @@ def main():
         ThreadingHTTPServer(
             ("127.0.0.1", a.port), partial(SimpleHTTPRequestHandler, directory=a.site)
         ).serve_forever()
+    if a.cmd == "serve-api":
+        import uvicorn
+        from plugins.llm.api import server
+
+        uvicorn.run(
+            server(cfg, a.data_dir, a.site),
+            host="127.0.0.1",
+            port=a.port,
+            access_log=False,
+        )
+        return
     db = connect(a.data_dir, cfg)
     provider = Provider(cfg["providers"])
+    if a.cmd in ("prompt", "research"):
+        if not a.symbol:
+            parser.error("--symbol required")
+        from plugins.llm.service import research, prompt
+        from .snapshot import load
+
+        x = load(db, a.symbol)
+        if a.cmd == "research":
+            print(dump(research(cfg["app"], a.data_dir, x)))
+        else:
+            print(
+                prompt(
+                    x,
+                    cfg["app"]["public_url"].rstrip("/")
+                    + "/stocks/"
+                    + a.symbol.replace(":", "-")
+                    + "/research.html",
+                )
+            )
+        return
     if a.cmd == "init":
         return
     if a.cmd in ("build", "export"):
