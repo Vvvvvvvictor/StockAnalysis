@@ -139,3 +139,24 @@ async function manual(){
  }
 }
 if($('#manual'))manual().catch(()=>$('#feedback').textContent='资料读取失败，请通过 HTTP 服务访问。')
+if($('#pool')){
+ const pool=$('#pool'),rows=[...pool.children]
+ const number=(row,k)=>Number.isFinite(Number(row.dataset[k]))?Number(row.dataset[k]):-Infinity
+ function screen(){
+  const key=$('#rank').value
+  for(const row of rows){
+   const d=row.dataset,cap=Number(d.capex),gross=Number(d.gross)
+   row.hidden=!!(($('#sector').value&&d.industry!==$('#sector').value)
+    ||($('#gross').value&&!(gross*100>=Number($('#gross').value)))
+    ||($('#capex').value&&!(cap*100<=Number($('#capex').value)))
+    ||($('#cycle').checked&&d.risk.includes('cyclical'))
+    ||($('#heavy').checked&&(d.risk.includes('heavy')||!(cap<=Number($('#pool').dataset.threshold))))
+    ||($('#special').checked&&d.status==='SPECIAL_CATEGORY')
+    ||($('#passed').checked&&d.status!=='PASS'))
+  }
+  pool.append(...rows.sort((a,b)=>number(b,key)-number(a,key)))
+  $('#hits').textContent=rows.filter(r=>!r.hidden).length+' 家'
+ }
+ $('#controls').oninput=screen
+ screen()
+}

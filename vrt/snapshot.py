@@ -7,6 +7,7 @@ from .filings import assess, reconcile
 from .history import summarize
 from .models import VERSION, evaluate, metrics
 from .providers import PRICE, quality
+from .screen import assess as screen_company
 from .store import digest, dump, now, rows
 
 OBJECTS = "company market_price financial_statements valuation_models valuation_parameters valuation_scenarios reverse_valuation sensitivity_analysis data_quality".split()
@@ -222,6 +223,9 @@ def create(db, cfg, s):
         quarterly_filings=data["quarterly_filings"],
         historical_valuation=hist,
         latest_quarter=latest,
+        quality_screen=screen_company(
+            fin, cfg["candidates"].get(s, c), cfg["screen"], q
+        ),
         financial_metrics=fin,
         dividends=dividends,
         industry_data=data["industry_metrics"],

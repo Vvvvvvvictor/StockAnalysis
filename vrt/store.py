@@ -57,6 +57,20 @@ def configure(folder: Path) -> dict:
     cfg["providers"]["types"] = {s: c["type"] for s, c in stocks.items()}
     cfg["providers"]["filings"] = cfg.get("filings", {})
     cfg["providers"]["quarterly"] = cfg.get("quarterly", {})
+    candidates = {}
+    for c in cfg.get("universe", {}).get("candidates", []):
+        s = c["symbol"]
+        if (
+            not re.fullmatch("SSE:6[0-9]{5}|SZSE:[03][0-9]{5}", s)
+            or s in candidates
+            or c["exchange"] != s.split(":")[0]
+            or (s in stocks and c["name"] != stocks[s]["name"])
+        ):
+            raise ValueError("invalid candidate " + s)
+        if c["enabled"]:
+            candidates[s] = c
+            cfg["providers"]["types"].setdefault(s, c["business_type"])
+    cfg["candidates"] = candidates
     cfg["stocks"] = stocks
     return cfg
 

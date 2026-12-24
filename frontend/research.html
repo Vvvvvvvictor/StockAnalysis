@@ -3,6 +3,9 @@
 <p>{{x.company.industry}} · 收盘 ¥ {{x.market_price.price|f}} · {{x.generated_at}}</p>
 {% for url in x.sources %}<p><a href="{{url}}">{{url}}</a></p>{% endfor %}
 {% from "quarter.html" import latest,multiples %}{{latest(x)}}{{multiples(x.historical_valuation)}}
+{% if x.quality_screen %}{% set grade=x.quality_screen %}<section><h2>质量筛选 · {{grade.status}}</h2>
+<p>版本 {{grade.version}} / {{grade.template}} · 完整评分 {{grade.score|f}} · 已核实分 {{grade.points|f}} · 覆盖 {{grade.coverage|f(true)}}</p>
+<p>未通过：{{grade.failed|join(' · ') or '—'}} ｜ 未知：{{grade.unknown|join(' · ') or '—'}} ｜ 预警：{{grade.warnings|join(' · ') or '—'}}</p></section>{% endif %}
 {% from "filings.html" import annual,bridge %}{{annual(x)}}
 {% for f in x.annual_filings if f.bridge %}{{bridge(f.bridge)}}{% endfor %}
 {% for k,v in x.items() %}<h2>{{k}}</h2><pre>{{v|tojson(indent=2)}}</pre>{% endfor %}</main></html>

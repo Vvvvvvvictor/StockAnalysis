@@ -1,0 +1,25 @@
+<article id="screen"><small>QUALITY SCREENER　 /　{{candidates|length}} 家候选</small>
+<h1>企业质量筛选</h1><p>候选名单未经筛选。分数独立于价格，缺项保留未知。安全边际来自自选股参考情景。</p>
+<section id="controls">
+<select id="sector" aria-label="候选行业"><option value="">全部行业</option>{% for name in candidates|map(attribute='industry')|unique %}<option>{{name}}</option>{% endfor %}</select>
+<select id="rank" aria-label="候选排序"><option value="score">完整评分 ↓</option><option value="mos">参考安全边际 ↓</option><option value="roic">五年 ROIC ↓</option><option value="yield">FCF 收益率 ↓</option></select>
+<label>最低毛利率 % <input id="gross" type="number"></label><label>最高资本开支 / 营收 % <input id="capex" type="number"></label>
+{% for k,t in [('cycle','排除周期标签'),('heavy','排除重资产标签及高资本开支'),('special','隐藏特殊组'),('passed','仅通过')] %}<label><input id="{{k}}" type="checkbox">{{t}}</label>{% endfor %}<b id="hits"></b></section>
+<div class="scroll"><table><thead><tr>{% for label in ['企业与条件','细分','结论','完整评分','已核实分','评分覆盖','报表','预警数','参考边际','ROIC','FCF 收益率','毛利率','资本开支率'] %}<th>{{label}}</th>{% endfor %}</tr></thead><tbody id="pool" data-threshold="{{rules.rules.assets[0][2]}}">
+{% for r in candidates %}<tr data-industry="{{r.industry}}" data-score="{{r.score}}" data-mos="{{r.mos}}" data-roic="{{r.inputs.roic}}" data-yield="{{r.fcf_yield}}" data-gross="{{r.inputs.gross}}" data-capex="{{r.inputs.capex_sales}}" data-risk="{{r.risk_tags|join(' ')}}" data-status="{{r.status}}">
+<td><details><summary>{{r.name}}　{{r.symbol}}</summary>
+{% if r.symbol in stocks %}<a href="stocks/{{r.symbol|slug}}/">研究档案 ↗</a>{% endif %}
+<p>{{r.candidate_group}}　{{r.risk_tags|join(' · ')}}</p>
+<p>不通过　{{r.failed|join(' · ') or '—'}}</p><p>未知　{{r.unknown|join(' · ') or '—'}}</p>
+<p class="warn">预警　{{r.warnings|join(' · ') or '—'}}</p><pre>{{r|tojson(indent=2)}}</pre></details></td>
+<td>{{r.subindustry}}</td><td>{{r.status}}</td><td>{{r.score if r.score!=none else '—'}}</td><td>{{r.points if r.points!=none else '—'}}</td>
+<td>{{r.coverage|f(true)}}</td><td>{{'待核' if r.issues else r.period}}</td><td>{{r.warnings|length if r.trend else '—'}}</td>
+{% for v in [r.mos,r.inputs.roic,r.fcf_yield,r.inputs.gross,r.inputs.capex_sales] %}<td>{{v|f(true) if v!=none else '—'}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<details><summary>评分规则与权重 · {{rules.version}}</summary>通过得该项满分。缺失不计分，不重分配。覆盖率为已知项目权重之和除以 100。特殊组单独观察。<pre>{{rules|tojson(indent=2)}}</pre></details>
+<h2>质量与综合估值</h2>
+{% if points %}<svg viewBox="0 0 600 270" aria-label="质量与安全边际"><path d="M45 10V230H580" stroke="currentColor" fill="none"/>
+{% set lo=[points|map(attribute="mos")|min,0]|min %}{% for p in points %}<circle cx="{{50+520*(p.mos-lo)/(1-lo)}}" cy="{{230-2.1*p.score}}" r="5" fill="var(--a)"><title>{{p.name}} {{p.score}} · {{p.mos|f(true)}} {{p.source}}</title></circle>{% endfor %}
+<g fill="currentColor" font-size="11"><text x="4" y="25">100</text><text x="20" y="230">0</text><text x="45" y="248">{{lo|f(true)}}</text><text x="540" y="248">100%</text><text x="260" y="260">综合安全边际</text></g></svg>
+{% else %}<p>暂无同时具备完整评分与已审核综合估值的样本（尚未在 config/approved_composites.yaml 配置经复核的综合权重，不强行绘制）。</p>{% endif %}</article>
+<article id="industries"><h1>细分行业总览</h1><p>覆盖率按七个财务模块均有效统计。通过率仅计可判定的普通企业，预警按出现变化的企业数计。</p>
+<div class="scroll"><table><thead><tr><th>细分行业</th><th>候选数</th><th>财报覆盖</th><th>通过率</th><th>毛利率中位</th><th>ROIC 中位</th><th>资本开支率中位</th><th>经营预警</th></tr></thead><tbody>{% for r in industries %}<tr><td>{{r.name}}</td><td>{{r.n}}</td>{% for k in ['coverage','passed','gross','roic','capex'] %}<td>{{r[k]|f(true) if r[k]!=none else '—'}}</td>{% endfor %}<td>{{r.warnings}}</td></tr>{% endfor %}</tbody></table></div></article>

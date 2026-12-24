@@ -1,0 +1,29 @@
+version: "quality-1.0"
+excess_growth: 0.15
+# [indicator, direction, threshold, points]
+rules:
+  capital:
+    - [roic, min, 0.15, 15]
+    - [roe, min, 0.15, 10]
+  cash:
+    - [conversion, min, 0.80, 10]
+    - [fcf_years, min, 4, 10]
+    - [capex_cfo, max, 0.40, 5]
+  profitability:
+    - [gross, min, 0.30, 8]
+    - [net, min, 0.10, 7]
+  assets:
+    - [capex_sales, max, 0.08, 10]
+    - [goodwill, max, 0.25, 5]
+  stability:
+    - [profitable_years, min, 5, 5]
+    - [positive_quarters, min, 4, 5]
+  strength:
+    - [leverage, max, 2, 10]
+special:
+  utility: [roic, conversion, leverage, capex_sales]
+  innovation: [cash, development_intensity, positive_quarters]
+  hospital: [capital, goodwill, conversion, employee_intensity]
+  bank: [roe, npl, capital_adequacy]
+  insurance: [solvency, embedded_value]
+  broker: [net_capital, roe]

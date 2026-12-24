@@ -50,3 +50,9 @@ summary{color:var(--a);padding:10px 0}
 @media(max-width:1120px){.layout{grid-template-columns:210px minmax(0,1fr)}.right{grid-column:1/-1;min-height:0}}
 @media(max-width:740px){.layout{display:block}aside{min-height:0;padding:12px}aside .listed{display:flex;overflow:auto}.stock{min-width:185px}aside h3,header span{display:none}header{padding:9px;gap:5px}.kpis{grid-template-columns:1fr 1fr}.kpis>div{margin:0}.kpis{margin-bottom:12px}main{padding:14px}.brand{font-size:18px}h1 small{display:block}.filters{display:inline-flex;width:65%}#sort{display:inline;width:32%}h1{font-size:22px}}
 [hidden]{display:none!important}
+#controls{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+#controls input{display:inline;width:auto;margin:0 5px;vertical-align:middle}
+#controls input[type=number]{width:80px}
+#pool details[open]{max-width:min(68vw,550px);white-space:normal}
+#latest strong{font-size:clamp(15px,1.4vw,21px)}
+[data-monthly] svg{display:block;width:100%}

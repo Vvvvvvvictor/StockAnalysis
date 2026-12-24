@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{{prefix}}style.css"><script defer src="{{prefix}}app.js"></script></head>
 <body><header><a href="{{prefix}}" class="brand"><svg width="31" height="31" viewBox="0 0 32 32"><path d="M2 5L14 27 29 5M11 5L15 13 20 5" stroke="currentColor" stroke-width="4" fill="none"/></svg>VRT</a><span>Valuation Research Terminal</span><small>● &nbsp; A 股研究 &nbsp; / &nbsp; CNY</small><button id="theme">◐ 主题</button></header>
 <div class="layout">
-<aside><a class="home" href="{{prefix}}">▦　研究总览</a><h3>自选池 <small>{{stocks|length}}</small></h3>
+<aside><a class="home" href="{{prefix}}">▦　研究总览</a><a class="home" href="{{prefix}}#screen">企业质量筛选</a><a class="home" href="{{prefix}}#industries">行业总览</a><h3>自选池 <small>{{stocks|length}}</small></h3>
 <input id="search" placeholder="搜索名称或代码" aria-label="搜索">
 <div class="filters">{% for field,label in [('market','市场'),('industry','行业')] %}<select id="{{field}}" aria-label="{{label}}"><option value="">{{label}}</option>
 {% for v in stocks.values() %}{% set val=v.company.symbol.split(':')[0] if field=='market' else v.company.industry %}<option>{{val}}</option>{% endfor %}</select>{% endfor %}</div>
@@ -16,12 +16,14 @@
 <main>
 {% macro table(rows,keys) %}<div class="scroll"><table><thead><tr>{% for k,n in keys %}<th>{{n}}</th>{% endfor %}</tr></thead><tbody>{% for r in rows %}<tr>{% for k,n in keys %}<td>{{r[k]|f}}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{keys|length}}">未获得有效记录，请查看数据健康。</td></tr>{% endfor %}</tbody></table></div>{% endmacro %}
 {% if not x %}
-<small>WORKSPACE　 /　 01</small><h1>研究总览</h1>
+<nav><a href="#value">自选总览</a><a href="#screen">质量筛选</a><a href="#industries">行业总览</a></nav>
+<article id="value"><small>WORKSPACE　 /　 01</small><h1>研究总览</h1>
 <p>按首个可用模型展示参考情景　·　未校准假设，仅供研究</p>
 <section class="scroll"><table><thead><tr>{% for n in ['公司','收盘价','PE TTM','PB','ROE %','股息率','基准','安全边际','模型','行情','悲观','乐观','基准变化','Forward PE'] %}<th>{{n}}</th>{% endfor %}</tr></thead>
 <tbody class="listed">{% for s,v in stocks.items() %}{% set q=v.market_price %}{% set h=v.valuation_history[-1] %}<tr {{attrs(v)}}><td><a href="stocks/{{s|slug}}/">{{v.company.name}}</a></td><td>{{q.price|f}}</td><td>{{q.pe_ttm|f}}</td><td>{{q.pb|f}}</td><td>{{v.financial_metrics[0].ROEJQ|f if v.financial_metrics else '缺财报'}}</td><td>{{q.yield|f(true)}}</td><td>{{h.base_value|f}}</td><td class="accent">{{h.margin_of_safety|f(true)}}</td><td>{{v.primary or '数据不足'}}</td><td>{{v.data_quality.daily_prices.status}}</td><td>{{h.bear_value|f}}</td><td>{{h.bull_value|f}}</td><td>{{h.delta_base_value|f}}</td><td>{{(q.price/v.valuation_scenarios.BASE_CASE.forward_eps)|f if v.primary=='forward_pe' else '不适用'}}</td></tr>{% endfor %}</tbody></table></section>
 <h2>年度归母净利润 <small>亿元 · 最近十年</small></h2>
-<div class="tiles">{% for s,v in stocks.items() %}<section><a href="stocks/{{s|slug}}/">{{v.company.name}} ↗</a><small>{{v.company.industry}} · {{v.market_price.period or '暂无行情'}}</small><div class="chart" data-series='{{v.financial_metrics|tojson}}'></div></section>{% endfor %}</div>
+<div class="tiles">{% for s,v in stocks.items() %}<section><a href="stocks/{{s|slug}}/">{{v.company.name}} ↗</a><small>{{v.company.industry}} · {{v.market_price.period or '暂无行情'}}</small><div class="chart" data-series='{{v.financial_metrics|tojson}}'></div></section>{% endfor %}</div></article>
+{% include "screen.html" %}
 {% else %}
 {% set h=x.valuation_history[-1] %}{% set q=x.market_price %}
 <small>研究档案　 /　 {{x.company.symbol}}　 /　 {{x.company.industry}}</small>
@@ -45,7 +47,7 @@
 {% for key in ['balance_details','income_details','cash_details'] if key in x.data_quality %}<small>{{key}}　{{x.data_quality[key].status}}　</small>{% endfor %}
 {{table(x.financial_metrics,[('period','报告期'),('END_CCE','现金及等价物'),('GOODWILL','商誉'),('MINORITY_EQUITY','少数股东权益'),('MINORITY_INTEREST','少数股东损益'),('SUBSIDIARY_PAY_DIVIDEND','子公司付少数股东股息'),('RECEIVE_INVEST_INCOME','投资收益收现'),('SHORT_LOAN','短期借款'),('LONG_LOAN','长期借款'),('BOND_PAYABLE','应付债券'),('LEASE_LIAB','租赁负债'),('NONCURRENT_LIAB_1YEAR','一年内到期非流动负债'),('net_borrowing_cash','借款流入减偿债支出'),('FE_INTEREST_EXPENSE','利息费用'),('interest_coverage','利息保障倍数'),('current_ratio','流动比率')])}}
 <p>偿债支出可能含债券还本，借款流入减偿债支出不能直接用作净融资额。银行的经营现金流和简单 FCF 不用于企业自由现金流估值。</p></article>
-<article id="quality">{% for f in x.annual_filings if f.bridge %}<section><small>{{f.period}}</small>{{bridge(f.bridge)}}</section>{% endfor %}<h2>盈利与资本效率</h2>{{table(x.financial_metrics,[('period','报告期'),('ROEJQ','ROE %'),('ZZCJLL','ROA %'),('XSMLL','毛利率 %'),('XSJLL','净利率 %'),('operating_margin','营业利润率'),('fcf','FCF'),('cash_conversion','经营现金 / 净利润'),('nonrecurring','非经常损益'),('LD','流动比率'),('PARENTNETPROFIT_cagr3','归母 CAGR 3Y'),('TOTALOPERATEREVE_cagr5','营收 CAGR 5Y')])}}<p>ROIC、净债务及少数股东权益只展示已核实口径。非百分号比率以小数表示。</p></article>
+<article id="quality">{% if x.quality_screen %}{% set grade=x.quality_screen %}<section><small>{{grade.version}}　/　{{grade.template}}</small><h2>{{grade.status}} · 完整评分 {{grade.score|f}}　覆盖 {{grade.coverage|f(true)}}</h2><p>未通过　{{grade.failed|join(' · ') or '—'}}</p><p>未知　{{grade.unknown|join(' · ') or '—'}}</p><p class="warn">经营预警　{{grade.warnings|join(' · ') or '—'}}</p><details><summary>评分与趋势依据</summary><pre>{{grade|tojson(indent=2)}}</pre></details></section>{% endif %}{% for f in x.annual_filings if f.bridge %}<section><small>{{f.period}}</small>{{bridge(f.bridge)}}</section>{% endfor %}<h2>盈利与资本效率</h2>{{table(x.financial_metrics,[('period','报告期'),('ROEJQ','ROE %'),('ZZCJLL','ROA %'),('XSMLL','毛利率 %'),('XSJLL','净利率 %'),('operating_margin','营业利润率'),('fcf','FCF'),('cash_conversion','经营现金 / 净利润'),('nonrecurring','非经常损益'),('LD','流动比率'),('PARENTNETPROFIT_cagr3','归母 CAGR 3Y'),('TOTALOPERATEREVE_cagr5','营收 CAGR 5Y')])}}<p>ROIC、净债务及少数股东权益只展示已核实口径。非百分号比率以小数表示。</p></article>
 <article id="dividend"><h2>分红记录 <small>近一年税前股息率 {{q.yield|f(true)}}</small></h2><p>{{x.warnings[-2]}} <a href="#finance">核对母公司报表 ↗</a></p>{{table(x.dividends,[('period','报告期'),('published','公告'),('EX_DIVIDEND_DATE','除息'),('dps','元 / 股'),('total','总额估算'),('ASSIGN_PROGRESS','进度'),('payment_status','付款核实')])}}<h3>年度覆盖</h3>{{table(x.financial_metrics|selectattr('payout','defined'),[('period','年报'),('dps','每股'),('payout','支付率'),('fcf_coverage','FCF 覆盖')])}}</article>
 <article id="history"><h2>实算历史 <small>收盘 · 基准 · 悲观 / 乐观</small></h2><select id="range">{% for t in ['ALL','1M','3M','6M','1Y','3Y','5Y'] %}<option>{{t}}</option>{% endfor %}</select><div id="trend" data-history='{{x.valuation_history|tojson}}'></div>
 {% for a in x.valuation_history|reverse %}<p><a href="{{a.data_snapshot_id}}.json">{{a.date[:19]}}</a>　{{a.model|f}}　基准 {{a.base_value|f}}　价格 {{a.market_price|f}}　边际 {{a.margin_of_safety|f(true)}}　{{a.changes|join(' · ')}}</p>{% endfor %}<h3>财报与分红事件</h3>{{table(x.financial_metrics,[('published','公告日期'),('period','报告期'),('dps','年度每股分红')])}}</article>

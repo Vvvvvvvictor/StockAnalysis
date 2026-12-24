@@ -18,3 +18,11 @@
 - 资产负债调整以第 70、80–82、89 页为准。有息债务按年末合并披露亿元数换算。净债务 = 有息债务 − 现金等价物。独立加回债权投资、长期股权投资、其他权益工具投资、其他非流动金融资产的账面价值，减去少数权益账面值和年末应付股利。采用全部现金可抵债、投资可分离等假设，未评估必要营运现金、少数股权公允价值及潜在税费。
 - NOPAT 估计 = (利润总额 + 利息费用 − 利息收入 − 投资收益) × (1 − t)。投入资本 = 合并权益 + 净债务 − 上述四项投资，取年初和年末平均值。ROIC = NOPAT / 平均投入资本。ROIC 差额采用配置基准 WACC。利息保障倍数 = (利润总额 + 利息费用) / 利息费用。上述简化口径尚未剔除全部非经常项目。
 - 本次未给华特达因用账面少数权益直接替代公允价值，银行也不沿用实业模型。未配置年报复核时仍可提供独立、注明来源的完整手动模型输入。未获母公司现金可分配性和子公司实际上划证据，DDM 仍阻断。
+
+## Phase 2 · v2.0 滚动基准与质量评分
+
+- **累计流量 TTM 与单季拆分**：对收入、营业利润、净利润、归母、扣非、CFO、CapEx、利息费用/收入、利润总额、所得税、毛利及支付职工现金等流量科目使用 `TTM = 本期累计 + 上年全年 − 上年同期累计`；资产负债表为期末时点值，不累加。
+- **EPS 口径区分**：`eps_ttm` 仅在滚动窗口内股本稳定时拼接披露值（受舍入影响），或使用经复核加权平均股本；`normalized_eps_ttm` 按归母 TTM / 期末总股本计算（排除银行及含其他权益工具公司）。
+- **Forward PE 三级优先级**：1) 有效期内（90 天）目标年度为次年的机构盈利预测中位数（标明非全市场一致预期）；2) `normalized_eps_ttm × (1 + growth)`，明确标注 `TTM-based earnings extrapolation`；3) 最近完整年报 `EPSJB` 备选（须股本一致且未超 490 天）。
+- **FCFF / FCFE 季度更新门限**：仅当 `config/valuation_models.yaml` 的 `quarterly_approval` 显式匹配 `quarterly_filings` 的 `revision`、核对无缺失冲突且 7 个财务数据集均为最新同期间时启用季度桥接；否则仍可回退至经核对的年度参考桥接（`fcff_filings`），并标明 `cash_period` / `balance_period` / `published` / `verification`。
+- **ROE / ROIC 与质量评分**：`roe_ttm = 2 × 归母TTM / (上年同期归母权益 + 本期归母权益)`；`pb_roe` 同时展示 `roe_ttm` 与多年历史中位数 `roe`。`roic_ttm` 中投入资本已包含租赁负债（`SHORT_LOAN + LONG_LOAN + BOND_PAYABLE + LEASE_LIAB + NONCURRENT_LIAB_1YEAR − END_CCE + TOTAL_EQUITY`）。质量评分（`quality-1.0`）总分 100（资本回报 25、现金流质量 25、盈利能力 15、资产结构 15、稳定性 10、财务实力 10）；缺失指标记 `UNKNOWN` 且不重归一化得分，特殊行业（`utility`/`innovation`/`hospital`/`bank`/`insurance`/`broker`）使用独立模板。

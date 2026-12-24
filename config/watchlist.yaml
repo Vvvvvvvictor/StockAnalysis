@@ -2,3 +2,9 @@ watchlist:
   - {symbol: 'SZSE:000915', name: 华特达因, industry: 医药, type: growth, valuation_models: [forward_pe, fcff]}
   - {symbol: 'SSE:600900', name: 长江电力, industry: 电力, type: utility, valuation_models: [forward_pe, fcff, ddm]}
   - {symbol: 'SSE:600036', name: 招商银行, industry: 银行, type: bank, valuation_models: [pb_roe, ddm]}
+  - {symbol: 'SZSE:000333', name: 美的集团, industry: 家电, type: consumer, valuation_models: [forward_pe, fcff]}
+  - {symbol: 'SZSE:300760', name: 迈瑞医疗, industry: 医疗器械, type: growth, valuation_models: [forward_pe, fcff]}
+  - {symbol: 'SZSE:000999', name: 华润三九, industry: 医药, type: consumer, valuation_models: [forward_pe, fcff]}
+  - {symbol: 'SZSE:300015', name: 爱尔眼科, industry: 医疗服务, type: growth, valuation_models: [forward_pe, fcff]}
+  - {symbol: 'SSE:600406', name: 国电南瑞, industry: 电力设备, type: growth, valuation_models: [forward_pe, fcff]}
+  - {symbol: 'SSE:688111', name: 金山办公, industry: 软件与自动化, type: growth, valuation_models: [forward_pe, fcff]}

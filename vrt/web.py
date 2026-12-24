@@ -10,9 +10,9 @@ from jinja2 import Environment, FileSystemLoader, Undefined
 from plugins.llm.service import TASKS, prompt
 
 from .history import monthly
-from .store import rows
+from .screen import overview, universe
 from .snapshot import check, load
-from .store import ROOT, dump
+from .store import ROOT, dump, rows
 
 
 def fmt(v, percent=False):
@@ -110,6 +110,10 @@ def build(db, cfg, site: Path, current=None):
     ):
         raise ValueError("invalid API URL")
     stocks = {s: load(db, s) for s in cfg["stocks"]}
+    candidates = universe(db, cfg)
+    industries, points = overview(
+        candidates, stocks, cfg.get("approved_composites", {})
+    )
     runs = [
         json.loads(r[0])
         for r in db.execute(
@@ -140,6 +144,10 @@ def build(db, cfg, site: Path, current=None):
                 if x and x.get("historical_valuation", {}).get("windows")
                 else {},
                 stocks=stocks,
+                candidates=candidates,
+                industries=industries,
+                points=points,
+                rules=cfg["screen"],
                 x=x,
                 tasks=TASKS,
                 api=api,

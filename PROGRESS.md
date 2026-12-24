@@ -15,3 +15,4 @@
 8 · config/providers.yaml、vrt 采集与指标、finance 页面和 tests/test_details.py。首次明细导入因重复传入 unit 被拒绝，修正后 9 个真实模块共 360 份期间记录入库，年报新增 15 个交叉核对字段均一致。4 项目标测试、三股 Playwright 单季度和 TTM 图表检查及发布前检查通过。全池 42 个数据集有 41 个 FRESH，华特达因预测仍 MISSING。仅重取新增明细模块，未重新请求原有 30 个模块。下一步见 KNOWN_ISSUES.md。
 
 9 · Phase 2 P0。原三股 2026Q3 PDF 的 25 个值与页码核对通过。修正应披露期间、公告分类、TTM 情景和盈利预测路径，扩充季度及母公司复核入口。BaoStock 未复权历史实测，九股回填成功，移除少量自采 PB 排名。AKShare 百度十年样本为抽样，未拼接。7 项定点测试通过，继续验证真实构建和筛选。
+10 · Phase 2 收尾。修复 `prefetch` 批失败污染整批的问题（失败后回退单股抓取）及 `baostock` 缺失时误报 `ConnectionError`；补充 `research.html` 质量筛选摘要与散点图说明。重试补齐 10 只 `balance_details`（116/116）和 3 只 `financial_ratios`（含爱尔眼科）。完成 9 只自选股估值、115 只候选池筛选及 `site/` 重建，并完成原三股前后估值归因和九股核心指标核查。`tests/test_phase2.py` 扩展至 25 项通过（与 math/data/details/filings 合并运行），`scripts/gate.py site` 通过。当前 `.venv` 缺少 `baostock`、`fastapi` 与 Playwright Chromium 二进制，未执行 `test_api` 和真实浏览器运行；`site/index.html` 约 2.0 MB。未执行对外发布。

@@ -71,3 +71,15 @@ uv run vrt pipeline --dataset balance_details --dataset income_details --dataset
 ```
 
 可结合 --symbol 使用。数据集名称见 config/providers.yaml。分模块运行摘要只反映请求的采集范围，其他数据的新鲜度与错误仍显示在个股数据健康页。财报选项卡可切换年度、单季度和滚动十二个月图表。
+
+### Phase 2 · 季度更新、历史估值与质量筛选
+
+```bash
+uv run vrt update --quarterly --symbol SZSE:000915
+uv run vrt update --valuation-history --symbol SSE:600900
+uv run vrt backfill --years 10 --symbol SSE:600900
+uv run vrt update --universe --offset 0 --limit 20
+uv run vrt screen
+```
+
+候选股票池位于 `config/universe.yaml`（115 家，与 `config/watchlist.yaml` 的 9 家自选股分离）；筛选阈值与评分权重位于 `config/screen.yaml`；人工复核的季报摘录位于 `config/quarterly.yaml`。历史估值使用 BaoStock 未复权数据（需安装 `baostock` 依赖），仅写入快照汇总分位，不嵌入原始日频表。静态站新增 `#screen`（质量筛选与二维散点图占位）、`#industries`（细分行业总览）、个股 `#latest`（最新季报 TTM）与 `#multiples`（历史估值分位，无有效窗口时自动隐藏）。当前已知缺口见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。

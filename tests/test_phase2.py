@@ -1,9 +1,12 @@
 from vrt.history import sessions, summarize
-from vrt.models import metrics
-from vrt.providers import event, freshness
-from vrt.store import ROOT, configure
+from vrt.models import evaluate, metrics
+from vrt.providers import Provider, event, freshness, quality
+from vrt.screen import grade, trends
+from vrt.store import ROOT, configure, connect, save
 
-POLICY = configure(ROOT / "config")["data_quality"]
+CFG = configure(ROOT / "config")
+POLICY = CFG["data_quality"]
+SCREEN_CFG = CFG["screen"]
 
 
 def test_flow_and_shares():
@@ -84,3 +87,210 @@ def test_percentiles():
     records[0]["close"] = 10
     records[1]["provider"] = "other"
     assert not run(records)["windows"]
+
+
+def test_short_listing_history():
+    end = "2025-12-31"
+    listed = "2022-06-01"
+    records = [
+        dict(
+            period=d,
+            provider="baostock",
+            listed=listed,
+            close=10,
+            trading=True,
+            peTTM=15 + (i % 5),
+            pbMRQ=2.0,
+        )
+        for i, d in enumerate(sorted(sessions(listed, end), reverse=True))
+    ]
+    res = summarize(records, dict(period=end, price=10), POLICY)
+    got_windows = {a["window"] for a in res["windows"] if a["metric"] == "peTTM"}
+    assert {"1Y", "3Y", "IPO"} <= got_windows
+    assert "5Y" not in got_windows and "10Y" not in got_windows
+    excluded_windows = {a["window"] for a in res["excluded"]}
+    assert {"5Y", "10Y"} <= excluded_windows
+
+
+def test_screener_grades_and_warnings():
+    full_pass = dict(
+        gross=0.45,
+        net=0.20,
+        roic=0.22,
+        roe=0.20,
+        capex_sales=0.04,
+        capex_cfo=0.20,
+        conversion=1.05,
+        fcf_years=5,
+        leverage=0.3,
+        goodwill=0.05,
+        profitable_years=5,
+        positive_quarters=4,
+    )
+    ok = grade(full_pass, dict(business_type="consumer", risk_tags=[]), SCREEN_CFG, [])
+    assert ok["status"] == "PASS" and ok["score"] == 100 and ok["coverage"] == 1.0
+
+    # One failure -> BORDERLINE
+    one_fail = dict(full_pass, gross=0.25)
+    b = grade(one_fail, dict(business_type="consumer", risk_tags=[]), SCREEN_CFG, [])
+    assert b["status"] == "BORDERLINE" and b["failed"] == ["gross"] and b["score"] == 92
+
+    # Cyclical tag -> FAIL even with 100 points
+    cyc = grade(
+        full_pass, dict(business_type="consumer", risk_tags=["cyclical"]), SCREEN_CFG, []
+    )
+    assert cyc["status"] == "FAIL"
+
+    # Missing indicator -> UNKNOWN, INSUFFICIENT_DATA, no score renormalization
+    missing = dict(full_pass, roic=None)
+    ins = grade(missing, dict(business_type="consumer", risk_tags=[]), SCREEN_CFG, [])
+    assert (
+        ins["status"] == "INSUFFICIENT_DATA"
+        and ins["unknown"] == ["roic"]
+        and ins["score"] is None
+        and ins["points"] == 85
+        and ins["coverage"] == 0.85
+    )
+
+    # Bank / utility -> SPECIAL_CATEGORY
+    sp = grade(full_pass, dict(business_type="utility", risk_tags=["heavy"]), SCREEN_CFG, [])
+    assert sp["status"] == "SPECIAL_CATEGORY" and sp["score"] is None
+
+    # TTM trend warning detection
+    fin = [
+        dict(
+            period="2026-09-30",
+            TOTALOPERATEREVE_ttm=90,
+            KCFJCXSYJLR_ttm=8,
+            gross_ttm=0.30,
+            roic_ttm=0.12,
+            fcf_ttm=5,
+            net_debt=20,
+            INVENTORY_yoy=0.30,
+            ACCOUNTS_RECE_yoy=0.05,
+            TOTALOPERATEREVE_ttm_yoy=0.05,
+        ),
+        dict(
+            period="2025-09-30",
+            TOTALOPERATEREVE_ttm=100,
+            KCFJCXSYJLR_ttm=10,
+            gross_ttm=0.35,
+            roic_ttm=0.16,
+            fcf_ttm=8,
+            net_debt=10,
+        ),
+    ]
+    flags = trends(fin, SCREEN_CFG["excess_growth"])
+    assert all(
+        flags[k] is True
+        for k in [
+            "TOTALOPERATEREVE_ttm",
+            "KCFJCXSYJLR_ttm",
+            "gross_ttm",
+            "roic_ttm",
+            "fcf_ttm",
+            "net_debt",
+            "INVENTORY",
+        ]
+    )
+    assert flags["ACCOUNTS_RECE"] is False
+
+
+def test_forward_pe_priority():
+    at = "2026-12-24T16:00:00+08:00"
+    company = dict(
+        symbol="SZSE:000001", name="Test", industry="测试", type="growth", valuation_models=["forward_pe"]
+    )
+    health = {
+        k: dict(status="FRESH", period="2026-09-30")
+        for k in ["daily_prices", "financial_ratios", "earnings_forecasts"]
+    }
+    data = dict(
+        daily_prices=[dict(period="2026-12-24", price=20.0, shares=100.0, currency="CNY")],
+        financial_ratios=[
+            dict(period="2026-09-30", published="2026-10-30", TOTAL_SHARE=100.0, currency="CNY", EPSJB=1.0),
+            dict(period="2025-12-31", published="2026-04-20", TOTAL_SHARE=100.0, currency="CNY", EPSJB=1.0),
+        ],
+        metrics=[dict(period="2026-09-30", published="2026-10-30", normalized_eps_ttm=1.2)],
+        earnings_forecasts=[
+            dict(
+                published="2026-12-01",
+                forecasts=[
+                    dict(org="OrgA", id="R1", target_year=2027, expires="2027-03-01", next_eps=1.5)
+                ],
+            )
+        ],
+    )
+    # 1. Valid analyst forecast wins
+    models, _, _ = evaluate(company, data, health, CFG["valuation_models"], at)
+    assert models["forward_pe"]["cases"]["BASE_CASE"]["forward_eps"] == 1.5
+    assert "机构" in models["forward_pe"]["basis"]
+    # 2. Missing forecast -> TTM extrapolation
+    health["earnings_forecasts"]["status"] = "MISSING"
+    models, _, _ = evaluate(company, data, health, CFG["valuation_models"], at)
+    assert "TTM-based earnings extrapolation" in models["forward_pe"]["basis"]
+    assert abs(models["forward_pe"]["cases"]["BASE_CASE"]["forward_eps"] - 1.2 * 1.03) < 1e-9
+    # 3. Missing TTM -> annual EPS fallback
+    data["metrics"] = [dict(period="2026-09-30", published="2026-10-30")]
+    models, _, _ = evaluate(company, data, health, CFG["valuation_models"], at)
+    assert "年度 EPS 外推" in models["forward_pe"]["basis"]
+
+
+def test_revision_announcement_marks_stale(tmp_path):
+    db = connect(tmp_path, CFG)
+    s = "SZSE:000915"
+    with db:
+        save(
+            db,
+            s,
+            "financial_ratios",
+            "datacenter",
+            [dict(period="2026-09-30", published="2026-10-30", updated="2026-10-30")],
+            "2026-11-01T16:00:00+08:00",
+        )
+        save(
+            db,
+            s,
+            "announcements",
+            "notices",
+            [
+                dict(
+                    period="2026-11-10",
+                    published="2026-11-10",
+                    events=[
+                        dict(
+                            kind="REVISION",
+                            report_period="2026-09-30",
+                            notice_date="2026-11-10",
+                            title="2026年第三季度报告（更正版）",
+                        )
+                    ],
+                )
+            ],
+            "2026-11-11T16:00:00+08:00",
+        )
+    q = quality(db, s, "financial_ratios", "2026-11-12T16:00:00+08:00", POLICY)
+    assert q["status"] == "STALE" and "修订公告" in q["error"]
+
+
+def test_prefetch_failure_falls_back(monkeypatch):
+    p = Provider(CFG["providers"])
+
+    class BadResp:
+        def json(self):
+            return {"result": {"pages": 2, "data": []}}
+
+    monkeypatch.setattr(p, "get", lambda *a, **kw: BadResp())
+    p.prefetch("balance_details", ["SSE:600519", "SZSE:000858"])
+    assert p.batch == {}
+
+
+def test_baostock_missing_is_not_supported(monkeypatch):
+    import importlib.util
+
+    import pytest
+
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name: None)
+    p = Provider(CFG["providers"])
+    with pytest.raises(NotImplementedError):
+        p.fetch("baostock", "historical_valuation", "SSE:600900", [], False)

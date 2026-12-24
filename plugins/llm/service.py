@@ -11,7 +11,7 @@ from vrt.store import atomic, digest, dump, now
 
 PROMPTS = Path(__file__).parent / "prompts"
 TASKS = yaml.safe_load((PROMPTS / "tasks.yaml").read_text())
-VERSION = "1.0"
+VERSION = "2.0"
 lock = threading.Lock()
 
 
@@ -102,7 +102,14 @@ def research(app, data, x, task="", custom=""):
         raise ValueError("LLM disabled")
     slug = x["company"]["symbol"].replace(":", "-")
     url = app["public_url"].rstrip("/") + "/stocks/" + slug + "/research.html"
-    text = prompt(x, url, task, custom) + "\n" + dump(x)
+    payload=dict(x)
+    if "latest_quarter" in x:
+        payload.pop("financial_statements",None)
+        payload["valuation_history"]=x["valuation_history"][-10:]
+        payload["announcements"]=x["announcements"][:10]
+        payload["financial_metrics"]=x["financial_metrics"][:24]
+        payload["scope_note"]="API 摘要省略原始报表，保留最近 24 期指标、10 个运行和 10 日公告记录。"
+    text = prompt(x, url, task, custom) + "\n" + dump(payload)
     if len(text.encode()) > c["max_input_bytes"]:
         raise ValueError("input budget exceeded")
     folder = data / "research" / slug

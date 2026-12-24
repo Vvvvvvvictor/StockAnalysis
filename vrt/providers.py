@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import re
 import subprocess
@@ -18,7 +19,7 @@ PRICE = "daily_prices"
 FIELDS = {
     "balance_details": "FIXED_ASSET DEVELOP_EXPENSE OTHER_EQUITY_TOOL DIVIDEND_PAYABLE GOODWILL MINORITY_EQUITY TOTAL_PARENT_EQUITY TOTAL_CURRENT_ASSETS TOTAL_CURRENT_LIAB SHORT_LOAN LONG_LOAN BOND_PAYABLE LEASE_LIAB NONCURRENT_LIAB_1YEAR",
     "income_details": "NETPROFIT MINORITY_INTEREST FE_INTEREST_EXPENSE FE_INTEREST_INCOME RESEARCH_EXPENSE",
-    "cash_details": "PAY_STAFF_CASH END_CCE BEGIN_CCE RECEIVE_LOAN_CASH PAY_DEBT_CASH SUBSIDIARY_PAY_DIVIDEND RECEIVE_INVEST_INCOME",
+    "cash_details": "FA_IR_DEPR IA_AMORTIZE LPE_AMORTIZE USERIGHT_ASSET_AMORTIZE PAY_STAFF_CASH END_CCE BEGIN_CCE RECEIVE_LOAN_CASH PAY_DEBT_CASH SUBSIDIARY_PAY_DIVIDEND RECEIVE_INVEST_INCOME",
     "financial_ratios": "ROIC EPSJB EPSKCJB BPS TOTALOPERATEREVE MLR PARENTNETPROFIT KCFJCXSYJLR ROEJQ ZZCJLL XSJLL XSMLL LD ZCFZL TOTAL_SHARE INTEREST_COVERAGE_RATIO NON_PERFORMING_LOAN",
     "balance_sheets": "TOTAL_ASSETS TOTAL_LIABILITIES TOTAL_EQUITY MONETARYFUNDS ACCOUNTS_RECE INVENTORY",
     "income_statements": "INDUSTRY_CODE INDUSTRY_NAME TOTAL_OPERATE_INCOME OPERATE_PROFIT PARENT_NETPROFIT DEDUCT_PARENT_NETPROFIT TOTAL_PROFIT INCOME_TAX",
@@ -133,6 +134,7 @@ class Provider:
         self.last = 0
         self.macro = None
         self.peers = {}
+        self.batch = {}
 
     def get(self, url, **params):
         for i in range(self.cfg["retries"] + 1):
@@ -149,10 +151,52 @@ class Provider:
                     raise
                 time.sleep(2**i)
 
+    def prefetch(self, k, symbols):
+        # Limit to one page, common non-financial statement schema only.
+        if not symbols or len(symbols) > 10:
+            raise ValueError("batch size")
+        report = self.cfg["reports"][k]
+        detailed = isinstance(report, dict)
+        cols = "SECUCODE REPORT_DATE NOTICE_DATE " + FIELDS[k]
+        if detailed or k == "financial_ratios":
+            cols += " CURRENCY ORG_TYPE UPDATE_DATE"
+        ids = {
+            s.split(":")[1] + (".SH" if s.startswith("SSE:") else ".SZ"): s
+            for s in symbols
+        }
+        codes = ",".join('"' + c + '"' for c in ids)
+        filt = (
+            f"""(SECUCODE in ({codes}))(REPORT_DATE>='{int(now()[:4]) - 10}-12-31')"""
+        )
+        self.batch = {s: [] for s in symbols}
+        try:
+            resp = self.get(
+                self.cfg["providers"]["datacenter"],
+                reportName=report["general"] if detailed else report,
+                columns=cols.replace(" ", ","),
+                filter=filt,
+                sortColumns="REPORT_DATE",
+                sortTypes=-1,
+                pageSize=500,
+            ).json()
+            result = resp.get("result")
+            if not result or result["pages"] != 1:
+                raise ValueError("incomplete batch")
+            for a in result["data"]:
+                self.batch[ids[a["SECUCODE"]]].append(a)
+            for s in symbols:
+                self.batch[s] = self.batch[s][:40]
+        except (requests.RequestException, ValueError, KeyError, TypeError):
+            # Fall back to single-symbol fetches so transient batch errors
+            # retry individually instead of poisoning every symbol as INVALID.
+            self.batch = {}
+
     def fetch(self, p, k, s, old, full) -> list:
         ex, code = s.split(":")
         sh = ex == "SSE"
         if k == "historical_valuation" and p == "baostock":
+            if importlib.util.find_spec("baostock") is None:
+                raise NotImplementedError("baostock not installed")
             at = now()
             end = session(at[:10], datetime.fromisoformat(at).hour >= 15)
             start = str(int(end[:4]) - self.cfg.get("years", 10)) + end[4:].replace(
@@ -379,12 +423,17 @@ class Provider:
             params["filter"] = f'(SECUCODE="{secucode}")'
         if old and not full and not macro:
             params["pageSize"] = 2
-        response = self.get(url, **params).json()
-        if not response.get("result"):
-            if response.get("message") == "返回数据为空":
-                raise MissingData
-            raise ValueError("invalid report response")
-        raw = response["result"]["data"]
+        if s in self.batch and k in STATEMENTS:
+            raw = self.batch.pop(s)
+            if raw is None:
+                raise ValueError("batch unavailable")
+        else:
+            response = self.get(url, **params).json()
+            if not response.get("result"):
+                if response.get("message") == "返回数据为空":
+                    raise MissingData
+                raise ValueError("invalid report response")
+            raw = response["result"]["data"]
         out = []
         for a in raw:
             if not macro and (
@@ -408,6 +457,12 @@ class Provider:
                 if macro
                 else (a.get("NOTICE_DATE") or a["PLAN_NOTICE_DATE"])[:10]
             )
+            if (
+                k == "dividends"
+                and published < period
+                and a.get("ASSIGN_PROGRESS") == "预披露"
+            ):
+                continue
             out.append(
                 dict(
                     values,
@@ -463,6 +518,8 @@ class Provider:
             try:
                 items = self.fetch(p, k, s, old, full)
                 dump(items)
+                if len({r["period"] for r in items}) != len(items):
+                    raise ValueError("duplicate period")
                 if not items:
                     raise MissingData
                 if old and items[0]["period"] < old[0]["period"]:

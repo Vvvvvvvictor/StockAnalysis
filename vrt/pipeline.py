@@ -1,11 +1,39 @@
 import os
 import time
 import uuid
+from datetime import datetime
 
-from .providers import PRICE, Provider, quality
+from .providers import PRICE, STATEMENTS, Provider, quality
 from .snapshot import create
 from .store import atomic, dump, now
 from .web import build
+
+
+def plan(db, cfg, s, k, scheduled, full):
+    if (
+        full
+        or not scheduled
+        or k not in STATEMENTS | {"industry_metrics", "dividends", "earnings_forecasts"}
+    ):
+        return full
+    at = now()
+    info = quality(db, s, k, at, cfg["data_quality"])
+    success = info.get("success_at")
+    if (
+        not success
+        or datetime.fromisoformat(success).isocalendar()[:2]
+        != datetime.fromisoformat(at).isocalendar()[:2]
+    ):
+        return True
+    if k in STATEMENTS:
+        if info["status"] != "FRESH":
+            return True
+        if k == "financial_ratios" and success[:10] != at[:10]:
+            return False
+        current = quality(db, s, "financial_ratios", at, cfg["data_quality"])
+        if current["period"] != info["period"]:
+            return False
+    return None
 
 
 def pipeline(db, cfg, a, symbols, keys):
@@ -27,13 +55,31 @@ def pipeline(db, cfg, a, symbols, keys):
     report = {}
     p = Provider(cfg["providers"])
     try:
+        for k in keys:
+            work = {}
+            for s in symbols:
+                refresh = plan(db, cfg, s, k, getattr(a, "scheduled", False), a.full)
+                if refresh is None:
+                    summary["datasets_cached"] += 1
+                else:
+                    work[s] = refresh
+            for i in range(0, len(work), 10):
+                group = list(work)[i : i + 10]
+                if (
+                    getattr(a, "universe", False)
+                    and k in STATEMENTS
+                    and k != "financial_ratios"
+                    and len(group) > 1
+                ):
+                    p.prefetch(k, group)
+                for s in group:
+                    status = p.update(db, s, k, work[s])
+                    summary["datasets_updated"] += int(status == "SUCCESS")
+                    summary["datasets_cached"] += int(status == "SKIPPED")
+                    if a.verbose:
+                        print(dump(dict(symbol=s, module=k, status=status)), flush=True)
+                p.batch.clear()
         for s in symbols:
-            for k in keys:
-                status = p.update(db, s, k, a.full)
-                summary["datasets_updated"] += int(status == "SUCCESS")
-                summary["datasets_cached"] += int(status == "SKIPPED")
-                if a.verbose:
-                    print(dump(dict(symbol=s, module=k, status=status)), flush=True)
             report[s] = {
                 k: quality(db, s, k, now(), cfg["data_quality"])
                 for k in cfg["providers"]["datasets"]

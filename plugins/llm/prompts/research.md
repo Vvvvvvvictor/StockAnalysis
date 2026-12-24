@@ -140,3 +140,5 @@ INSUFFICIENT_DATA
 
 ---
 
+
+请核对 latest_quarter 的正式披露日、单季与累计同比和滚动流量。分别解释加权或估算 EPS、期末股本 EPS 与机构预测，预告及快报仅作事件。核查季度母公司证据及年度现金流桥接的适用期。historical_valuation 是第三方同源历史倍数，列明窗口、覆盖率、负值和排除原因，与 valuation_history 实算记录分列。按 quality_screen 分开讨论质量分及覆盖、经营趋势、估值与数据可信度。UNKNOWN 不算通过，禁止补造历史或缺失分数。

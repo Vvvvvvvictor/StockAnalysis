@@ -39,6 +39,20 @@ def smoke(site):
         page.goto(url)
         stocks = sorted((site / "stocks").iterdir())
         assert page.locator(".stock").count() == len(stocks) > 0
+        if page.locator('nav a[href="#screen"]').count():
+            page.click('nav a[href="#screen"]')
+            page.locator("#pool").wait_for()
+            total_cands = page.locator("#pool tr").count()
+            assert total_cands > 0
+            page.check("#passed")
+            assert page.locator("#pool tr:visible").count() <= total_cands
+            page.uncheck("#passed")
+            page.check("#special")
+            assert page.locator('#pool tr[data-status="SPECIAL_CATEGORY"]:visible').count() == 0
+            page.uncheck("#special")
+            page.click('nav a[href="#industries"]')
+            assert page.locator("#industries tbody tr").count() > 0
+            page.click('nav a[href="#value"]')
         offline = browser.new_page(java_script_enabled=False)
         for i, folder in enumerate(stocks):
             page.locator('.stock[href*="' + folder.name + '"]').click()
@@ -89,6 +103,15 @@ def smoke(site):
                 assert before != grid.inner_text()
             if "--shot" in sys.argv and not i:
                 page.screenshot(path=str(site.parent / "screen.png"))
+            if snapshot.get("historical_valuation", {}).get("windows"):
+                assert page.locator('nav a[href="#multiples"]').count() == 1
+                page.click('nav a[href="#multiples"]')
+                assert page.locator("#multiples tbody tr").count() > 0
+            else:
+                assert page.locator('nav a[href="#multiples"]').count() == 0
+            if snapshot.get("latest_quarter"):
+                page.click('nav a[href="#value"]')
+                assert page.locator("#latest").count() == 1
             for tab in ["finance", "quality", "dividend", "history", "health", "ai"]:
                 page.click('nav a[href="#' + tab + '"]')
                 page.locator("#" + tab).wait_for()
@@ -117,6 +140,8 @@ def smoke(site):
             assert d.value.suggested_filename == "research.json"
             offline.goto(url + "stocks/" + folder.name + "/research.html")
             assert "financial_statements" in offline.inner_text("body")
+            if snapshot.get("quality_screen"):
+                assert "质量筛选" in offline.inner_text("body")
             page.set_viewport_size({"width": 390, "height": 850})
             page.click('nav a[href="#value"]')
             assert page.evaluate("document.body.scrollWidth<=innerWidth")
