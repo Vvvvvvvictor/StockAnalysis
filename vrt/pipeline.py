@@ -14,6 +14,7 @@ def pipeline(db, cfg, a, symbols, keys):
         run_id=uuid.uuid4().hex,
         started_at=now(),
         stocks_processed=len(symbols),
+        datasets_cached=0,
         stocks_succeeded=0,
         stocks_failed=0,
         datasets_updated=0,
@@ -30,6 +31,7 @@ def pipeline(db, cfg, a, symbols, keys):
             for k in keys:
                 status = p.update(db, s, k, a.full)
                 summary["datasets_updated"] += int(status == "SUCCESS")
+                summary["datasets_cached"] += int(status == "SKIPPED")
                 if a.verbose:
                     print(dump(dict(symbol=s, module=k, status=status)), flush=True)
             report[s] = {
@@ -37,6 +39,8 @@ def pipeline(db, cfg, a, symbols, keys):
                 for k in cfg["providers"]["datasets"]
             }
             for k, v in report[s].items():
+                if k not in keys:
+                    continue
                 if v.get("error"):
                     summary["provider_errors"].append([s, k, v["error"]])
                 if v["freshness"] == "STALE" or v["retained"]:
@@ -50,19 +54,10 @@ def pipeline(db, cfg, a, symbols, keys):
         if a.cmd == "pipeline":
             with db:
                 for s in cfg["stocks"]:
-                    if (
-                        s not in symbols
-                        and db.execute(
-                            "select 1 from valuation_results where symbol=?", (s,)
-                        ).fetchone()
-                    ):
-                        continue
                     h = create(db, cfg, s)
                     if not h["model"]:
                         summary["valuation_errors"].append(s)
-            summary["build_status"] = "FAILED"
-            build(db, cfg, a.site)
-            summary["build_status"] = "SUCCESS"
+
         summary["status"] = (
             "FAILED"
             if not summary["stocks_succeeded"]
@@ -78,6 +73,15 @@ def pipeline(db, cfg, a, symbols, keys):
             )
             else "SUCCESS"
         )
+        if a.cmd == "update" and summary["datasets_cached"] == len(symbols) * len(keys):
+            summary["status"] = "SKIPPED"
+        if a.cmd == "pipeline":
+            summary["build_status"] = "FAILED"
+            build(db, cfg, a.site, dict(summary, build_status="SUCCESS"))
+            summary["build_status"] = "SUCCESS"
+    except Exception:
+        summary["status"] = "FAILED"
+        raise
     finally:
         summary.update(finished_at=now(), duration=round(time.monotonic() - start, 2))
         with db:

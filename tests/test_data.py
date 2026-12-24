@@ -9,6 +9,7 @@ def test_retention(tmp_path, monkeypatch):
     cfg = configure(ROOT / "config")
     db = connect(tmp_path, cfg)
     p = Provider(cfg["providers"])
+    p.cfg["datasets"][PRICE] = ["tencent", "eastmoney"]
     s = next(iter(cfg["stocks"]))
 
     def fetch(src, *args):

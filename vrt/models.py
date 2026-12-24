@@ -68,13 +68,10 @@ def calculate(model: str, p: dict) -> dict:
             value /= positive(p["shares"])
     elif model in ("forward_pe", "normalized_pe"):
         key = "forward_eps" if model == "forward_pe" else "cycle_eps"
-        eps = (
-            p[key]
-            if key in p
-            else p["eps"] * (1 + p["growth"])
-            if model == "forward_pe"
-            else p[key]
-        )
+        if model == "forward_pe" and key not in p:
+            eps = positive(p["eps"]) * positive(1 + p["growth"])
+        else:
+            eps = p[key]
         value = positive(eps) * positive(p["pe"])
         out[key] = eps
     elif model == "pb_roe":
@@ -120,7 +117,12 @@ def reverse(model, p, price):
             )
         ) / positive(q["shares"])
 
-    if not price or not total(lo) <= price <= total(hi) or total(lo) == total(hi):
+    if (
+        price is None
+        or price <= 0
+        or not total(lo) <= price <= total(hi)
+        or total(lo) == total(hi)
+    ):
         return "NO_SOLUTION"
     for _ in range(70):
         mid = (lo + hi) / 2
@@ -165,7 +167,9 @@ def metrics(data: dict) -> list:
     for d, r in periods.items():
 
         def diff(x, y):
-            return r[x] - r[y] if r.get(x) != None and r.get(y) != None else None
+            return (
+                r[x] - r[y] if r.get(x) is not None and r.get(y) is not None else None
+            )
 
         r["fcf"] = diff("NETCASH_OPERATE", "CONSTRUCT_LONG_ASSET")
         r["nonrecurring"] = diff("PARENTNETPROFIT", "KCFJCXSYJLR")
@@ -175,7 +179,15 @@ def metrics(data: dict) -> list:
         r["liabilities_equity"] = ratio(
             r.get("TOTAL_LIABILITIES"), r.get("TOTAL_EQUITY")
         )
-        if r.get("TOTAL_PROFIT") != None and r.get("INCOME_TAX") != None:
+        if (
+            r.get("PARENTNETPROFIT") is not None
+            and r.get("TOTALOPERATEREVE")
+            and r.get("PARENT_NETPROFIT") is not None
+        ):
+            r["source_discrepancy"] = abs(
+                r["PARENTNETPROFIT"] - r["PARENT_NETPROFIT"]
+            ) > max(1, abs(r["PARENTNETPROFIT"]) * 1e-6)
+        if r.get("TOTAL_PROFIT") is not None and r.get("INCOME_TAX") is not None:
             r["net_profit"] = diff("TOTAL_PROFIT", "INCOME_TAX")
             r["cash_conversion"] = ratio(r.get("NETCASH_OPERATE"), r["net_profit"])
         for n in [1, 3, 5]:
@@ -194,7 +206,7 @@ def metrics(data: dict) -> list:
             prior = periods.get(prev + d[4:], {})
             if d.endswith("12-31"):
                 r[f + "_ttm"] = r.get(f)
-            elif all(a.get(f) != None for a in [r, fy, prior]):
+            elif all(a.get(f) is not None for a in [r, fy, prior]):
                 r[f + "_ttm"] = r[f] + fy[f] - prior[f]
     return [periods[d] for d in sorted(periods, reverse=True)]
 
@@ -249,7 +261,9 @@ def evaluate(company, data, health, config, at):
                     raise ValueError("年报后股本变动待复核")
                 base["eps"] = annual[0]["EPSJB"]
             if m == "pb_roe":
-                roes = [a["ROEJQ"] / 100 for a in annual[:10] if a.get("ROEJQ") != None]
+                roes = [
+                    a["ROEJQ"] / 100 for a in annual[:10] if a.get("ROEJQ") is not None
+                ]
                 if len(roes) < 8:
                     raise ValueError("不足 8 期年度 ROE")
                 base.update(
@@ -276,6 +290,11 @@ def evaluate(company, data, health, config, at):
                 if extra and not extra.get("source"):
                     raise ValueError("人工参数需来源")
                 p = {**base, **params, **extra}
+                if (
+                    p["shares"] != shares
+                    or p.get("currency", quote["currency"]) != quote["currency"]
+                ):
+                    raise ValueError("参数股本或币种不一致")
                 calc = calculate(m, p)
                 result["cases"][case] = dict(
                     calc, inputs=p, mos=1 - price / calc["value"]

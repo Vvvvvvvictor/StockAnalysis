@@ -1,0 +1,61 @@
+# VRT · Valuation Research Terminal
+
+面向个人研究的静态 A 股终端。行情、报表摘要、模型、导出、定时任务均无需 LLM。参数是未经校准的演示假设，输出仅供研究。仅模型测试使用虚构数字，生产环境只读取真实数据或保留缺失。
+
+## Linux / macOS
+
+使用 Python 3.11 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。在空目录执行，把 URL 替换成自己的 Fork。
+
+```bash
+git clone <repository-url> valuation-terminal
+cd valuation-terminal
+uv sync --locked --python 3.11
+uv run vrt init
+uv run vrt pipeline
+uv run vrt serve
+```
+
+打开 http://127.0.0.1:8000/ 。没有 uv 时可用 Python 3.11 执行 `bash scripts/bootstrap.sh`，然后通过 `.venv/bin/vrt pipeline` 和 `.venv/bin/vrt serve` 运行。已有 site 可直接用 `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`。项目采用源码目录可编辑安装，异地调用可使用 `uv run --project /path/to/checkout vrt doctor`。自定义输出路径请使用绝对路径。请把 SQLite 放在本地单机磁盘，避免共享挂载上并发写入。
+
+首次运行下载三只自选股最近最多 40 期财务摘要，可能因海外访问超时耗时数分钟。仅收录有收盘时间戳的报价。盘中首次运行可能没有收盘价，收盘后再试。命令退出 1 表示关键失败或所有目标核心模块失败。部分成功请查看 data/pipeline_summary.json 和个股数据健康。可先离线运行 `uv run vrt valuate && uv run vrt build` 查看缺失原因。站点路径为 site/stocks/交易所-代码/。
+
+## 日常操作
+
+```bash
+uv run vrt update --quotes-only
+uv run vrt update --financials --symbol SSE:600900
+uv run vrt valuate
+uv run vrt build
+uv run vrt pipeline --symbol SSE:600036 --full --verbose
+uv run vrt doctor
+uv run vrt export --symbol SZSE:000915
+uv run vrt prompt --symbol SZSE:000915
+uv run vrt pipeline --dry-run
+```
+
+update 只采集，valuate 只生成新时点，build 使用已保存的快照，export 重建整个静态目录以保留导航。pipeline 串联三步。--full 绕过短期缓存并重新拉取历史窗口，建议定期执行以发现更早重述。--config 传入含完整 YAML 的目录，--data-dir 和 --site 分别指定数据库目录与专用输出目录。serve 支持 --port。不要将其他文件放入托管输出目录。
+
+在 config/watchlist.yaml 增删公司，enabled 设为 false 即停用。symbol 必须包含交易所。type 对应 valuation_models.yaml 的 applicability，模型列表顺序决定概览采用的首个可用参考结果。银行使用历史年度 ROE 中位数，其他示例使用前一完整财年 EPS 外推。调整参数后重新 valuate 和 build。自选股、假设、公告和行情是静态站公开内容，切勿在配置内放入账户或私人笔记。
+
+## 验证
+
+```bash
+uv sync --locked --extra llm
+uv run --extra llm pytest -q
+uv run playwright install chromium --only-shell
+uv run python tests/browser.py site
+# 真实数据最小检查，会发起网络请求
+uv run vrt pipeline --symbol SSE:600036 --full --data-dir /tmp/vrt-check/data --site /tmp/vrt-check/site
+```
+
+真实三股完整财务可运行 `uv run python tests/browser.py site --live` 强制检查图表。常规 CI 使用离线输入和模拟 API。Linux 需有 Chromium 系统运行库。LLM 默认为关闭，手动提示词无需安装插件依赖。
+
+## 指南
+
+- [Fork、Pages、定时和本地部署](docs/DEPLOYMENT.md)
+- [来源、数据质量及维护](docs/DATA_SOURCES.md)
+- [模型与参数](docs/VALUATION_MODELS.md)
+- [手动与 API 研究](docs/LLM_PLUGIN.md)
+- [架构](docs/ARCHITECTURE.md) · [上游审计](docs/AUDIT.md) · [进度](PROGRESS.md) · [限制](KNOWN_ISSUES.md)
+
+代码沿用 ValuationRadar 的 MIT 许可。数据授权独立于代码许可，发布前请核实所有来源的使用和再分发权。

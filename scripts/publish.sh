@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -eu
 cd "$(dirname "$0")/.."
+: "${VRT_DATA_RIGHTS:?Confirm redistribution rights before publishing}"
+test "$VRT_DATA_RIGHTS" = confirmed
 uv run vrt pipeline
 uv run python scripts/gate.py site
 uv run python tests/browser.py site

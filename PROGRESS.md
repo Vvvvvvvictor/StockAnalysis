@@ -4,3 +4,10 @@
 3 · frontend、vrt/web.py 和 tests/browser.py 完成。Playwright 三股、子路径、手机宽度、禁用 JS、图表及 JSON 下载通过。下一步接入两种研究模式。
 4 · plugins/llm、config/app.yaml、前端和 CLI。四个模拟适配器与缓存测试、Playwright 复制通过。真实付费服务 UNVERIFIED。下一步自动化。
 5 · .github/workflows、scripts、vrt/pipeline.py 实现定时与本地发布、私有增量归档和健康摘要。归档恢复后招商银行 JSON 字节一致，通过覆盖检查。未授权发布，下一步检查边界与文档。
+
+6 · 最终核验，Linux x86_64 / CPython 3.11.13
+
+- config/xshg.yaml 延至 2027 年，providers 增加行业、研报和公告。改进 snapshot、前端、发布检查、README 和 docs。保留 Git 忽略的 data/vrt.sqlite 与 site，来源为真实接口。没有外部发布。
+- 上海 2026-12-25 01:08 的最新采集对应 12 月 24 日收盘。三股各 40 期财务指标和三表摘要。同行样本分别 160、110、42。30 个数据集 29 个 FRESH，华特达因盈利预测 MISSING，任务 PARTIAL_SUCCESS。超时保留旧值后增量恢复。当前 6 个运行时点均为同一收盘日，未补造历史。
+- 分阶段运行 2 个数据、9 个数学、4 个模拟模型适配、4 个集成用例，针对回退、构建失败、倍数模型做定点复查。Playwright 验证三股真实数据与三股无数据页面、子路径、移动宽度、SVG、模型切换、敏感性输入、提示词合并复制、JSON 下载、无 JS 报告及模拟异常响应。发布覆盖门、归档恢复、actionlint、Ruff 导入与基础错误检查、git diff --check 通过。按工作区规则未执行全套 pytest。
+- 下一步按 KNOWN_ISSUES.md 补充经授权的财报附注和现金流证据，待获授权在目标平台验证 Pages、CI 与远端服务。

@@ -9,7 +9,7 @@ from jinja2 import Environment, FileSystemLoader, Undefined
 
 from plugins.llm.service import TASKS, prompt
 
-from .snapshot import load
+from .snapshot import check, load
 from .store import ROOT, dump
 
 
@@ -55,28 +55,51 @@ def validate_site(site, stocks):
             raise ValueError(f.name)
     for s in stocks:
         folder = site / "stocks" / slug(s)
-        for f in ["index.html", "research.html", "research.json", "research.md"]:
+        for f in [
+            "index.html",
+            "research.html",
+            "research.json",
+            "research.md",
+            "prompt.txt",
+        ]:
             if not (folder / f).stat().st_size:
                 raise ValueError(f)
-        from .snapshot import check
 
-        check(json.loads((folder / "research.json").read_text()))
+        snapshot = json.loads((folder / "research.json").read_text())
+        check(snapshot)
+        if snapshot["company"]["symbol"] != s:
+            raise ValueError("stock mismatch")
     secrets = [
         v
         for k, v in os.environ.items()
         if k.startswith("VRT_") and ("KEY" in k or "TOKEN" in k) and v
     ]
     for path in site.rglob("*"):
+        if path.is_symlink():
+            raise ValueError("symlink in site")
         if path.is_file():
+            if (
+                path.suffix not in (".html", ".json", ".md", ".txt", ".js", ".css")
+                and path.name != ".vrt"
+            ):
+                raise ValueError("unexpected asset")
             t = path.read_text()
+            if path.suffix == ".json":
+                obj = json.loads(t)
+                dump(obj)
+                if path.parent.parent.name == "stocks" and path.name != "research.json":
+                    check(obj)
+                    if path.stem != obj["snapshot_id"]:
+                        raise ValueError("invalid historical id")
             if any(v in t for v in secrets) or re.search(
                 r"(?:sk-|ghp_|AIza)[A-Za-z0-9_-]{24,}", t
             ):
                 raise ValueError("possible secret in site")
 
 
-def build(db, cfg, site: Path):
+def build(db, cfg, site: Path, current=None):
     env = Environment(loader=FileSystemLoader(ROOT / "frontend"), autoescape=True)
+    env.policies["json.dumps_kwargs"] = {"ensure_ascii": False, "allow_nan": False}
     env.filters.update(f=fmt, slug=slug)
     app = cfg["app"]
     api = app.get("api_url") if app["llm"]["enabled"] else None
@@ -91,6 +114,8 @@ def build(db, cfg, site: Path):
             "select summary from pipeline_runs order by rowid desc limit 8"
         )
     ]
+    if current:
+        runs.insert(0, current)
     site.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=site.parent) as tmp:
         stage = Path(tmp) / "new"
@@ -109,6 +134,8 @@ def build(db, cfg, site: Path):
             )
             (folder / "index.html").write_text(text)
 
+        if runs:
+            (stage / "pipeline_summary.json").write_text(dump(runs[0]))
         render(stage)
         for s, x in stocks.items():
             folder = stage / "stocks" / slug(s)

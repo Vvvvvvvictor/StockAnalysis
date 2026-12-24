@@ -78,6 +78,39 @@ def create(db, cfg, s):
     quote = next(iter(data[PRICE]), {})
     models, grids, rev = evaluate(c, data, q, conf, at)
     fin = metrics(data)
+    annual = next((r for r in fin if r["period"].endswith("12-31")), None)
+    if (
+        annual
+        and annual.get("operating_margin")
+        and annual.get("TOTALOPERATEREVE")
+        and q["income_statements"]["status"] == "FRESH"
+    ):
+        p = dict(revenue=annual["TOTALOPERATEREVE"], period=annual["period"])
+        xs = [-0.1, -0.05, 0, 0.05, 0.1]
+        ys = [annual["operating_margin"] * v / 10 for v in range(8, 13)]
+        grids["operations"] = dict(
+            x="revenue_growth",
+            y="margin",
+            xs=xs,
+            ys=ys,
+            inputs=p,
+            values=[[p["revenue"] * (1 + x) * y / 1e8 for x in xs] for y in ys],
+        )
+    if any(r.get("source_discrepancy") for r in fin[:4]):
+        q["income_statements"]["discrepancy"] = "归母利润与指标表存在差异，需复核"
+        if any(
+            r.get("source_discrepancy")
+            for r in fin[:4]
+            if r["period"].endswith("12-31")
+        ):
+            for entry in models.values():
+                entry.update(
+                    status="INSUFFICIENT_DATA",
+                    reason="近期年报归母利润口径不一致",
+                    cases={},
+                )
+            grids = {}
+            rev = {}
     dividends = data["dividends"]
     for d in dividends:
         if d["PRETAX_BONUS_RMB"] is not None:
@@ -101,7 +134,7 @@ def create(db, cfg, s):
                 r["payout"] = r["dps"] / r["EPSJB"]
             if r.get("fcf") is not None and all(a.get("total") for a in paid):
                 r["fcf_coverage"] = r["fcf"] / sum(a["total"] for a in paid)
-        if quote and r.get("fcf") != None and quote["shares"]:
+        if quote and r.get("fcf") is not None and quote["shares"]:
             r["fcf_yield"] = r["fcf"] / (quote["shares"] * quote["price"])
     if quote:
         start = (date.fromisoformat(quote["period"]) - timedelta(days=365)).isoformat()
@@ -122,6 +155,8 @@ def create(db, cfg, s):
     primary = available[0] if available else None
     cases = models[primary]["cases"] if primary else {}
     warnings = [k + " " + v["status"] for k, v in q.items() if v["status"] != "FRESH"]
+    if q["income_statements"].get("discrepancy"):
+        warnings.append(q["income_statements"]["discrepancy"])
     warnings += [
         "缺少母公司可支配现金、子公司上划和独立报表。合并现金不能证明分红能力。",
         "估值仅供研究，参数未经校准，未作投资建议。",
@@ -203,8 +238,36 @@ def create(db, cfg, s):
         )
         if old and old[-1][k] != h[k]
     ]
+    if old:
+        previous = json.loads(
+            db.execute(
+                "select snapshot from valuation_results where id=?",
+                (old[-1]["data_snapshot_id"],),
+            ).fetchone()[0]
+        )
+        before = previous["valuation_scenarios"].get("BASE_CASE", {}).get("inputs", {})
+        after = cases.get("BASE_CASE", {}).get("inputs", {})
+        if before and after and previous["primary"] == primary:
+            for field, category in [
+                ("ke", "discount_rate"),
+                ("wacc", "discount_rate"),
+                ("pe", "multiple"),
+                ("g", "terminal_growth"),
+                ("growth", "growth"),
+            ]:
+                if (
+                    before.get(field) != after.get(field)
+                    and category not in h["changes"]
+                ):
+                    h["changes"].append(category)
+        if previous["industry_data"] != x["industry_data"]:
+            h["changes"].append("industry")
+        if previous["macro_data"] != x["macro_data"]:
+            h["changes"].append("macro")
+        if previous["dividends"] != x["dividends"]:
+            h["changes"].append("dividend")
     for key in ["market_price", "base_value"]:
-        if old and old[-1][key] != None and h[key] != None:
+        if old and old[-1][key] is not None and h[key] is not None:
             h["delta_" + key] = h[key] - old[-1][key]
     x["valuation_history"] = [h]
     check(x)

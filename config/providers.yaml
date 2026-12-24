@@ -4,20 +4,22 @@ interval: 0.7
 breaker: 4
 cache_seconds: 900
 providers:
+  notices: https://np-anotice-stock.eastmoney.com/api/security/ann
+  reports: https://reportapi.eastmoney.com/report/list
   tencent: https://qt.gtimg.cn/q=
   eastmoney: https://push2.eastmoney.com/api/qt/stock/get
   datacenter: https://datacenter-web.eastmoney.com/api/data/v1/get
 datasets:
-  daily_prices: [tencent, eastmoney]
+  daily_prices: [tencent]  # 仅在取得行情授权后添加 eastmoney
   financial_ratios: [datacenter]
   income_statements: [datacenter]
   balance_sheets: [datacenter]
   cash_flow_statements: [datacenter]
   dividends: [datacenter]
   macro_data: [datacenter]
-  industry_metrics: []
-  earnings_forecasts: []
-  announcements: []
+  industry_metrics: [datacenter]
+  earnings_forecasts: [reports]
+  announcements: [notices]
 reports:
   financial_ratios: RPT_F10_FINANCE_MAINFINADATA
   income_statements: RPT_DMSK_FN_INCOME

@@ -1,0 +1,22 @@
+# 采集契约与质量
+
+|模块|来源与口径|已知边界|
+|---|---|---|
+|daily_prices|腾讯 qt.gtimg.cn，沿用上游 A 股字段，交易所本地时间 15 点后收录。price 为元，change_pct 为百分数，shares 为股|未复权，停牌或非收盘数据不填补。授权后可将 eastmoney 加为后备，缺股本时阻断模型|
+|financial_ratios|东方财富 RPT_F10_FINANCE_MAINFINADATA|按披露的 EPS 和加权 ROE 计算，年度和年内累计不可直接相加|
+|income_statements / balance_sheets / cash_flow_statements|东方财富 RPT_DMSK_FN 系列季度摘要|按合并摘要使用，假定人民币元。无完整附注，不保证银行现金流与实业可比|
+|dividends|RPT_SHAREBONUS_DET，每十股税前派息|公告期、实施进度与除息日分别保存。若缺实际实施记录则收益率缺失|
+|industry_metrics|相同行业代码、相同报告期的已披露公司，营收和归母同比中位数|包含标的，单页最多 500 家，多页阻断，样本随披露变化|
+|macro_data|RPTA_WEB_TREASURYYIELD，EMM00166466 / EMM00166469 原始百分数|期限映射未独立核实，不自动设置 WACC|
+|earnings_forecasts|东方财富 reportapi 近 180 天至多 25 篇，按报告发表日分组|仅列有次年 EPS 的机构观点，不当作一致预期|
+|announcements|东方财富公告接口最近 20 条，按展示日分组并链接详情|巨潮仅提供公司检索入口，尚未逐份对应 PDF|
+
+首次从 lxplus 进行小样本实测，无需登录，部分请求读取超时。未验证服务等级、统一限频或境外长期稳定性。默认串行，请求最短间隔 0.7 秒，每次超时 12 秒，网络异常及 5xx 最多重试一次。4xx 不重试，遇访问限制暂停使用该源。相同提供方连续失败达到阈值后当前进程熔断。缓存复用已成功记录，不改变原公告日与成功时间。日常仅请求最近两期财务与分红，首次和 --full 取 40 期。按内容散列去重，变更留版本，按 retrieved 和 published 双时间过滤，无法复原采集前未知的旧版本。
+
+请核对[东方财富服务协议](https://about.eastmoney.com/home/protocol)及各数据提供方授权。行情复制和对第三方提供受限，东财行情后备默认关闭。没有确认再分发权之前不要发布或发给远端模型。未对其他来源的自动访问、长期缓存和再分发获得统一授权。接口可访问并不证明获得许可。
+
+## 运维
+
+日历采用 exchange_calendars XSHG，补充 [2027 年上交所休市日](https://www.sse.com.cn/disclosure/dealinstruc/closed/)。若超出范围，升级依赖或按公告补充 config/xshg.yaml 的月日区间，周末自动排除。行情基于最近已收盘交易日。公告日距离和报告期距离共同约束季报，三季报单独放宽跨年窗口，年报另设 490 天门限。其他数据各有 YAML 阈值。失败时 retained 表明是否保留旧值，freshness 单列，status 表示最近尝试或有效数据新鲜度。启用的主估值只依赖行情、指标及模型所需文件。其他模块失败标记降级。检查 data_quality_report.json，再按 symbol 重试。现金流等不同报表可独立缺失，缺失不插值。
+
+增加来源需更新 config/providers.yaml 和 vrt/providers.py 的 fetch，返回新到旧且每期唯一的记录，带 period、published、口径、单位、币种。新增模型需在 models.py 增加公式、适用性、所需参数与测试，同时校准 app.js 的临时计算，提升 VERSION。数据契约变化需升级 snapshot.py schema 并规划迁移。重算不会改写原研究时点。

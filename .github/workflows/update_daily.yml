@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref_name == github.event.repository.default_branch && vars.VRT_PUBLISH == 'yes'
+    if: github.ref_name == github.event.repository.default_branch && vars.VRT_PUBLISH == 'yes' && vars.VRT_DATA_RIGHTS == 'confirmed'
     runs-on: ${{ vars.VRT_RUNNER || 'ubuntu-latest' }}
     outputs:
       publish: ${{ steps.calendar.outputs.publish }}

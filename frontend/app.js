@@ -68,13 +68,14 @@ if($('#model')){
   el.innerHTML=g.x+'<input type="number" step="any" value="'+g.xs[2]+'">'+g.y+'<input type="number" step="any" value="'+g.ys[2]+'"><div class="scroll"></div>'
   function draw(){
    const [a,b]=[...el.querySelectorAll('input')].map(i=>i.valueAsNumber)
-   const xs=[.8,.9,1,1.1,1.2].map(i=>a*i)
+   const xs=g.x==='revenue_growth'?g.xs.map(i=>a+i):[.8,.9,1,1.1,1.2].map(i=>a*i)
    let html='<table><tr><th>'+g.y+' ↓</th>'+xs.map(v=>'<th>'+v.toFixed(3)+'</th>').join('')+'</tr>'
    g.ys.forEach((_,j)=>{
     const y=b*(8+j)/10
     html+='<tr><td>'+y.toFixed(3)+'</td>'
     xs.forEach(x=>{
      let v=x*y
+     if(g.x==='revenue_growth')v=p.revenue*(1+x)*y/1e8
      if(g.x==='roe')v=p.bps*(x-p.g)/(y-p.g)
      if(g.x==='g'){
       const key=el.closest('.model').dataset.id
@@ -84,8 +85,8 @@ if($('#model')){
       if(key==='fcff')v+=p.non_operating-p.net_debt-p.minority
       if(key!=='ddm')v/=p.shares
      }
-     const ok=Number.isFinite(v)&&v>0&&y>0&&(g.x==='g'?x>-1&&(x<y||p.exit_multiple):g.x==='roe'?y>p.g&&x>p.g:x>0)
-     html+='<td style="background:rgba(31,178,148,'+(ok?Math.min(.65,v/g.values[2][2]*.27):0)+')">'+(ok?v.toFixed(2):'无效')+'</td>'
+     const ok=Number.isFinite(v)&&(g.x==='revenue_growth'?x>-1&&y<=1:v>0&&y>0&&(g.x==='g'?x>-1&&(x<y||p.exit_multiple):g.x==='roe'?y>p.g&&x>p.g:x>0))
+     html+='<td style="background:rgba(31,178,148,'+(ok?Math.min(.65,Math.abs(v/(g.values[2][2]||1))*.27):0)+')">'+(ok?v.toFixed(2):'无效')+'</td>'
     })
     html+='</tr>'
    })

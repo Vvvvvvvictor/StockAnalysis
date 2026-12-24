@@ -44,9 +44,10 @@ def smoke(site):
             assert folder.name in page.url
             if "--live" in sys.argv:
                 assert page.locator("#value svg").count()
+            original = page.locator("#model").input_value()
             if page.locator("#model option").count() > 1:
                 page.select_option("#model", index=1)
-                page.select_option("#model", index=0)
+                page.select_option("#model", label=original)
             if page.locator(".grid input:visible").count():
                 grid = page.locator(".grid:visible").first
                 before = grid.inner_text()
@@ -57,6 +58,21 @@ def smoke(site):
             for tab in ["finance", "quality", "dividend", "history", "health", "ai"]:
                 page.click('nav a[href="#' + tab + '"]')
                 page.locator("#" + tab).wait_for()
+            if page.locator("#disabled").count():
+                assert "未启用" in page.inner_text("#disabled")
+            page.wait_for_function(
+                "document.querySelector('#preview').value.length>100"
+            )
+            if "--api-failure" in sys.argv:
+                page.route(
+                    "**/research",
+                    lambda route: route.fulfill(status=200, body="malformed"),
+                )
+                page.fill("#token", "fixture")
+                page.click("#request")
+                page.wait_for_function(
+                    "document.querySelector('#answer').textContent.includes('请求失败')"
+                )
             page.click("#merge")
             page.wait_for_function(
                 "document.querySelector('#feedback').textContent.includes('复制成功')"
