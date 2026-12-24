@@ -1,0 +1,97 @@
+const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
+function theme(light){document.body.classList.toggle('light',light)}
+theme(localStorage.theme==='light')
+$('#theme').onclick=()=>{theme(!document.body.classList.contains('light'));localStorage.theme=document.body.className}
+function filter(){
+ for(const box of all('.listed')){
+  const key=$('#sort').value
+  const rank=a=>key&&Number.isFinite(parseFloat(a.dataset[key]))?Number(a.dataset[key]):-Infinity
+  const items=[...box.children]
+  items.forEach((a,i)=>{a.dataset.order??=i;let d=a.dataset
+   a.hidden=!(d.symbol+d.name).toLowerCase().includes($('#search').value.trim().toLowerCase())||!d.symbol.startsWith($('#market').value)||!!$('#industry').value&&$('#industry').value!==d.industry})
+  box.append(...items.sort((a,b)=>rank(b)-rank(a)||a.dataset.order-b.dataset.order))
+ }
+}
+all('aside select').forEach(s=>{const seen=new Set();[...s.options].forEach(o=>seen.has(o.value)?o.remove():seen.add(o.value))})
+all('aside input,aside select').forEach(e=>e.oninput=filter)
+function plot(el,rows,keys){
+ const vals=rows.flatMap(r=>keys.map(k=>r[k])).filter(Number.isFinite)
+ if(!vals.length){el.textContent='缺少可绘制的数据，请查看数据健康。';return}
+ const w=el.clientWidth||600,h=205,lo=Math.min(0,...vals),hi=Math.max(...vals,1)
+ const x=i=>44+(w-64)*(i+.5)/rows.length,y=v=>h-24-(h-42)*(v-lo)/(hi-lo)
+ let svg='<svg role="img" viewBox="0 0 '+w+' '+h+'">'
+ for(let i=0;i<=4;i++){
+  const v=lo+(hi-lo)*i/4
+  svg+='<path stroke="var(--edge)" d="M42 '+y(v)+' H'+w+'"/><text x="0" y="'+(y(v)+4)+'" fill="var(--muted)" font-size="10">'+v.toFixed(1)+'</text>'
+ }
+ keys.forEach((k,n)=>{
+  let prev=null
+  rows.forEach((r,i)=>{
+   const v=r[k],a=x(i),b=y(v),width=(w-64)/rows.length*.57,c=['var(--a)','var(--gold)','#8a98ff','#8a98ff'][n]
+   if(!n&&i%Math.ceil(rows.length*44/w)===0)svg+='<text x="'+a+'" y="200" text-anchor="middle" fill="var(--muted)" font-size="10">'+(r.period||r.date).slice(0,r.period?4:10)+'</text>'
+   if(!Number.isFinite(v)){prev=null;return}
+   const title='<title>'+k+' '+v.toFixed(2)+'</title>'
+   if(keys.length===1)svg+='<rect rx="3" opacity=".82" x="'+(a-width/2)+'" y="'+Math.min(b,y(0))+'" width="'+width+'" height="'+Math.abs(b-y(0))+'" fill="'+c+'">'+title+'</rect>'
+   else{
+    if(prev)svg+='<path stroke="'+c+'" stroke-width="2" d="M'+prev+' L'+a+' '+b+'"/>'
+    svg+='<circle fill="'+c+'" cx="'+a+'" cy="'+b+'" r="3">'+title+'</circle>';prev=a+' '+b
+   }
+  })
+ })
+ el.innerHTML=svg+'</svg>'
+}
+function charts(){
+ for(const el of all('.chart')){
+  if(!el.clientWidth)continue
+  const k=el.closest('#finance')?$('#series').value:'PARENTNETPROFIT'
+  plot(el,JSON.parse(el.dataset.series).filter(r=>r.period.endsWith('12-31')).reverse().map(r=>({period:r.period,v:r[k]==null?null:r[k]/1e8})),['v'])
+ }
+ const t=$('#trend')
+ if(t&&t.clientWidth){
+  const range=$('#range').value,rows=JSON.parse(t.dataset.history),end=Date.parse(rows.at(-1).date)
+  plot(t,rows.filter(r=>range==='ALL'||end-Date.parse(r.date)<=parseInt(range)*(range.endsWith('M')?31:365)*86400000),['market_price','base_value','bear_value','bull_value'])
+ }
+}
+function tab(){
+ const hash=location.hash||'#value'
+ all('article').forEach(a=>a.hidden='#'+a.id!==hash)
+ all('nav a').forEach(a=>a.classList.toggle('on',a.hash===hash))
+ charts()
+}
+window.onhashchange=tab;window.onresize=charts
+if($('#model')){
+ const pick=()=>all('.model').forEach(d=>d.hidden=d.dataset.id!==$('#model').value)
+ $('#model').oninput=pick;pick()
+ $('#series').oninput=$('#range').oninput=charts
+ for(const el of all('.grid')){
+  let g=JSON.parse(el.dataset.grid),p=JSON.parse(el.dataset.params)
+  el.innerHTML=g.x+'<input type="number" step="any" value="'+g.xs[2]+'">'+g.y+'<input type="number" step="any" value="'+g.ys[2]+'"><div class="scroll"></div>'
+  function draw(){
+   const [a,b]=[...el.querySelectorAll('input')].map(i=>i.valueAsNumber)
+   const xs=[.8,.9,1,1.1,1.2].map(i=>a*i)
+   let html='<table><tr><th>'+g.y+' ↓</th>'+xs.map(v=>'<th>'+v.toFixed(3)+'</th>').join('')+'</tr>'
+   g.ys.forEach((_,j)=>{
+    const y=b*(8+j)/10
+    html+='<tr><td>'+y.toFixed(3)+'</td>'
+    xs.forEach(x=>{
+     let v=x*y
+     if(g.x==='roe')v=p.bps*(x-p.g)/(y-p.g)
+     if(g.x==='g'){
+      const key=el.closest('.model').dataset.id
+      let cf=p[key],pv=0,stages=p.stages||Array(5).fill(p.growth)
+      stages.forEach((rate,i)=>{cf*=1+rate;pv+=cf/(1+y)**(i+1)})
+      v=pv+cf*(p.exit_multiple??((1+x)/(y-x)))/(1+y)**stages.length
+      if(key==='fcff')v+=p.non_operating-p.net_debt-p.minority
+      if(key!=='ddm')v/=p.shares
+     }
+     const ok=Number.isFinite(v)&&v>0&&y>0&&(g.x==='g'?x>-1&&(x<y||p.exit_multiple):g.x==='roe'?y>p.g&&x>p.g:x>0)
+     html+='<td style="background:rgba(31,178,148,'+(ok?Math.min(.65,v/g.values[2][2]*.27):0)+')">'+(ok?v.toFixed(2):'无效')+'</td>'
+    })
+    html+='</tr>'
+   })
+   el.lastElementChild.innerHTML=html+'</table>'
+  }
+  el.oninput=draw;draw()
+ }
+}
+tab()

@@ -1,0 +1,74 @@
+"""Run against a generated directory mounted under a repository subpath."""
+
+import sys, threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+
+def smoke(site):
+    errors = []
+    with (
+        ThreadingHTTPServer(
+            ("127.0.0.1", 0), partial(Handler, directory=site.parent)
+        ) as server,
+        sync_playwright() as pw,
+    ):
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_port}/{site.name}/"
+        browser = pw.chromium.launch()
+        page = browser.new_page(
+            viewport={"width": 1440, "height": 970},
+            permissions=["clipboard-read", "clipboard-write"],
+        )
+        page.on("pageerror", lambda e: errors.append(str(e)))
+        page.on(
+            "console", lambda m: errors.append(m.text) if m.type == "error" else None
+        )
+        page.on("requestfailed", lambda r: errors.append(r.url))
+        page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
+        page.goto(url)
+        stocks = sorted((site / "stocks").iterdir())
+        assert page.locator(".stock").count() == len(stocks) > 0
+        offline = browser.new_page(java_script_enabled=False)
+        for i, folder in enumerate(stocks):
+            page.locator('.stock[href*="' + folder.name + '"]').click()
+            assert folder.name in page.url
+            if "--live" in sys.argv:
+                assert page.locator("#value svg").count()
+            if page.locator("#model option").count() > 1:
+                page.select_option("#model", index=1)
+                page.select_option("#model", index=0)
+            if page.locator(".grid input:visible").count():
+                grid = page.locator(".grid:visible").first
+                before = grid.inner_text()
+                grid.locator("input").first.fill("0.123")
+                assert before != grid.inner_text()
+            if "--shot" in sys.argv and not i:
+                page.screenshot(path=str(site.parent / "screen.png"))
+            for tab in ["finance", "quality", "dividend", "history", "health", "ai"]:
+                page.click('nav a[href="#' + tab + '"]')
+                page.locator("#" + tab).wait_for()
+            with page.expect_download() as d:
+                page.click('a[download][href="research.json"]')
+            assert d.value.suggested_filename == "research.json"
+            offline.goto(url + "stocks/" + folder.name + "/research.html")
+            assert "financial_statements" in offline.inner_text("body")
+            page.set_viewport_size({"width": 390, "height": 850})
+            page.click('nav a[href="#value"]')
+            assert page.evaluate("document.body.scrollWidth<=innerWidth")
+            page.set_viewport_size({"width": 1440, "height": 970})
+        browser.close()
+        server.shutdown()
+    assert not errors, errors
+    print("Playwright OK", len(stocks))
+
+
+if __name__ == "__main__":
+    smoke(Path(sys.argv[1]).resolve())

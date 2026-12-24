@@ -5,10 +5,14 @@ from .providers import Provider, PRICE, quality
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("cmd", choices="init update doctor valuate".split())
+    parser.add_argument(
+        "cmd", choices="init update doctor valuate build serve export".split()
+    )
     parser.add_argument("--config", type=Path, default=ROOT / "config")
     parser.add_argument("--data-dir", type=Path, default=ROOT / "data")
     parser.add_argument("--symbol")
+    parser.add_argument("--site", type=Path, default=ROOT / "site")
+    parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--verbose", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
     g = parser.add_mutually_exclusive_group()
@@ -27,9 +31,22 @@ def main():
     if a.dry_run:
         print(dump([a.cmd, symbols, keys]))
         return
+    if a.cmd == "serve":
+        from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+        from functools import partial
+
+        ThreadingHTTPServer(
+            ("127.0.0.1", a.port), partial(SimpleHTTPRequestHandler, directory=a.site)
+        ).serve_forever()
     db = connect(a.data_dir, cfg)
     provider = Provider(cfg["providers"])
     if a.cmd == "init":
+        return
+    if a.cmd in ("build", "export"):
+        from .web import build
+
+        build(db, cfg, a.site)
+        print(a.site)
         return
     if a.cmd == "valuate":
         from .snapshot import create

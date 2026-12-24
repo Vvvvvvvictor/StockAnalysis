@@ -1,0 +1,119 @@
+import json, shutil, tempfile, os, re
+from pathlib import Path
+from jinja2 import Environment, FileSystemLoader, Undefined
+from .snapshot import load
+from .store import ROOT, dump, atomic
+
+
+def fmt(v, percent=False):
+    if isinstance(v, (Undefined, type(None))):
+        return "数据缺失"
+    if isinstance(v, (float, int)):
+        if percent:
+            return f"{v:.1%}"
+        if abs(v) >= 1e7:
+            return f"{v / 1e8:,.2f} 亿"
+        return f"{v:,.2f}"
+    return str(v)
+
+
+def slug(s):
+    return s.replace(":", "-")
+
+
+def report(x):
+    return (
+        "# "
+        + x["company"]["name"]
+        + " · "
+        + x["company"]["symbol"]
+        + "\n\n"
+        + x["generated_at"]
+        + "\n\n"
+        + "\n\n".join(
+            "## "
+            + k
+            + "\n\n```json\n"
+            + json.dumps(v, ensure_ascii=False, indent=2)
+            + "\n```"
+            for k, v in x.items()
+        )
+    )
+
+
+def validate_site(site, stocks):
+    for f in [site / "index.html", site / "style.css", site / "app.js"]:
+        if not f.stat().st_size:
+            raise ValueError(f.name)
+    for s in stocks:
+        folder = site / "stocks" / slug(s)
+        for f in ["index.html", "research.html", "research.json", "research.md"]:
+            if not (folder / f).stat().st_size:
+                raise ValueError(f)
+        from .snapshot import check
+
+        check(json.loads((folder / "research.json").read_text()))
+    secrets = [
+        v
+        for k, v in os.environ.items()
+        if k.startswith("VRT_") and ("KEY" in k or "TOKEN" in k) and v
+    ]
+    for path in site.rglob("*"):
+        if path.is_file():
+            t = path.read_text()
+            if any(v in t for v in secrets) or re.search(
+                r"(?:sk-|ghp_|AIza)[A-Za-z0-9_-]{24,}", t
+            ):
+                raise ValueError("possible secret in site")
+
+
+def build(db, cfg, site: Path):
+    env = Environment(loader=FileSystemLoader(ROOT / "frontend"), autoescape=True)
+    env.filters.update(f=fmt, slug=slug)
+    stocks = {s: load(db, s) for s in cfg["stocks"]}
+    runs = [
+        json.loads(r[0])
+        for r in db.execute(
+            "select summary from pipeline_runs order by rowid desc limit 8"
+        )
+    ]
+    site.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=site.parent) as tmp:
+        stage = Path(tmp) / "new"
+        stage.mkdir()
+        for f in ["app.js", "style.css"]:
+            shutil.copy(ROOT / "frontend" / f, stage / f)
+
+        def render(folder, x=None):
+            text = env.get_template("index.html").render(
+                stocks=stocks, x=x, prefix="../../" if x else "./", runs=runs
+            )
+            (folder / "index.html").write_text(text)
+
+        render(stage)
+        for s, x in stocks.items():
+            folder = stage / "stocks" / slug(s)
+            folder.mkdir(parents=True)
+            (folder / "research.json").write_text(dump(x))
+            (folder / "research.md").write_text(report(x))
+            (folder / "research.html").write_text(
+                env.get_template("research.html").render(x=x)
+            )
+            for r in db.execute(
+                "select id,snapshot from valuation_results where symbol=?", (s,)
+            ):
+                (folder / (r["id"] + ".json")).write_text(r["snapshot"])
+            render(folder, x)
+        validate_site(stage, stocks)
+        old = Path(tmp) / "old"
+        if site.exists():
+            if any(site.iterdir()) and not (site / ".vrt").exists():
+                raise ValueError("unmanaged output directory")
+            site.rename(old)
+        try:
+            (stage / ".vrt").touch()
+            stage.rename(site)
+        except BaseException:
+            if old.exists():
+                old.rename(site)
+            raise

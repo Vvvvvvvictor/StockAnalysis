@@ -1,0 +1,5 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{x.company.name}} · 研究报告</title><link rel="stylesheet" href="../../style.css">
+<main class="report"><a href="./">← VRT</a><h1>{{x.company.name}} · {{x.company.symbol}}</h1>
+<p>{{x.company.industry}} · 收盘 ¥ {{x.market_price.price|f}} · {{x.generated_at}}</p>
+{% for url in x.sources %}<p><a href="{{url}}">{{url}}</a></p>{% endfor %}
+{% for k,v in x.items() %}<h2>{{k}}</h2><pre>{{v|tojson(indent=2)}}</pre>{% endfor %}</main></html>
