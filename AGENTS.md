@@ -1,0 +1,1 @@
+Read PROGRESS.md and KNOWN_ISSUES.md first. Preserve user edits. Keep changes focused, test targeted paths only, and never publish without authorization. Keep real data out of fixtures and secrets out of snapshots. Update progress per phase.
