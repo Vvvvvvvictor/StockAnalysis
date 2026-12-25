@@ -8,9 +8,13 @@ function filter(){
   const rank=a=>key&&Number.isFinite(parseFloat(a.dataset[key]))?Number(a.dataset[key]):-Infinity
   const items=[...box.children]
   items.forEach((a,i)=>{a.dataset.order??=i;let d=a.dataset
-   a.hidden=!(d.symbol+d.name).toLowerCase().includes($('#search').value.trim().toLowerCase())||!d.symbol.startsWith($('#market').value)||!!$('#industry').value&&$('#industry').value!==d.industry})
+   a.hidden=($('#scope').value==='watch'&&d.watch!=='1')||!(d.symbol+d.name).toLowerCase().includes($('#search').value.trim().toLowerCase())||!d.symbol.startsWith($('#market').value)||!!$('#industry').value&&$('#industry').value!==d.industry})
   box.append(...items.sort((a,b)=>rank(b)-rank(a)||a.dataset.order-b.dataset.order))
  }
+ const count=all('.stock:not([hidden])').length+' 家'
+ $('#stock-count').textContent=count
+ if($('#stock-hits'))$('#stock-hits').textContent=count
+ charts()
 }
 all('aside select').forEach(s=>{const seen=new Set();[...s.options].forEach(o=>seen.has(o.value)?o.remove():seen.add(o.value))})
 all('aside input,aside select').forEach(e=>e.oninput=filter)

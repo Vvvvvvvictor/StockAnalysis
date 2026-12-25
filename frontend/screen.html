@@ -1,5 +1,5 @@
 <article id="screen"><small>QUALITY SCREENER　 /　{{candidates|length}} 家候选</small>
-<h1>企业质量筛选</h1><p>候选名单未经筛选。分数独立于价格，缺项保留未知。安全边际来自自选股参考情景。</p>
+<h1>企业质量筛选</h1><p>候选名单未经筛选。分数独立于价格，缺项保留未知。安全边际来自可用的参考情景。</p>
 <section id="controls">
 <select id="sector" aria-label="候选行业"><option value="">全部行业</option>{% for name in candidates|map(attribute='industry')|unique %}<option>{{name}}</option>{% endfor %}</select>
 <select id="rank" aria-label="候选排序"><option value="score">完整评分 ↓</option><option value="mos">参考安全边际 ↓</option><option value="roic">五年 ROIC ↓</option><option value="yield">FCF 收益率 ↓</option></select>

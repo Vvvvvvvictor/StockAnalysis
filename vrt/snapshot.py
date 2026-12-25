@@ -73,8 +73,22 @@ def load(db, s, id=None):
 
 
 def create(db, cfg, s):
+    x = snapshot(db, cfg, s)
+    db.execute(
+        "insert into valuation_results values(?,?,?,?)",
+        (s, x["generated_at"], x["snapshot_id"], dump(x)),
+    )
+    return x["valuation_history"][0]
+
+
+def snapshot(db, cfg, s):
     at = now()
-    c = cfg["stocks"][s]
+    if s in cfg["stocks"]:
+        c = cfg["stocks"][s]
+    else:
+        candidate = cfg["candidates"][s]
+        c = {k: candidate[k] for k in ("name", "symbol", "industry", "valuation_models")}
+        c["type"] = candidate["business_type"]
     conf = cfg["valuation_models"]
     data = {k: rows(db, s, k, at) for k in cfg["providers"]["datasets"]}
     q = {k: quality(db, s, k, at, cfg["data_quality"]) for k in data}
@@ -329,5 +343,4 @@ def create(db, cfg, s):
             h["delta_" + key] = h[key] - old[-1][key]
     x["valuation_history"] = [h]
     check(x)
-    db.execute("insert into valuation_results values(?,?,?,?)", (s, at, id, dump(x)))
-    return h
+    return x

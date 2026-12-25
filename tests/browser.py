@@ -39,6 +39,15 @@ def smoke(site):
         page.goto(url)
         stocks = sorted((site / "stocks").iterdir())
         assert page.locator(".stock").count() == len(stocks) > 0
+        assert page.locator(".overview tbody tr:visible").count() == len(stocks)
+        watch = page.locator('.stock[data-watch="1"]').count()
+        page.select_option("#scope", "watch")
+        assert page.locator(".overview tbody tr:visible").count() == watch
+        page.select_option("#scope", "")
+        page.fill("#search", stocks[-1].name.replace("-", ":"))
+        assert page.locator(".overview tbody tr:visible").count() == 1
+        page.fill("#search", "")
+        assert page.locator(".stock:visible").count() == len(stocks)
         if page.locator('nav a[href="#screen"]').count():
             page.click('nav a[href="#screen"]')
             page.locator("#pool").wait_for()
@@ -57,7 +66,10 @@ def smoke(site):
         for i, folder in enumerate(stocks):
             page.locator('.stock[href*="' + folder.name + '"]').click()
             assert folder.name in page.url
-            if "--live" in sys.argv:
+            if (
+                "--live" in sys.argv
+                and page.locator(".stock.active").get_attribute("data-watch") == "1"
+            ):
                 assert page.locator("#value svg").count()
             snapshot = json.loads((folder / "research.json").read_text())
             original = page.locator("#model").input_value()
@@ -120,7 +132,7 @@ def smoke(site):
             page.wait_for_function(
                 "document.querySelector('#preview').value.length>100"
             )
-            if "--api-failure" in sys.argv:
+            if "--api-failure" in sys.argv and page.locator("#request").count():
                 page.route(
                     "**/research",
                     lambda route: route.fulfill(status=200, body="malformed"),

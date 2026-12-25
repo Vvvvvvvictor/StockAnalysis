@@ -24,26 +24,23 @@ jobs:
     if: github.ref_name == github.event.repository.default_branch && vars.VRT_PUBLISH == 'yes' && vars.VRT_DATA_RIGHTS == 'confirmed'
     runs-on: ${{ vars.VRT_RUNNER || 'ubuntu-latest' }}
     outputs:
+      artifact_name: ${{ steps.artifact.outputs.name }}
       publish: ${{ steps.calendar.outputs.publish }}
     env:
       VRT_PUBLIC_URL: ${{ vars.VRT_PUBLIC_URL || format('https://{0}.github.io/{1}', github.repository_owner, github.event.repository.name) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           python-version: '3.11'
       - run: uv sync --locked
-      - id: calendar
-        run: |
-          uv run python - <<'PY' >> "$GITHUB_OUTPUT"
-          import os
-          from vrt.providers import session,now
-          today=now()[:10]
-          ok=os.environ['GITHUB_EVENT_NAME']!='schedule' or session(today)==today
-          print('publish='+str(ok).lower())
-          PY
+      - name: Check scheduled trading day
+        id: calendar
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+        run: uv run python -m vrt.pages
       - if: steps.calendar.outputs.publish == 'true' && !inputs.local
         env:
           GH_TOKEN: ${{ secrets.VRT_DATA_TOKEN }}
@@ -51,7 +48,7 @@ jobs:
         run: |
           test -n "$DATA_REPO"
           test "$(gh api "repos/$DATA_REPO" --jq .private)" = true
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         if: steps.calendar.outputs.publish == 'true' && !inputs.local
         with:
           repository: ${{ vars.VRT_DATA_REPO }}
@@ -67,6 +64,9 @@ jobs:
           args=()
           if [ -n "$SYMBOL" ]; then args+=(--symbol "$SYMBOL"); fi
           if [ "$FULL" = true ]; then args+=(--full); fi
+          if [ -z "$SYMBOL" ]; then
+            uv run vrt update --universe "${args[@]}"
+          fi
           uv run vrt pipeline "${args[@]}"
           uv run python scripts/archive.py save data/vrt.sqlite history
           git -C history config user.name vrt-actions
@@ -74,7 +74,7 @@ jobs:
           git -C history add 'batch-*.json.gz'
           git -C history commit -m "VRT $GITHUB_RUN_ID"
           git -C history push
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         if: steps.calendar.outputs.publish == 'true' && inputs.local
         with:
           ref: vrt-site
@@ -89,9 +89,13 @@ jobs:
           uv run python scripts/gate.py site
           uv run playwright install chromium --only-shell
           uv run python tests/browser.py site
-      - uses: actions/upload-pages-artifact@v3
+      - id: artifact
+        if: steps.calendar.outputs.publish == 'true'
+        run: echo "name=github-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v5
         if: steps.calendar.outputs.publish == 'true'
         with:
+          name: ${{ steps.artifact.outputs.name }}
           path: site
   deploy:
     needs: build
@@ -105,6 +109,8 @@ jobs:
       url: ${{ steps.publish.outputs.page_url }}
     steps:
       - id: publish
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.build.outputs.artifact_name }}
       - if: always()
         run: echo "Pages · ${{ steps.publish.outcome }}" >> "$GITHUB_STEP_SUMMARY"

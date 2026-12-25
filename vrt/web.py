@@ -11,7 +11,7 @@ from plugins.llm.service import TASKS, prompt
 
 from .history import monthly
 from .screen import overview, universe
-from .snapshot import check, load
+from .snapshot import check, load, snapshot
 from .store import ROOT, dump, rows
 
 
@@ -29,6 +29,14 @@ def fmt(v, percent=False):
 
 def slug(s):
     return s.replace(":", "-")
+
+
+def annual_profits(x):
+    return [
+        {"period": r["period"], "PARENTNETPROFIT": r.get("PARENTNETPROFIT")}
+        for r in x["financial_metrics"]
+        if r["period"].endswith("12-31")
+    ][:10]
 
 
 def report(x):
@@ -110,6 +118,9 @@ def build(db, cfg, site: Path, current=None):
     ):
         raise ValueError("invalid API URL")
     stocks = {s: load(db, s) for s in cfg["stocks"]}
+    for s in cfg["candidates"]:
+        if s not in stocks:
+            stocks[s] = snapshot(db, cfg, s)
     candidates = universe(db, cfg)
     industries, points = overview(
         candidates, stocks, cfg.get("approved_composites", {})
@@ -144,13 +155,15 @@ def build(db, cfg, site: Path, current=None):
                 if x and x.get("historical_valuation", {}).get("windows")
                 else {},
                 stocks=stocks,
+                watchlist=cfg["stocks"],
+                annual_profits=annual_profits,
                 candidates=candidates,
                 industries=industries,
                 points=points,
                 rules=cfg["screen"],
                 x=x,
                 tasks=TASKS,
-                api=api,
+                api=api if x and x["company"]["symbol"] in cfg["stocks"] else None,
                 prefix="../../" if x else "./",
                 runs=runs,
             )

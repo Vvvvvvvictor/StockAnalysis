@@ -4,16 +4,19 @@ from pathlib import Path
 
 from vrt.providers import session
 from vrt.store import ROOT, configure, now
-from vrt.web import validate_site
+from vrt.web import slug, validate_site
 
 site = Path(sys.argv[1]).resolve()
-stocks = configure(ROOT / "config")["stocks"]
-validate_site(site, stocks)
+cfg = configure(ROOT / "config")
+stocks = cfg["stocks"]
+symbols = stocks.keys() | cfg["candidates"].keys()
+validate_site(site, symbols)
+if len(list((site / "stocks").glob("*/research.json"))) != len(symbols):
+    raise ValueError("stock pool mismatch")
+# Only the watchlist requires full daily coverage.
 snapshots = [
-    json.loads(f.read_text()) for f in (site / "stocks").glob("*/research.json")
+    json.loads((site / "stocks" / slug(s) / "research.json").read_text()) for s in stocks
 ]
-if len(snapshots) != len(stocks):
-    raise ValueError("watchlist mismatch")
 today = now()
 expected = session(today[:10], int(today[11:13]) >= 15)
 good = sum(

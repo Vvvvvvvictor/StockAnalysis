@@ -56,3 +56,10 @@ summary{color:var(--a);padding:10px 0}
 #pool details[open]{max-width:min(68vw,550px);white-space:normal}
 #latest strong{font-size:clamp(15px,1.4vw,21px)}
 [data-monthly] svg{display:block;width:100%}
+
+@media(min-width:741px){aside .listed{max-height:70vh;overflow:auto}}
+.overview{max-height:70vh;padding-top:0}
+.overview th{position:sticky;top:0;background:var(--panel)}
+.overview td:first-child,.overview th:first-child{position:sticky;left:0;background:var(--panel)}
+.overview th:first-child{z-index:2}
+.overview td:first-child small{display:block}

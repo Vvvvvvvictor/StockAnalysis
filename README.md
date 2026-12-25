@@ -11,13 +11,14 @@ git clone <repository-url> valuation-terminal
 cd valuation-terminal
 uv sync --locked --python 3.11
 uv run vrt init
+uv run vrt update --universe
 uv run vrt pipeline
 uv run vrt serve
 ```
 
 打开 http://127.0.0.1:8000/ 。没有 uv 时可用 Python 3.11 执行 `bash scripts/bootstrap.sh`，然后通过 `.venv/bin/vrt pipeline` 和 `.venv/bin/vrt serve` 运行。已有 site 可直接用 `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`。项目采用源码目录可编辑安装，异地调用可使用 `uv run --project /path/to/checkout vrt doctor`。自定义输出路径请使用绝对路径。请把 SQLite 放在本地单机磁盘，避免共享挂载上并发写入。
 
-首次运行下载三只自选股最近最多 40 期财务摘要，可能因海外访问超时耗时数分钟。仅收录有收盘时间戳的报价。盘中首次运行可能没有收盘价，收盘后再试。命令退出 1 表示关键失败或所有目标核心模块失败。部分成功请查看 data/pipeline_summary.json 和个股数据健康。可先离线运行 `uv run vrt valuate && uv run vrt build` 查看缺失原因。站点路径为 site/stocks/交易所-代码/。
+首次运行先更新候选池，再采集自选股最近最多 40 期财务摘要，可能因海外访问超时耗时数分钟。仅收录有收盘时间戳的报价。盘中首次运行可能没有收盘价，收盘后再试。命令退出 1 表示关键失败或所有目标核心模块失败。部分成功请查看 data/pipeline_summary.json 和个股数据健康。可先离线运行 `uv run vrt valuate && uv run vrt build` 查看缺失原因。站点路径为 site/stocks/交易所-代码/。
 
 ## 日常操作
 
@@ -33,7 +34,7 @@ uv run vrt prompt --symbol SZSE:000915
 uv run vrt pipeline --dry-run
 ```
 
-update 只采集，valuate 只生成新时点，build 使用已保存的快照，export 重建整个静态目录以保留导航。pipeline 串联三步。--full 绕过短期缓存并重新拉取历史窗口，建议定期执行以发现更早重述。--config 传入含完整 YAML 的目录，--data-dir 和 --site 分别指定数据库目录与专用输出目录。serve 支持 --port。不要将其他文件放入托管输出目录。
+update 只采集，valuate 只生成新时点，build 使用已保存的自选快照，并根据本地记录生成其余候选企业的当前档案，export 重建整个静态目录以保留导航。pipeline 串联三步。--full 绕过短期缓存并重新拉取历史窗口，建议定期执行以发现更早重述。--config 传入含完整 YAML 的目录，--data-dir 和 --site 分别指定数据库目录与专用输出目录。serve 支持 --port。不要将其他文件放入托管输出目录。
 
 在 config/watchlist.yaml 增删公司，enabled 设为 false 即停用。symbol 必须包含交易所。type 对应 valuation_models.yaml 的 applicability，模型列表顺序决定概览采用的首个可用参考结果。银行使用历史年度 ROE 中位数，其他示例使用前一完整财年 EPS 外推。调整参数后重新 valuate 和 build。自选股、假设、公告和行情是静态站公开内容，切勿在配置内放入账户或私人笔记。
 
@@ -82,4 +83,4 @@ uv run vrt update --universe --offset 0 --limit 20
 uv run vrt screen
 ```
 
-候选股票池位于 `config/universe.yaml`（115 家，与 `config/watchlist.yaml` 的 9 家自选股分离）；筛选阈值与评分权重位于 `config/screen.yaml`；人工复核的季报摘录位于 `config/quarterly.yaml`。历史估值使用 BaoStock 未复权数据（需安装 `baostock` 依赖），仅写入快照汇总分位，不嵌入原始日频表。静态站新增 `#screen`（质量筛选与二维散点图占位）、`#industries`（细分行业总览）、个股 `#latest`（最新季报 TTM）与 `#multiples`（历史估值分位，无有效窗口时自动隐藏）。当前已知缺口见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。
+候选股票池位于 `config/universe.yaml`（115 家），与 `config/watchlist.yaml` 的 9 家自选重叠 8 家。首页默认显示去重后的 116 家，可切换到“仅自选”。质量筛选页仍以 115 家候选为范围。筛选阈值与评分权重位于 `config/screen.yaml`；人工复核的季报摘录位于 `config/quarterly.yaml`。历史估值使用 BaoStock 未复权数据（需安装 `baostock` 依赖），仅写入快照汇总分位，不嵌入原始日频表。静态站新增 `#screen`（质量筛选与二维散点图占位）、`#industries`（细分行业总览）、个股 `#latest`（最新季报 TTM）与 `#multiples`（历史估值分位，无有效窗口时自动隐藏）。当前已知缺口见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。

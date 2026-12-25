@@ -16,3 +16,8 @@
 
 9 · Phase 2 P0。原三股 2026Q3 PDF 的 25 个值与页码核对通过。修正应披露期间、公告分类、TTM 情景和盈利预测路径，扩充季度及母公司复核入口。BaoStock 未复权历史实测，九股回填成功，移除少量自采 PB 排名。AKShare 百度十年样本为抽样，未拼接。7 项定点测试通过，继续验证真实构建和筛选。
 10 · Phase 2 收尾。修复 `prefetch` 批失败污染整批的问题（失败后回退单股抓取）及 `baostock` 缺失时误报 `ConnectionError`；补充 `research.html` 质量筛选摘要与散点图说明。重试补齐 10 只 `balance_details`（116/116）和 3 只 `financial_ratios`（含爱尔眼科）。完成 9 只自选股估值、115 只候选池筛选及 `site/` 重建，并完成原三股前后估值归因和九股核心指标核查。`tests/test_phase2.py` 扩展至 25 项通过（与 math/data/details/filings 合并运行），`scripts/gate.py site` 通过。当前 `.venv` 缺少 `baostock`、`fastapi` 与 Playwright Chromium 二进制，未执行 `test_api` 和真实浏览器运行；`site/index.html` 约 2.0 MB。未执行对外发布。
+
+11 · GitHub Actions 排查。核对 c0ccff5 和运行 51816951312，上海周六 00:47 的日历检查跳过了周五任务。手动运行 51644906721 第四次尝试的部署日志另报两个 github-pages 同名产物。未触发远端任务。
+12 · 修复 Pages 定时和重跑。vrt/pages.py 解析每天的 UTC cron，按最近一次计划日期判断交易日并写摘要。构建按 run ID 和 attempt 命名并传给部署。更新两份工作流使用的 Actions。7 项定点测试、两次重跑产物名称与传参模拟、actionlint、Ruff 通过。上海周六 03:31 本地运行返回周五 publish=true。未推送或远端部署，超过一天的延迟见 docs/DEPLOYMENT.md。
+13 · 展示范围排查。自选 9 家与候选 115 家重叠 8 家，招商银行只在自选中。当前库三表覆盖 116 家，行情覆盖 9 家。首页此前仅遍历自选。
+14 · 首页、侧栏和个股档案覆盖 116 家，保留仅自选切换。非自选档案按构建时记录生成，原 9 家自选保留估值历史及行情覆盖门。工作流未指定个股时先更新候选池。补采 107 家候选和 9 家自选行情，116 家均有 2026-12-25 收盘价和财报，16 家有参考估值。构建失败回滚测试、Playwright 116 家、最终首页列数和搜索、390px 移动宽度、发布门及 actionlint 通过。未推送或部署。
