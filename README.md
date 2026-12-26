@@ -4,7 +4,11 @@
 
 ## 多模型估值
 
-[逐股复核及输入边界](docs/MULTI_MODEL.md) · [40 家 × 9 个模型状态](docs/MODEL_ACCEPTANCE.csv)
+[3.2 盈利重建与估值资格](docs/OUTLOOK.md) · [40 家前后对比](docs/OUTLOOK_40.csv)
+
+首页和排名仅采用经验证的原指定模型。C 级条件估值、公开标注的 PE-TTM 回退与反向要求仅在个股页展示。D 级保留缺口。
+
+[3.1 逐股复核及输入边界](docs/MULTI_MODEL.md) · [40 家 × 9 个模型状态](docs/MODEL_ACCEPTANCE.csv)
 
 个股页对照收盘价和各模型的三情景区间。选择模型查看参数、公式、敏感性及独立实算历史。切换只影响当前页，默认不可用时首页留空。候选企业在构建时追加轻量历史，旧自选快照保留。升级后依次执行 `uv run vrt valuate`、`uv run vrt build`。发布检查使用 `uv run python scripts/gate.py site`，可用第二个位置参数指定上次成功站点的 coverage.json。空库只做构建和浏览器测试。
 

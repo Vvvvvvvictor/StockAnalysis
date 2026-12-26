@@ -2,6 +2,8 @@
 
 from statistics import median
 
+from .projects import parent_sotp
+
 COSTS = ("OPERATE_COST", "SALE_EXPENSE", "MANAGE_EXPENSE", "RESEARCH_EXPENSE")
 WC = ("ACCOUNTS_RECE", "INVENTORY", "PREPAYMENT", "ACCOUNTS_PAYABLE", "CONTRACT_LIAB")
 
@@ -220,5 +222,12 @@ def segment(data, projection):
         attributable=subsidiary * stake,
         parent_other=other,
         book_sotp=(other + stake * subsidiary) / data["metrics"][0]["TOTAL_SHARE"],
+        independent_sotp=parent_sotp(
+            [dict(stake=stake, equity=subsidiary, source=annual["url"])],
+            **p["parent_bridge"],
+        )
+        / data["metrics"][0]["TOTAL_SHARE"]
+        if p.get("parent_bridge")
+        else None,
         cases=scenarios,
     )

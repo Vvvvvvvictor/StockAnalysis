@@ -13,7 +13,10 @@ expected_recurring_amount source_url source_page document_hash review_status jus
 def events(symbol, entries, rules, as_of):
     seen = set()
     for e in entries:
-        if e["symbol"] != symbol or e["publication_date"] > as_of:
+        if (
+            e["symbol"] != symbol
+            or max(e["publication_date"], e.get("updated_at", "")) > as_of
+        ):
             continue
         if set(FIELDS) - e.keys() or e["review_status"] not in {
             "DETECTED",
@@ -123,3 +126,22 @@ def normalize(fin, entries):
                 else None
             )
             row["adjustments" + suffix] = [e["event_id"] for e in active]
+            row["recurring_earnings" + suffix] = row[
+                "statutory_adjusted_earnings" + suffix
+            ]
+            row["adjusted_earnings" + suffix] = row[
+                "normalized_operating_earnings" + suffix
+            ]
+            sales = row.get("TOTALOPERATEREVE" + suffix)
+            costs = [
+                row.get(k + suffix)
+                for k in "OPERATE_COST SALE_EXPENSE MANAGE_EXPENSE RESEARCH_EXPENSE OPERATE_TAX_ADD".split()
+            ]
+            # Core contribution before financing, impairment and investment income.
+            core = (
+                sales - sum(costs)
+                if sales and sales > 0 and None not in costs
+                else None
+            )
+            row["core_profit" + suffix] = core
+            row["core_margin" + suffix] = core / sales if core is not None else None

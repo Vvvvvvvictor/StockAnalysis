@@ -115,12 +115,15 @@ def summarize(records, quote, policy):
                 continue
             x = vals[end]
             deciles = quantiles(vals.values(), n=10, method="inclusive")
+            prior = [value for day, value in vals.items() if day < end]
+            previous = quantiles(prior, n=10, method="inclusive")
             result["windows"].append(
                 dict(
                     row,
                     start=min(vals),
                     end=end,
                     current=x,
+                    prior_levels=[previous[i] for i in (1, 4, 7)],
                     percentile=sum(
                         1 if v < x else 0.5 if v == x else 0 for v in vals.values()
                     )

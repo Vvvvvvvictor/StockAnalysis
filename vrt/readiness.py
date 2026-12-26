@@ -132,6 +132,8 @@ def dependencies(m, company, data, health, config, at, estimates):
         "dividend_reference": "ke g growth",
         "forward_pe": "pe growth",
         "normalized_pe": "cycle_eps pe",
+        "historical_pe": "",
+        "pe_ttm": "pe",
         "pb_roe": "ke g",
         "ddm": "ddm growth ke g parent_verified",
         "fcff": "growth wacc g",
@@ -350,8 +352,59 @@ def dependencies(m, company, data, health, config, at, estimates):
                 "近三年同股本且盈利覆盖的已除息 DPS",
                 [r["year"] for r in sample] == [int(at[:4]) - i for i in (1, 2, 3)],
             )
-    if data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE" and m != "sotp":
-        independent = path == "analyst" or (
+    outlook = data.get("outlook", {})
+    structural = data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE"
+    tags = set(data.get("signal", {}).get("tags", []))
+    if m in ("pe_ttm", "historical_pe"):
+        path = m
+        fields(
+            "metrics",
+            row,
+            "adjusted_earnings_ttm recurring_earnings_ttm NETCASH_OPERATE_ttm",
+        )
+        profit = row.get("adjusted_earnings_ttm")
+        recurring = row.get("recurring_earnings_ttm")
+        if (
+            not profit
+            or profit <= 0
+            or not recurring
+            or recurring <= 0
+            or abs(recurring / profit - 1) > 0.2
+            or data.get("pending_investment")
+            or tags
+            - {"STABLE", "STATISTICAL_SHIFT", "POSITIVE_SHIFT"}
+            - ({"ACCOUNTING_DISTORTION"} if row.get("adjustments_ttm") else set())
+            or not tags
+            or (m == "pe_ttm" and not outlook)
+            or (row.get("NETCASH_OPERATE_ttm") or 0) <= 0
+            or any(
+                row.get(k)
+                for k in ("OTHER_EQUITY_TOOL", "PREFERRED_SHARES", "PERPETUAL_BOND")
+            )
+        ):
+            reasons.append("TTM 盈利失真、持续性或普通股归属待核，禁止外推")
+        if m == "historical_pe":
+            need("历史 PE 三年覆盖及剔除当日分位", bool(data.get("historic_pe")))
+    if not override and (
+        m == "normalized_pe" or (m == "forward_pe" and structural and not estimates)
+    ):
+        if outlook.get("cases"):
+            path = "internal"
+            params = "pe"
+            periods["sample"] = outlook["periods"]
+        elif outlook.get("reason"):
+            reasons.append(outlook["reason"])
+    if path in ("internal", "pe_ttm", "historical_pe"):
+        for dataset in ("income_statements", "cash_flow_statements", "balance_sheets"):
+            info = health.get(dataset, {})
+            need(dataset + " 同期有效", current(info) and info.get("period") == period)
+    if structural and m not in (
+        "sotp",
+        "pe_ttm",
+        "historical_pe",
+        "dividend_reference",
+    ):
+        independent = path in ("analyst", "internal") or (
             m in ("fcff", "fcfe", "normalized_pe")
             and all(
                 override.get(case, {}).get("post_change_period") == period

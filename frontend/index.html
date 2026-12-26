@@ -20,9 +20,9 @@
 {% if not x %}
 <nav><a href="#value">全部股票</a><a href="#screen">质量筛选</a><a href="#industries">行业总览</a></nav>
 <article id="value"><small>WORKSPACE　 /　 01</small><h1>研究总览 <small id="stock-hits">{{stocks|length}} 家</small></h1>
-<p>自选 {{watchlist|length}} 家 · 其余为候选企业，缺失数据保留显示 · 原配置默认模型参考情景　·　未校准假设，仅供研究</p>
+<p>自选 {{watchlist|length}} 家 · 其余为候选企业，缺失数据保留显示 · 仅展示通过验证的原默认模型 · C 级条件估值见个股页，C / D 不参与排序</p>
 <section class="scroll overview"><table><thead><tr>{% for n in ['公司','收盘价','PE TTM','PB','报告期','营收（累计）','归母净利润（累计）','ROE %','股息率','基准','安全边际','模型','行情','悲观','乐观','基准变化','Forward PE'] %}<th>{{n}}</th>{% endfor %}</tr></thead>
-<tbody class="listed">{% for s,v in stocks.items() %}{% set q=v.market_price %}{% set h=v.valuation_history[-1] %}<tr {{attrs(v)}}><td><a href="stocks/{{s|slug}}/">{{v.company.name}}</a><small> {{s}}</small></td><td>{{q.price|f}}</td><td>{{q.pe_ttm|f}}</td><td>{{q.pb|f}}</td>{% set fin=v.financial_metrics[0] if v.financial_metrics else {} %}<td>{{fin.period|f}}</td><td>{{fin.TOTALOPERATEREVE|f}}</td><td>{{fin.PARENTNETPROFIT|f}}</td><td>{{v.financial_metrics[0].ROEJQ|f if v.financial_metrics else '缺财报'}}</td><td>{{q.yield|f(true)}}</td><td>{{h.base_value|f}}</td><td class="accent">{{h.margin_of_safety|f(true)}}</td><td>{{v.preferred_model or '未指定'}}{{' · 不可用' if not v.primary}}</td><td>{{v.data_quality.daily_prices.status}}</td><td>{{h.bear_value|f}}</td><td>{{h.bull_value|f}}</td><td>{{h.delta_base_value|f}}</td><td>{{(q.price/v.valuation_scenarios.BASE_CASE.forward_eps)|f if v.primary=='forward_pe' else '不适用'}}</td></tr>{% endfor %}</tbody></table></section>
+<tbody class="listed">{% for s,v in stocks.items() %}{% set q=v.market_price %}{% set h=v.valuation_history[-1] %}<tr {{attrs(v)}}><td><a href="stocks/{{s|slug}}/">{{v.company.name}}</a><small> {{s}}</small></td><td>{{q.price|f}}</td><td>{{q.pe_ttm|f}}</td><td>{{q.pb|f}}</td>{% set fin=v.financial_metrics[0] if v.financial_metrics else {} %}<td>{{fin.period|f}}</td><td>{{fin.TOTALOPERATEREVE|f}}</td><td>{{fin.PARENTNETPROFIT|f}}</td><td>{{v.financial_metrics[0].ROEJQ|f if v.financial_metrics else '缺财报'}}</td><td>{{q.yield|f(true)}}</td><td>{{h.base_value|f}}</td><td class="accent">{{h.margin_of_safety|f(true)}}</td><td>{{v.preferred_model or '未指定'}} · {{v.grade}}{{' · 未入榜' if not v.primary}}</td><td>{{v.data_quality.daily_prices.status}}</td><td>{{h.bear_value|f}}</td><td>{{h.bull_value|f}}</td><td>{{h.delta_base_value|f}}</td><td>{{(q.price/v.valuation_scenarios.BASE_CASE.forward_eps)|f if v.primary=='forward_pe' else '不适用'}}</td></tr>{% endfor %}</tbody></table></section>
 <h2>年度归母净利润 <small>亿元 · 最近十年</small></h2>
 <div class="tiles listed">{% for s,v in stocks.items() %}<section {{attrs(v)}}><a href="stocks/{{s|slug}}/">{{v.company.name}} ↗</a><small>{{v.company.industry}} · {{v.market_price.period or '暂无行情'}}</small><div class="chart" data-series='{{annual_profits(v)|tojson}}'></div></section>{% endfor %}</div></article>
 {% include "screen.html" %}
@@ -34,8 +34,9 @@
 <article id="value"><div class="kpis">{% for n,k in [('悲观','bear_value'),('基准','base_value'),('乐观','bull_value'),('安全边际','margin_of_safety')] %}<div><small>{{n}}</small><strong>{{h[k]|f(loop.last)}}</strong></div>{% endfor %}</div>
 {{latest(x)}}<section><h2>年度归母净利润 <small>亿元 · 最近十年</small></h2><div class="chart" data-series='{{chart_rows(x)|tojson}}'></div></section>
 {% include 'models.html' %}
+{% include 'outlook.html' %}
 <section><h2>模型审计 <select id="model">{% if not x.preferred_model %}<option value="" selected>请选择模型</option>{% endif %}{% for m in x.valuation_models %}<option {{'selected' if m==x.preferred_model}}>{{m}}</option>{% endfor %}</select></h2>
-<p>未经校准的参考情景 · 顶部采用 {{x.preferred_model or '未指定'}} · 切换仅影响明细和历史图</p>
+<p>未经校准的参考情景 · 顶部仅展示验证通过的 {{x.preferred_model or '未指定'}} · 切换仅影响明细和历史图</p>
 {% for m,v in x.valuation_models.items() %}<div class="model" data-id="{{m}}"><small>{{v.status}} · v{{x.model_version}} · 参数 {{v.parameter_version[:12]}}</small><p>{{v.formula}}</p>{% if v.basis %}<p class="warn">{{v.basis}}</p>{% endif %}
 {% if m=='fcff' and v.cases and v.cases.BASE_CASE.inputs.verification=="reviewed annual reference" %}{{bridge(x.annual_filings[0].bridge)}}{% endif %}{% if v.readiness %}{% set check=v.readiness %}
 {% if check.status=='NOT_APPLICABLE' %}<p>该业务类型不适用</p>

@@ -3,6 +3,8 @@ from .bank import compare
 from .calibration import calibrate
 from .forecast import forecast, segment
 from .normalization import events, normalize
+from .outlook import cash, classify, project
+from .projects import enterprise
 from .regime import detect
 
 
@@ -52,6 +54,35 @@ def analyze(c, data, cfg, at, db=None):
         e["review_status"] in ("DETECTED", "PENDING_REVIEW") for e in entries
     )
     regime = data["regime"] = detect(fin)
+    facts = cfg["valuation_models"].get("evidence", {}).get(symbol, {})
+    if (
+        not fin
+        or facts.get("period") != fin[0]["period"]
+        or max(facts.get("published", ""), facts.get("updated_at", "")) > at[:10]
+    ):
+        facts = {}
+    if facts:
+        for i, period in enumerate(("q3", "h1")):
+            r = fin[i] if i < len(fin) else {}
+            if any(
+                r.get(k) is None or abs(r[k] - value) > 0.011
+                for k, (_, value) in facts[period]["verified"].items()
+            ):
+                fin[0]["source_discrepancy"] = True
+    quality = cash(fin, c["type"]) if fin else {}
+    signal = {}
+    outlook = dict(reason="无适用经营样本", cases={})
+    if fin and not data["bank"] and not data.get("broker"):
+        last = fin[0]["period"]
+        active = [
+            e
+            for e in entries
+            if str(int(last[:4]) - 1) + last[4:] < e["report_period"] <= last
+            and e["review_status"] != "REJECTED"
+        ]
+        signal = classify(fin, regime, active, facts.get("scope_change"))
+        outlook = project(fin, signal, active)
+    data.update(outlook=outlook, signal=signal)
     params, config = calibrate(c, data, cfg, at)
     company = cfg["company_parameters"]
     recovery = company["recovery"].get(symbol)
@@ -67,7 +98,10 @@ def analyze(c, data, cfg, at, db=None):
             inputs,
             lambda: forecast(data, config, recovery),
         )
-    if regime["status"] != "STRUCTURAL_CHANGE" and operations.get("confidence") == "UNVERIFIED":
+    if (
+        regime["status"] != "STRUCTURAL_CHANGE"
+        and operations.get("confidence") == "UNVERIFIED"
+    ):
         profits = {
             name: years[0]["profit"] for name, years in operations["cases"].items()
         }
@@ -91,12 +125,18 @@ def analyze(c, data, cfg, at, db=None):
                 if r.get(k + "_quarter") is not None:
                     r[k + "_rate"] = r[k + "_quarter"] / rev
     result = dict(
+        symbol=symbol,
         regime=regime,
         events=entries,
+        signal=signal,
+        outlook=outlook,
+        cash=quality,
+        evidence=facts,
         attribution=attribution(fin, data["bank"]),
         parameters=params,
         operations=operations,
         bank=bank,
+        enterprise=enterprise(operations, outlook, facts, config, fin),
         segment=segment(data, operations),
         exit=exit_bridge(data),
     )

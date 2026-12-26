@@ -35,7 +35,7 @@ def walk_forward(vintages, outcomes):
         seen.add(key)
         for k, value in v["parameters"].items():
             params.setdefault((v["symbol"], k), []).append(value)
-        for k in ("revenue", "profit", "roe", "fcf"):
+        for k in ("revenue", "profit", "roe", "fcf", "recurring"):
             if (
                 k == "profit"
                 and v.get("shares")
@@ -97,7 +97,7 @@ def _history(db, at):
     outcomes = {}
     for symbol, stamp, raw in db.execute(
         """select symbol,at,snapshot from valuation_results
-        where at <= ? and json_extract(snapshot,'$.model_version') in ('3.0','3.1') order by at""",
+        where at <= ? and json_extract(snapshot,'$.model_version') in ('3.0','3.1','3.2') order by at""",
         (at,),
     ):
         x = json.loads(raw)
@@ -127,6 +127,7 @@ def _history(db, at):
                     roe=a.get("roe_ttm"),
                     shares=a.get("TOTAL_SHARE"),
                     profit=a.get("PARENTNETPROFIT_ttm"),
+                    recurring=a.get("KCFJCXSYJLR_ttm"),
                     fcf=a.get("fcf_ttm"),
                 ),
             )
@@ -145,6 +146,12 @@ def _history(db, at):
                     cases[name][0]["fcf"]
                     for name in ("BEAR_CASE", "BASE_CASE", "BULL_CASE")
                 ]
+        internal = analysis.get("outlook", {}).get("cases")
+        if internal:
+            forecast["recurring"] = [
+                internal[name][0]["earnings"]
+                for name in ("BEAR_CASE", "BASE_CASE", "BULL_CASE")
+            ]
         # Forward EPS refers to the next calendar FY, not the next four quarters.
         pe = x["valuation_models"].get("forward_pe", {}).get("cases", {})
         calendar = {}

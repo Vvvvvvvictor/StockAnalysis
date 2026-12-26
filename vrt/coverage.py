@@ -30,6 +30,8 @@ def ledger(snapshots):
         required += b
         counts["核心齐全"] += a == b and b > 0
         counts["默认成功"] += bool(x["primary"])
+        counts["默认可算"] += x["preferred_model"] in x["available_models"]
+        counts[x.get("grade", "D")] += 1
         successful[s] = []
         for m, v in x["valuation_models"].items():
             counts["模型槽位"] += 1
@@ -69,6 +71,10 @@ def check_models(site, cfg, snapshots, home):
             raise ValueError(f"CONFIG_ERROR {s} registry/preference")
         h = x["valuation_history"][-1]
         primary = pref["primary"]
+        if primary and (
+            models[primary]["grade"] not in ("A", "B") or primary == "pe_ttm"
+        ):
+            raise ValueError(f"{s} unvalidated ranking")
         expected = models[primary]["cases"] if primary else {}
         base = expected.get("BASE_CASE", {})
         if (

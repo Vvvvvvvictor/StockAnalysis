@@ -7,7 +7,7 @@ from .attribution import DIRECT, INDIRECT, PROFIT
 from .readiness import current, dependencies, forecasts
 from .registry import classify
 
-VERSION = "3.1"
+VERSION = "3.2"
 FORMULA = {
     "rim": "(普通股权益 + 五年剩余收益现值 + 终值现值) / 普通股股数 · 与资本约束 DDM 交叉验证",
     "dividend_reference": "近三年已除息 DPS 中位数按情景增长，折现五年股息及终值（支付能力未复核）",
@@ -17,6 +17,8 @@ FORMULA = {
     "pb_roe": "BVPS × (ROE − g) / (Ke − g)",
     "forward_pe": "EPS forward × PE",
     "normalized_pe": "EPS cycle × PE",
+    "historical_pe": "TTM EPS × 历史 PE 分位",
+    "pe_ttm": "回退 · TTM EPS × 情景 PE",
     "sotp": "(Σ ownership × equity + assets − debt − residual minority) × (1 − discount) / shares",
 }
 
@@ -76,7 +78,7 @@ def calculate(model: str, p: dict) -> dict:
         if model not in ("ddm", "dividend_reference"):
             out["equity"] = value
             value /= positive(p["shares"])
-    elif model in ("forward_pe", "normalized_pe"):
+    elif model in ("forward_pe", "normalized_pe", "historical_pe", "pe_ttm"):
         key = "forward_eps" if model == "forward_pe" else "cycle_eps"
         if model == "forward_pe" and key not in p:
             eps = positive(p["eps"]) * positive(1 + p["growth"])
@@ -416,7 +418,8 @@ def evaluate(company, data, health, config, at):
     group, eligible = classify(company, config)
     structural = data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE"
     latest = next(iter(ratios), {})
-    for m, formula in FORMULA.items():
+    for m in sorted(FORMULA, key=lambda key: key == "pe_ttm"):
+        formula = FORMULA[m]
         check = dict(
             status="BLOCKED",
             required_fields=[],
@@ -468,6 +471,8 @@ def evaluate(company, data, health, config, at):
             check = result["readiness"] = dependencies(
                 m, company, data, health, config, at, estimates
             )
+            if m == "pe_ttm" and any(v["cases"] for v in models.values()):
+                check["blocking_reason"] = "已有可计算方法，未触发回退"
             if check["blocking_reason"]:
                 result["reason"] = check["blocking_reason"]
                 continue
@@ -602,7 +607,39 @@ def evaluate(company, data, health, config, at):
             if m == "dividend_reference":
                 base[m] = median(a["dps"] for a in check["data_periods"]["sample"])
                 result["basis"] = "除息记录参考，非母公司支付能力审核"
-            if m == "forward_pe":
+            internal = check["path"] == "internal"
+            if internal:
+                result["basis"] = (
+                    "内部情景 · 近期扣非归母净利率 × "
+                    + ("未来十二月预测收入" if m == "forward_pe" else "TTM 收入")
+                    + " · "
+                    + config["pe_basis"]
+                )
+            elif m in ("pe_ttm", "historical_pe"):
+                base.update(
+                    cycle_eps=row["adjusted_earnings_ttm"] / shares,
+                    period=row["period"],
+                )
+                basis = (
+                    "已核实事项调整后 TTM 归母"
+                    if row["adjustments_ttm"]
+                    else "财报 TTM 归母，未作人工调整"
+                )
+                if m == "pe_ttm":
+                    reason = " · ".join(
+                        dict.fromkeys(
+                            v["reason"]
+                            for k, v in models.items()
+                            if k != m and v["applicable"]
+                        )
+                    )
+                    result.update(fallback_reason=reason, earnings_basis=basis)
+                    result["basis"] = "回退 PE-TTM · 低可信 · " + basis + " · " + reason
+                else:
+                    result["basis"] = (
+                        basis + " · BaoStock 近三年 PE TTM 第20、50、80百分位，剔除当日"
+                    )
+            elif m == "forward_pe":
                 event = check["share_event"]
                 if estimates:
                     base.update(
@@ -627,6 +664,7 @@ def evaluate(company, data, health, config, at):
                         "TTM-based earnings extrapolation · 归母利润 / 期末股本 × (1 + 情景增速)，非一致预期"
                     )
                     if corrected:
+                        base["adjustments"] = row["adjustments_ttm"]
                         result["basis"] = "已审核调整后 TTM 归母 / 期末股本外推"
                 else:
                     base.update(eps=annual[0]["EPSJB"], period=annual[0]["period"])
@@ -686,6 +724,18 @@ def evaluate(company, data, health, config, at):
                 if extra and not extra.get("source"):
                     raise ValueError("人工参数需来源")
                 p = {**base, **params, **extra}
+                if internal:
+                    forecast = data["outlook"]
+                    if m == "forward_pe":
+                        p["forward_eps"] = (
+                            forecast["cases"][case][0]["earnings"] / shares
+                        )
+                    else:
+                        p["cycle_eps"] = forecast["sustainable_earnings"] / shares
+                if m == "historical_pe":
+                    p["pe"] = data["historic_pe"][
+                        ("BEAR_CASE", "BASE_CASE", "BULL_CASE").index(case)
+                    ]
                 if "forward_eps" in base and "forward_eps" not in extra:
                     p["forward_eps"] = base["forward_eps"] * data.get(
                         "profit_factors", {}
@@ -697,6 +747,7 @@ def evaluate(company, data, health, config, at):
                     )
                 if (
                     m == "forward_pe"
+                    and not internal
                     and data.get("pending_investment")
                     and not base.get("forecasts")
                 ):
@@ -726,6 +777,8 @@ def evaluate(company, data, health, config, at):
                 x, y = {
                     "forward_pe": ("forward_eps", "pe"),
                     "normalized_pe": ("cycle_eps", "pe"),
+                    "historical_pe": ("cycle_eps", "pe"),
+                    "pe_ttm": ("cycle_eps", "pe"),
                     "pb_roe": ("roe", "ke"),
                     "ddm": ("g", "ke"),
                     "dividend_reference": ("g", "ke"),
@@ -748,6 +801,8 @@ def evaluate(company, data, health, config, at):
                 check["path"]
                 in ("ttm", "annual", "unreviewed_annual", "dividend_reference")
                 or structural
+                or internal
+                or m in ("historical_pe", "pe_ttm")
             )
             check.update(
                 status="READY",

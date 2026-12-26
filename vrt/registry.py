@@ -28,7 +28,9 @@ def selection(c, models):
         model_priority=priority,
         available_models=available,
         fallback_model=next((m for m in available if m != preferred), None),
-        primary=preferred if preferred in available else None,
+        primary=preferred
+        if preferred in available and models[preferred].get("rank_eligible", True)
+        else None,
     )
 
 

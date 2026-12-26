@@ -9,6 +9,7 @@ from .filings import assess, reconcile
 from .history import summarize
 from .models import VERSION, evaluate, metrics
 from .providers import PRICE, quality
+from .qualification import implied, qualify
 from .readiness import current
 from .registry import selection
 from .research import analyze
@@ -62,6 +63,7 @@ def model_rows(models):
             model_id=m,
             model_status=v["status"],
             confidence=v.get("readiness", {}).get("confidence"),
+            grade=v.get("grade"),
             margin_of_safety=cases.get("BASE_CASE", {}).get("mos"),
             **{
                 k + "_value": cases.get(k.upper() + "_CASE", {}).get("value")
@@ -214,6 +216,14 @@ def snapshot(db, cfg, s, validation=None, at=None):
             f["bridge"]["roic_spread"] = f["bridge"]["roic"] - f["bridge"]["wacc"]
     data["bank_projection"] = research["bank"]
     data["bank_payout"] = research["parameters"]["payout"]["value"]
+    data["historic_pe"] = next(
+        (
+            v["prior_levels"]
+            for v in hist["windows"]
+            if v["window"] == "3Y" and v["metric"] == "peTTM"
+        ),
+        None,
+    )
     models, grids, rev = evaluate(c, data, q, conf, at)
     latest = next(iter(fin), {})
     if (
@@ -251,7 +261,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
             )
         grids = {}
         rev = {}
-        for key in ("bank", "operations", "segment"):
+        for key in ("bank", "operations", "segment", "enterprise", "outlook"):
             research[key] = dict(reason="近期正式报表存在冲突")
     dividends = data["dividends"]
     for d in dividends:
@@ -298,9 +308,8 @@ def snapshot(db, cfg, s, validation=None, at=None):
         ]
         if trailing:
             quote["yield"] = sum(trailing) / quote["price"]
-    choice = selection(c, models)
-    primary = choice["primary"]
-    cases = models[primary]["cases"] if primary else {}
+
+    research["implied"] = implied(quote, conf, q, c)
     warnings = [k + " " + v["status"] for k, v in q.items() if v["status"] != "FRESH"]
     if q["income_statements"].get("discrepancy"):
         warnings.append(q["income_statements"]["discrepancy"])
@@ -325,6 +334,9 @@ def snapshot(db, cfg, s, validation=None, at=None):
             for k, p in research["parameters"].items()
         },
         source=conf["source"],
+        evidence=research["evidence"],
+        events=research["events"],
+        internal_periods=research["outlook"].get("periods"),
         scenarios=conf["scenarios"],
         overrides=conf["overrides"].get(s, {}),
         quarterly_approval=conf.get("quarterly_approval", {}).get(s),
@@ -345,7 +357,17 @@ def snapshot(db, cfg, s, validation=None, at=None):
     sources.append(
         "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=" + s.split(":")[1]
     )
+    for item in research["evidence"].values():
+        if isinstance(item, dict) and item.get("url"):
+            sources.append(item["url"])
     parameter_version = digest(params)
+    qualify(
+        models, conf.get("validation", {}).get(s, {}), parameter_version, at, research
+    )
+    choice = selection(c, models)
+    grade = min((v["grade"] for v in models.values()), default="D")
+    primary = choice["primary"]
+    cases = models[primary]["cases"] if primary else {}
     for m, v in models.items():
         v.update(
             model_version=VERSION,
@@ -360,6 +382,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
             v.setdefault("basis", conf["source"])
     x = dict(
         schema_version="1.0",
+        grade=grade,
         generated_at=at,
         company=c,
         market_price=quote,
@@ -410,7 +433,11 @@ def snapshot(db, cfg, s, validation=None, at=None):
         model_version=VERSION,
         parameter_version=parameter_version,
         data_snapshot_id=id,
-        valuation_status="REFERENCE_ONLY" if cases else "INSUFFICIENT_DATA",
+        valuation_status="VALIDATED"
+        if cases
+        else "REFERENCE_ONLY"
+        if grade == "C"
+        else "INSUFFICIENT_DATA",
         margin_of_safety=cases.get("BASE_CASE", {}).get("mos"),
         kind="observed",
         financial_version=digest(x["financial_statements"]),

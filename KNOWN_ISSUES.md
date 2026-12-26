@@ -1,10 +1,14 @@
 # 验收边界 · 2026-12-25
 
+## 3.2 更新
+
+[回测与估值资格](docs/OUTLOOK.md) · 未获得严格冻结配对，行业阈值、倍数、半衰期及终值再投资尚未验证。滞后实验的负向识别和稳定性未改善。三家仍缺可靠每股估值。
+
 ## TODO
 
 - 目前只实现沪深 A 股。港股（如 `02273.HK` 固生堂）、北交所（如 `832982` 锦波生物）、美股、ETF、保险 P/EV、原门户大盘筛选与拥挤度未迁移，仅在 `config/universe.yaml` 的 `future` 中登记。旧代码审计为全脚本 AST 和重点路径人工核查，未逐行复核。没有执行原项目自动发布。
 - 原三股已有 2025 年报与 2026Q3 PDF 人工复核摘录；新增 6 只自选股尚无 `quarterly_filings` / `annual_filings` 人工复核记录，`valuation_models.yaml` 也尚未启用任何 `quarterly_approval`，故长江电力 `fcff` 仍沿用年度参考桥接。`annual_filings` 与 `quarterly_filings` 尚未合并为统一的 `periodic_filings`。可按指定 URL 下载并核对已配置 PDF，尚未自动发现或解析新附注，也未取得完整子公司上划分红证据。
-- 缺少核实的 FCFF/FCFE 和桥接项时不生成 DCF 与 Reverse DCF。`ddm` 尚未自动集成季度母公司现金与可分配利润证据，仍需人工 `parent_verified`。SOTP 与周期盈利需要人工来源。`pb_roe` 与 `normalized_pe` 仍保留 490 天年报门限。`config/approved_composites.yaml` 尚未配置，故 Quality vs Valuation 散点图暂不绘制点。
+- 缺少核实的 FCFF/FCFE 和桥接项时不生成完整股权 DCF 与反向增长率，另列假设下隐含 FCFE。`ddm` 尚未自动集成季度母公司现金与可分配利润证据，仍需人工 `parent_verified`。SOTP 与周期盈利需要人工来源。`pb_roe` 与 `normalized_pe` 仍保留 490 天年报门限。`config/approved_composites.yaml` 尚未配置，故 Quality vs Valuation 散点图暂不绘制点。
 - `historical_valuation` 仅接入 BaoStock（未复权），尚未接入 AKShare/Tushare 后备或“历史市值+当时公开财报”自主重建；未采集历史市值与历史股息率；仍复用通用 `records` 表（未建独立表）。历史走势图按月中位数（≥5 个有效日）展示。BaoStock 数据使用条款与再发布授权未确认，不应在未获授权前将历史行情库发布到公开站点。
 - 缩池前记录（2026-12-25，115 家候选与自选合计 116 家）显示，`balance_sheets`/`income_statements`/`cash_flow_statements`/`income_details`/`balance_details` 已补齐至 116/116，但 `financial_ratios`（32/116）与 `cash_details`（11/116）仍待按批次继续回填。扩展字段已刷新自选九家和分众。其余公司旧记录可能没有新字段。115 家候选中 10 家达到覆盖条件，0 家通过筛选。`maintenance_capex` 暂无可靠自动来源；`lease_adjusted_capital` 尚未单列展示（租赁负债已计入 `net_debt`）。
 - 候选池缺少行业代表性/龙头标签；`site/index.html` 缩池前因内联 115 家完整筛选 JSON 体积约 687 KB（首页利润图仅内联年度数据），后续扩展至数百家时应拆分静态 JSON 或按需加载。

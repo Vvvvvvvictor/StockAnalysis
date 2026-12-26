@@ -1,4 +1,4 @@
-source: VRT 示例情景，未经校准。Forward PE 依次采用有效次年机构预测、TTM 期末股本每股盈利外推、年度 EPS 备选。
+source: VRT 示例情景，未经校准。Forward PE 优先采用有效次年机构预测，结构预警后须核对预测时点或重建盈利。其余保留 TTM 或年度 EPS 外推。
 business_classes:
   growth: growth
   consumer: consumer
@@ -14,14 +14,14 @@ business_classes:
 additional_models:
   SZSE:000915: [sotp]  # independently sourced subsidiary equity required
 applicability:
-  industrial: [forward_pe, fcff, fcfe, ddm, dividend_reference]
+  industrial: [normalized_pe, historical_pe, pe_ttm, forward_pe, fcff, fcfe, ddm, dividend_reference]
   securities: [pb_roe, forward_pe, normalized_pe]
-  growth: [fcff, fcfe, forward_pe]
-  utility: [fcff, fcfe, forward_pe, ddm, dividend_reference]
+  growth: [normalized_pe, historical_pe, pe_ttm, fcff, fcfe, forward_pe]
+  utility: [normalized_pe, historical_pe, pe_ttm, fcff, fcfe, forward_pe, ddm, dividend_reference]
   bank: [pb_roe, ddm, rim]
   cyclical: [normalized_pe]
   holding: [sotp]
-  consumer: [forward_pe, fcff, fcfe, ddm, dividend_reference]
+  consumer: [normalized_pe, historical_pe, pe_ttm, forward_pe, fcff, fcfe, ddm, dividend_reference]
 scenarios:
   BEAR_CASE: {growth: -0.05, pe: 12, ke: 0.12, g: 0.01, wacc: 0.10}
   BASE_CASE: {growth: 0.03, pe: 16, ke: 0.10, g: 0.02, wacc: 0.09}
@@ -69,3 +69,177 @@ post_change_reports:
       page: 1
       source: https://pdf.dfcfw.com/pdf/H3_AP202611021831311149_1.pdf
       sha256: bbb1d264aa30b035499f49a13a6ba16869c9f729c40b00705e48a4befe31610a
+evidence:
+  SSE:600763:
+    period: '2026-09-30'
+    published: '2026-10-28'
+    updated_at: '2026-12-26'
+    note: 三季报第 2–4 页，4 月同控收购四家眼视光企业并追溯，合并前损益 1265.64 万元，投资收益增长 332.24%。采用重述同比，医院成熟度贡献未分拆。
+    scope_change: true
+    q3:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202610271831033069_1.pdf
+      sha256: d8b0a46d84f412a9b8b46b2a08e7de36dea162291331fb59abdab1ec12bd326e
+      verified:
+        TOTALOPERATEREVE: [2, 2501468689.46]
+        PARENTNETPROFIT: [2, 669941944.51]
+        KCFJCXSYJLR: [2, 537263714.84]
+        NETCASH_OPERATE: [2, 786191583.33]
+        TOTALOPERATEREVE_quarter: [2, 915350337.68]
+        PARENTNETPROFIT_quarter: [2, 211530734.81]
+        KCFJCXSYJLR_quarter: [2, 211858857.12]
+    h1:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202608141827989271_1.pdf
+      sha256: a87c3026f76a230d03bce825bc0d4a5d7bfa011ad0f53e245874c2edc2db5913
+      verified:
+        TOTALOPERATEREVE: [5, 1586118351.78]
+        PARENTNETPROFIT: [5, 458411209.7]
+        KCFJCXSYJLR: [5, 325404857.72]
+        NETCASH_OPERATE: [5, 400350553.2]
+  SSE:601985:
+    period: '2026-09-30'
+    published: '2026-10-28'
+    updated_at: '2026-12-26'
+    note: 三季报第 4–6 页，电量增长、电价下降，大修、折旧、燃料及乏燃料处置成本增加。财务费用同比略降。其他权益工具分配、分机组电价和投产时间待核。
+    capacity: {source: 'https://pdf.dfcfw.com/pdf/H2_AN202610091830259637_1.pdf', sha256: f061abc10e1aefa5baf55ac0dbd12cd53c3c5d7aebd5d298a5172864e7f9c7b5, page: 1,
+      nuclear_mw: 26212, nuclear_approved_or_building_mw: 25635, renewable_mw: 35915.6, renewable_building_mw: 9263.6, nuclear_hours_ytd: 5848, nuclear_grid_twh: 143.262,
+      total_grid_twh: 176.053}
+    q3:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202610271831035440_1.pdf
+      sha256: 8d32d6f65d634115f655c32cca6a0c0b3726923d07e8a5fee9ebc986e262c461
+      verified:
+        TOTALOPERATEREVE: [1, 59848407848.34]
+        PARENTNETPROFIT: [1, 6066047618.5]
+        KCFJCXSYJLR: [2, 5976470569.21]
+        NETCASH_OPERATE: [2, 35168736838.93]
+        TOTALOPERATEREVE_quarter: [1, 21450515378.74]
+        PARENTNETPROFIT_quarter: [1, 2424893883.62]
+        KCFJCXSYJLR_quarter: [2, 2382713759.47]
+    h1:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202608281828644028_1.pdf
+      sha256: c38c95eb4dba0c3cedf37df55f6407e9e9d281c01d0bee568a77df66713f416b
+      verified:
+        TOTALOPERATEREVE: [8, 38397892469.6]
+        PARENTNETPROFIT: [8, 3641153734.88]
+        KCFJCXSYJLR: [8, 3593756809.74]
+        NETCASH_OPERATE: [8, 19177441758.45]
+  SSE:603259:
+    period: '2026-09-30'
+    published: '2026-10-27'
+    updated_at: '2026-12-26'
+    note: 三季报业务分析和合并报表，持续经营收入增长 46.3%，投资收益与公允价值变动不可外推。其他非流动金融资产仅列账面参考，不并入 PE。
+    other_financial_book: 7619997812.4
+    q3:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202610261830927103_1.pdf
+      sha256: ec659697d4a095ec6a4940a5e583c3be6c19ae345915fad78f1001707d281608
+      verified:
+        TOTALOPERATEREVE: [2, 45537430834.54]
+        PARENTNETPROFIT: [2, 19398304296.86]
+        KCFJCXSYJLR: [2, 16476713443.03]
+        NETCASH_OPERATE: [2, 17193155723.29]
+        TOTALOPERATEREVE_quarter: [2, 16639952116.18]
+        PARENTNETPROFIT_quarter: [2, 8318130635.44]
+        KCFJCXSYJLR_quarter: [2, 5904536125.2]
+    h1:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202608031827590036_1.pdf
+      sha256: d0dba19ede6e35ae3e127a1da91a42f04262e90d14efeb847bdfbff9b6354a5f
+      verified:
+        TOTALOPERATEREVE: [7, 28897478718.36]
+        PARENTNETPROFIT: [7, 11080173661.42]
+        KCFJCXSYJLR: [7, 10572177317.83]
+        NETCASH_OPERATE: [7, 9699142388.08]
+  SZSE:000682:
+    period: '2026-09-30'
+    published: '2026-10-24'
+    updated_at: '2026-12-26'
+    note: 第三季度营收同比增长 17.94%，核对归母与扣非差额，应收与存货周转及现金转化。利息收入和汇率影响需跟踪。
+    q3:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202610231830844333_1.pdf
+      sha256: 4daafbf82f16fe3ab75e9209f9a35a8c5471fd766abf43e1639131246a984356
+      verified:
+        TOTALOPERATEREVE: [1, 6029030780.03]
+        PARENTNETPROFIT: [1, 518707192.26]
+        KCFJCXSYJLR: [1, 482053557.18]
+        NETCASH_OPERATE: [1, -647475765.12]
+        TOTALOPERATEREVE_quarter: [1, 2361685299.74]
+        PARENTNETPROFIT_quarter: [1, 115850862.64]
+        KCFJCXSYJLR_quarter: [1, 163809693.02]
+    h1:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202608191828155305_1.pdf
+      sha256: bdb07e3a984335d0ec4f0fc81a4005be633e39f0a7ff4afcc3894116060f16a2
+      verified:
+        TOTALOPERATEREVE: [7, 3667345480.29]
+        PARENTNETPROFIT: [7, 402856329.62]
+        KCFJCXSYJLR: [7, 318243864.16]
+        NETCASH_OPERATE: [7, -770300281.21]
+  SZSE:000915:
+    period: '2026-09-30'
+    published: '2026-10-30'
+    updated_at: '2026-12-26'
+    note: 三季报第 1–4 页，集采全面执行、需求疲软及价格竞争，医药业务前三季收入 8.58 亿元。渠道去库存与终端销量尚不能分离。
+    q3:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202610291831173650_1.pdf
+      sha256: 0278577c6eb421e8edacfbde4817ffc305bbafb9af6a1b0b6213b2622be2493a
+      verified:
+        TOTALOPERATEREVE: [1, 881603427.25]
+        PARENTNETPROFIT: [1, 156483910.21]
+        KCFJCXSYJLR: [1, 146698005.11]
+        NETCASH_OPERATE: [1, -332353610.24]
+        TOTALOPERATEREVE_quarter: [1, 33251435.44]
+        PARENTNETPROFIT_quarter: [1, -66929298.46]
+        KCFJCXSYJLR_quarter: [1, -70130513.33]
+    h1:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202608201828204981_1.pdf
+      sha256: 4039089cbe7b69bce5db0692409f2e4496f57524d50f3aa177498994cf0d708a
+      verified:
+        TOTALOPERATEREVE: [7, 848351991.81]
+        PARENTNETPROFIT: [7, 223413208.68]
+        KCFJCXSYJLR: [7, 216828518.43]
+        NETCASH_OPERATE: [7, -81170354.63]
+  SZSE:002027:
+    period: '2026-09-30'
+    published: '2026-10-28'
+    updated_at: '2026-12-26'
+    note: 三季报第 3–5 页，资本公积转收益、递延税负转回与处置税效须联合核实。退出后的季度扣非率仅作短样本情景。
+    q3:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202610271831026519_1.pdf
+      sha256: 37fb6f055630631a50b4e942c2709fa40690ce47b6aa1a372bcb9f95e68ec5f3
+      verified:
+        TOTALOPERATEREVE: [1, 9184640499.86]
+        PARENTNETPROFIT: [1, 4475661365.1]
+        KCFJCXSYJLR: [1, 3588017637.16]
+        NETCASH_OPERATE: [1, 6002129175.51]
+        TOTALOPERATEREVE_quarter: [1, 3193264870.69]
+        PARENTNETPROFIT_quarter: [1, 1347605621.84]
+        KCFJCXSYJLR_quarter: [1, 1297486941.99]
+    h1:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202608181828113472_1.pdf
+      sha256: c4bcfa113ecf6b171cfb18f4a205a044cfaaa643869ff13a66dac724f1e93eb9
+      verified:
+        TOTALOPERATEREVE: [7, 5991375629.17]
+        PARENTNETPROFIT: [7, 3128055743.26]
+        KCFJCXSYJLR: [7, 2290530695.17]
+        NETCASH_OPERATE: [7, 4453428032.4]
+  SZSE:300896:
+    period: '2026-09-30'
+    published: '2026-10-29'
+    updated_at: '2026-12-26'
+    note: 半年报第 22–23 页，溶液与凝胶收入各下降 20.51%、23.08%，冻干粉增长 973.50%，新增事业部和推广推高销售费用。单价、销量未分离。
+    q3:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202610281831103915_1.pdf
+      sha256: 2ad4ae66db727336c26625a54175e0db7a4a0d360f9f8c7faba2eb9a00bd3549
+      verified:
+        TOTALOPERATEREVE: [2, 1744059941.32]
+        PARENTNETPROFIT: [2, 791094746.14]
+        KCFJCXSYJLR: [2, 701730698.95]
+        NETCASH_OPERATE: [2, 747531973.74]
+        TOTALOPERATEREVE_quarter: [2, 528315434.93]
+        PARENTNETPROFIT_quarter: [2, 197721095.03]
+        KCFJCXSYJLR_quarter: [2, 170450070.62]
+    h1:
+      url: https://pdf.dfcfw.com/pdf/H2_AN202608201828217400_1.pdf
+      sha256: fd5cf9f2864a6617506d3bd2d9be5e1004b36ad67359a03d3203df4f3664e41a
+      verified:
+        TOTALOPERATEREVE: [8, 1215744506.39]
+        PARENTNETPROFIT: [8, 593373651.11]
+        KCFJCXSYJLR: [8, 531280628.33]
+        NETCASH_OPERATE: [8, 534899113.19]

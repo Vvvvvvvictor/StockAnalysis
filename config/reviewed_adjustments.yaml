@@ -1,6 +1,7 @@
 - symbol: SZSE:002027
   report_period: '2025-12-31'
   publication_date: '2026-04-29'
+  updated_at: '2026-12-26'
   event_id: shuhe-2025-impairment
   accounting_item: investment_impairment
   affected_asset: 数禾科技
@@ -24,6 +25,7 @@
 - symbol: SZSE:002027
   report_period: '2026-03-31'
   publication_date: '2026-10-28'
+  updated_at: '2026-12-26'
   event_id: shuhe-2026-transfer
   accounting_item: disposal_gain
   affected_asset: 数禾科技
