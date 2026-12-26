@@ -4,6 +4,8 @@ import re
 from decimal import Decimal
 from math import isclose, isfinite
 
+from .readiness import current
+
 SCOPES = ("consolidated", "parent")
 CHECKS = {
     "total_assets": "TOTAL_ASSETS",
@@ -186,7 +188,7 @@ def assess(data: dict, metrics: list, health: dict, config: dict, symbol: str) -
             f["blocked"] = "年报与财务摘要缺项或不符"
             continue
         if any(
-            health[k]["status"] != "FRESH"
+            not current(health[k])
             for k in [
                 "annual_filings",
                 "cash_flow_statements",

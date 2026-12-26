@@ -1,10 +1,10 @@
 """Pure calculators. Rates in decimals, cash and shares in base units."""
 
-from datetime import date
 from math import isfinite
 from statistics import median
 
 from .attribution import DIRECT, INDIRECT, PROFIT
+from .readiness import current, dependencies, forecasts
 
 VERSION = "3.0"
 FORMULA = {
@@ -410,47 +410,49 @@ def evaluate(company, data, health, config, at):
     models = {}
     grids = {}
     rev = {}
+    estimates = (
+        forecasts(data, health, at)
+        if "forward_pe" in company["valuation_models"]
+        else {}
+    )
     for m in company["valuation_models"]:
         if m not in config["applicability"].get(company["type"], []):
-            models[m] = dict(status="NOT_APPLICABLE")
+            models[m] = dict(
+                status="NOT_APPLICABLE",
+                readiness=dict(
+                    status="NOT_APPLICABLE",
+                    required_fields=[],
+                    missing_required_fields=[],
+                    missing_optional_fields=[],
+                    source_conflicts=[],
+                    data_periods={},
+                    confidence="NONE",
+                    blocking_reason="未为该业务类型启用此模型",
+                    evidence="NOT_APPLICABLE",
+                ),
+            )
             continue
         result = models[m] = dict(
             status="INSUFFICIENT_DATA", formula=FORMULA[m], cases={}
         )
+        check = result["readiness"] = dependencies(
+            m, company, data, health, config, at, estimates
+        )
+        if check["blocking_reason"]:
+            result["reason"] = check["blocking_reason"]
+            continue
         try:
-            if any(
-                health[k]["status"] != "FRESH"
-                for k in ["daily_prices", "financial_ratios"]
-            ):
-                raise ValueError("缺少有效收盘价或最新财务指标")
-            if m in ("pb_roe", "normalized_pe") and (
-                not annual
-                or (
-                    date.fromisoformat(at[:10])
-                    - date.fromisoformat(annual[0]["period"])
-                ).days
-                > 490
-            ):
-                raise ValueError("缺少近期年报")
-            if any(a["currency"] != quote["currency"] for a in ratios):
-                raise ValueError("币种不一致")
             latest = ratios[0]
             shares = positive(quote["shares"])
-            if latest["TOTAL_SHARE"] != shares:
-                raise ValueError("股本变动待复核")
+            if m in ("normalized_pe", "pb_roe", "fcff") and any(
+                a.get("currency") != quote["currency"]
+                for a in annual[: 10 if m == "pb_roe" else 1]
+            ):
+                raise ValueError("年度币种不一致")
             base = dict(shares=shares)
             row = next(iter(data.get("metrics", [])), {})
             reviewed = next(iter(data.get("quarterly_filings", [])), {})
-            if (
-                data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE"
-                and m != "sotp"
-            ):
-                raise ValueError("经营结构变化，暂停历史外推")
-            if (
-                m in ("fcff", "fcfe")
-                and reviewed
-                and config.get("quarterly_approval", {}).get(s) == reviewed["revision"]
-            ):
+            if check["path"] == "reviewed_quarter":
                 if (
                     reviewed["period"] != latest["period"]
                     or row.get("period") != latest["period"]
@@ -459,7 +461,7 @@ def evaluate(company, data, health, config, at):
                     or not {"total_assets", "attributable", "cfo", "capex", "cash"}
                     <= reviewed["consolidated"].keys()
                     or any(
-                        health[k]["status"] != "FRESH"
+                        not current(health[k])
                         or health[k]["period"] != latest["period"]
                         for k in (
                             "quarterly_filings",
@@ -530,22 +532,7 @@ def evaluate(company, data, health, config, at):
                     "年报基准日参考情景。经营现金流已剔除估算利息税盾和税后利息收现，投资资产和少数权益按账面值近似，未滚动至当前交易日。"
                 )
             if m == "forward_pe":
-                if row and row["period"] != latest["period"]:
-                    raise ValueError("财报期间不一致")
-                estimates = {}
-                for group in data.get("earnings_forecasts", []):
-                    for f in group["forecasts"]:
-                        if (
-                            f.get("target_year") == int(at[:4]) + 1
-                            and group["published"] <= at[:10] <= f["expires"]
-                            and f.get("org")
-                            and f.get("id")
-                            and f.get("next_eps") is not None
-                        ):
-                            estimates.setdefault(
-                                f["org"], dict(f, published=group["published"])
-                            )
-                if estimates and health["earnings_forecasts"]["status"] == "FRESH":
+                if estimates:
                     base.update(
                         forward_eps=median(a["next_eps"] for a in estimates.values()),
                         forecasts=list(estimates.values()),
@@ -553,10 +540,7 @@ def evaluate(company, data, health, config, at):
                     result["basis"] = (
                         f"{int(at[:4]) + 1} 年盈利预测 · 悲观及乐观按增长率相对基准的差值调整 EPS · {len(estimates)} 家机构最近报告中位数，非全市场一致预期"
                     )
-                elif (
-                    row.get("current_share_eps_ttm", row.get("normalized_eps_ttm"))
-                    is not None
-                ):
+                elif check["path"] == "ttm":
                     corrected = bool(row.get("adjustments_ttm"))
                     base.update(
                         eps=row["normalized_operating_earnings_ttm"] / shares
@@ -572,19 +556,9 @@ def evaluate(company, data, health, config, at):
                     )
                     if corrected:
                         result["basis"] = "已审核调整后 TTM 归母 / 期末股本外推"
-                elif (
-                    annual
-                    and annual[0]["TOTAL_SHARE"] == shares
-                    and (
-                        date.fromisoformat(at[:10])
-                        - date.fromisoformat(annual[0]["period"])
-                    ).days
-                    <= 490
-                ):
+                else:
                     base.update(eps=annual[0]["EPSJB"], period=annual[0]["period"])
                     result["basis"] = "年度 EPS 外推 · 缺少 TTM 和有效预测"
-                else:
-                    raise ValueError("无可靠每股盈利")
             if m == "pb_roe":
                 roes = [
                     a["ROEJQ"] / 100 for a in annual[:10] if a.get("ROEJQ") is not None
@@ -605,19 +579,6 @@ def evaluate(company, data, health, config, at):
                     roe_history=roes,
                     roe_q25=_quantile(roes, 0.25),
                 )
-            if m == "ddm":
-                ds = [
-                    d
-                    for d in data["dividends"]
-                    if d["EX_DIVIDEND_DATE"]
-                    and d["EX_DIVIDEND_DATE"][:10] <= at[:10]
-                    and d["PRETAX_BONUS_RMB"]
-                ]
-                if (
-                    health["dividends"]["status"] != "FRESH"
-                    or len({d["period"][:4] for d in ds}) < 3
-                ):
-                    raise ValueError("分红记录不足")
             if (
                 m == "forward_pe"
                 and data.get("profit_factors")
@@ -678,6 +639,21 @@ def evaluate(company, data, health, config, at):
                     [p[y] * i / 10 for i in range(8, 13)],
                 )
             result["status"] = "REFERENCE_ONLY"
+            reviewed_path = check["path"] in ("reviewed_annual", "reviewed_quarter")
+            simple = check["path"] in ("ttm", "annual")
+            check.update(
+                status="READY",
+                confidence="LOW" if simple else "UNCALIBRATED",
+                evidence="FILING_VERIFIED"
+                if reviewed_path
+                else "SIMPLIFIED"
+                if simple
+                else "REFERENCE",
+            )
+
         except (KeyError, ValueError, ArithmeticError, TypeError) as e:
             result.update(reason="参数缺失或不合法 " + str(e), cases={})
+            check["blocking_reason"] = result["reason"]
+            if isinstance(e, KeyError):
+                check["missing_required_fields"].append(str(e.args[0]))
     return models, grids, rev

@@ -1,0 +1,355 @@
+"""Dependencies for the selected input path, separate from ingestion health."""
+
+from datetime import date
+from math import isfinite
+
+
+def current(info):
+    return (
+        info.get("freshness", info.get("status")) == "FRESH"
+        and info.get("status") in ("FRESH", "FIELD_MISSING", "PARTIAL")
+        and info.get("schema_status") != "INVALID"
+    )
+
+
+def forecasts(data, health, at):
+    estimates = {}
+    if health.get("earnings_forecasts", {}).get("status") != "FRESH":
+        return estimates
+    for group in data.get("earnings_forecasts", []):
+        if group.get("unit", "CNY/share") != "CNY/share":
+            continue
+        for f in group["forecasts"]:
+            if (
+                f.get("target_year") == int(at[:4]) + 1
+                and group["published"] <= at[:10] <= f["expires"]
+                and f.get("org")
+                and f.get("id")
+                and type(f.get("next_eps")) in (float, int)
+                and isfinite(f["next_eps"])
+                and (
+                    f["org"] not in estimates
+                    or group["published"] > estimates[f["org"]]["published"]
+                )
+            ):
+                estimates[f["org"]] = dict(f, published=group["published"])
+    return estimates
+
+
+def dependencies(m, company, data, health, config, at, estimates):
+    s = company["symbol"]
+    quote = next(iter(data["daily_prices"]), {})
+    ratios = data["financial_ratios"]
+    latest = next(iter(ratios), {})
+    row = next(iter(data.get("metrics", [])), {})
+    annual = [a for a in ratios if a["period"].endswith("12-31")]
+    fy = next(iter(annual), {})
+    filing = next(iter(data.get("annual_filings", [])), {})
+    quarterly = next(iter(data.get("quarterly_filings", [])), {})
+    period = latest.get("period")
+    periods = dict(
+        price=quote.get("period"),
+        latest=period,
+        expected=health["financial_ratios"].get("required_period"),
+    )
+    required = []
+    missing = []
+    conflicts = []
+    optional = []
+    reasons = []
+    path = m
+
+    def need(name, valid):
+        required.append(name)
+        if not valid:
+            missing.append(name)
+
+    def fields(prefix, record, names):
+        for key in names.split():
+            need(prefix + "." + key, record.get(key) is not None)
+
+    fields("daily_prices", quote, "price shares currency")
+    fields("financial_ratios", latest, "TOTAL_SHARE currency")
+    if health["daily_prices"]["status"] != "FRESH" or not (quote.get("price") or 0) > 0:
+        reasons.append("缺少有效收盘价")
+    if (
+        health["daily_prices"].get("period")
+        and quote.get("period")
+        and health["daily_prices"]["period"] != quote["period"]
+        and "freshness" in health["daily_prices"]
+    ):
+        conflicts.append("行情日期不一致")
+    if period and health["financial_ratios"].get("period", period) != period:
+        conflicts.append("指标与健康检查报告期不一致")
+    if not current(health["financial_ratios"]):
+        reasons.append("财务指标缺档、过期或结构无效")
+    if period and (
+        period < (periods["expected"] or period)
+        or (row and row.get("period") != period)
+    ):
+        conflicts.append("财报期间不一致")
+    if (
+        quote.get("shares")
+        and latest.get("TOTAL_SHARE")
+        and quote["shares"] != latest["TOTAL_SHARE"]
+    ):
+        conflicts.append("股本变动待复核")
+    if any(rec.get("currency") not in (None, "CNY") for rec in (quote, latest)):
+        conflicts.append("币种不一致")
+    if any(rec.get("published", "") > at[:10] for rec in (quote, latest)):
+        conflicts.append("来源披露日期晚于估值日")
+    if any(
+        "SOURCE_CONFLICT" in health[k].get("error", "")
+        for k in ("daily_prices", "financial_ratios")
+    ):
+        conflicts.append("行情或指标来源冲突")
+    if any(r.get("source_discrepancy") for r in data.get("metrics", [])[:5]):
+        conflicts.append("近期正式报表存在冲突")
+    if data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE" and m != "sotp":
+        reasons.append("经营结构变化，暂停历史外推")
+    override = config["overrides"].get(s, {}).get(m, {})
+    params = {
+        "forward_pe": "pe growth",
+        "normalized_pe": "cycle_eps pe",
+        "pb_roe": "ke g",
+        "ddm": "ddm growth ke g parent_verified",
+        "fcff": "growth wacc g",
+        "fcfe": "growth ke g",
+        "sotp": "parts assets debt minority discount",
+    }[m]
+    approved = bool(
+        quarterly
+        and quarterly.get("revision")
+        and config.get("quarterly_approval", {}).get(s) == quarterly["revision"]
+    )
+    if m in ("pb_roe", "normalized_pe"):
+        periods["annual"] = fy.get("period")
+        need(
+            "annual.period ≤ 490天",
+            bool(fy)
+            and (date.fromisoformat(at[:10]) - date.fromisoformat(fy["period"])).days
+            <= 490,
+        )
+    if m == "forward_pe":
+        optional = [key for key in ("BPS", "ROEJQ", "EPSJB") if latest.get(key) is None]
+        if estimates:
+            path = "analyst"
+            periods.update(
+                target_year=int(at[:4]) + 1,
+                forecast_dates=sorted({a["published"] for a in estimates.values()}),
+            )
+            need("earnings_forecasts.next_eps", True)
+        elif (
+            row.get("current_share_eps_ttm", row.get("normalized_eps_ttm")) is not None
+        ):
+            path = "ttm"
+            need("metrics.current_share_eps_ttm", True)
+            if period:
+                prior = str(int(period[:4]) - 1)
+                inputs = (
+                    [period]
+                    if period.endswith("12-31")
+                    else [period, prior + "-12-31", prior + period[4:]]
+                )
+                periods["earnings"] = inputs
+                if any(
+                    r.get("currency") not in (None, "CNY")
+                    for r in ratios
+                    if r["period"] in inputs
+                ):
+                    conflicts.append("TTM 币种不一致")
+            if row.get("adjustments_ttm"):
+                fields("metrics", row, "normalized_operating_earnings_ttm")
+        else:
+            path = "annual"
+            periods["annual"] = fy.get("period")
+            fields("annual", fy, "EPSJB TOTAL_SHARE")
+            if (
+                not fy
+                or (date.fromisoformat(at[:10]) - date.fromisoformat(fy["period"])).days
+                > 490
+            ):
+                reasons.append("无有效次年预测、TTM 或近期年度 EPS")
+            elif fy.get("TOTAL_SHARE") != quote.get("shares") or fy.get(
+                "currency"
+            ) != quote.get("currency"):
+                conflicts.append("年度 EPS 股本或币种不一致")
+        if not estimates:
+            optional.append("earnings_forecasts.next_eps")
+    elif m == "pb_roe":
+        fields("financial_ratios", latest, "BPS")
+        if config.get("long_roe") is None:
+            fields("financial_ratios", latest, "ROEJQ")
+        periods["roe"] = [
+            a["period"] for a in annual[:10] if a.get("ROEJQ") is not None
+        ]
+        need("annual.ROEJQ × 8", len(periods["roe"]) >= 8)
+        if company["type"] == "bank":
+            b = row.get("bank", {})
+            fields(
+                "bank",
+                b,
+                "ordinary_bvps ordinary_equity ordinary_profit cet1_pct tier1_pct capital_pct",
+            )
+            need(
+                "quarterly_filings.ordinary_bvps",
+                quarterly.get("period") == period
+                and quarterly.get("consolidated", {}).get("ordinary_bvps") is not None
+                and current(health.get("quarterly_filings", {})),
+            )
+            if row.get("bank_evidence", {}).get("differences"):
+                conflicts.append("普通股或监管指标冲突")
+    elif m in ("fcff", "fcfe"):
+        if approved:
+            path = "reviewed_quarter"
+            periods["reviewed"] = quarterly["period"]
+            if (
+                quarterly["period"] != period
+                or quarterly["reconciliation"]["conflicts"]
+            ):
+                conflicts.append("季度桥接期间或复核冲突")
+            fields("metrics", row, m + "_ttm")
+            fields(
+                "quarterly_filings",
+                quarterly["consolidated"],
+                "total_assets attributable cfo capex cash",
+            )
+            if m == "fcff":
+                fields(
+                    "quarterly_filings",
+                    quarterly["consolidated"],
+                    "debt payable_dividends non_operating",
+                )
+                fields("metrics", row, "END_CCE MINORITY_EQUITY")
+        elif m == "fcff" and not override:
+            path = "reviewed_annual"
+            periods["annual"] = fy.get("period")
+            need("annual.TOTAL_SHARE", fy.get("TOTAL_SHARE") is not None)
+            periods["reviewed"] = filing.get("period")
+            if filing.get("reconciliation", {}).get("missing"):
+                reasons.append("年报缺少同期交叉核对值")
+            if filing and not current(health.get("annual_filings", {})):
+                reasons.append("年报过期或未通过校验")
+            need("annual_filings", bool(filing))
+            need(
+                "fcff_filings.approval",
+                bool(filing.get("revision"))
+                and config.get("fcff_filings", {}).get(s) == filing.get("revision"),
+            )
+            fields(
+                "annual_filings",
+                filing.get("consolidated", {}),
+                "cfo capex pretax tax interest_expense cfo_interest_received debt cash minority payable_dividends debt_investments long_equity other_equity other_financial",
+            )
+            fields(
+                "bridge",
+                filing.get("bridge", {}),
+                "fcff net_debt non_operating minority dividends_payable",
+            )
+            if not filing:
+                reasons.append("尚未复核年度财报及权益桥接")
+            elif filing.get("blocked"):
+                reasons.append(filing["blocked"])
+            if filing.get("reconciliation", {}).get("conflicts"):
+                conflicts.extend(filing["reconciliation"]["conflicts"])
+            if (
+                filing
+                and fy
+                and (
+                    filing["period"] != fy["period"]
+                    or fy.get("TOTAL_SHARE") != quote.get("shares")
+                )
+            ):
+                conflicts.append("年报期间或股本不一致")
+        else:
+            params += " " + m
+            if m == "fcff":
+                params += " net_debt non_operating minority dividends_payable"
+    elif m == "ddm":
+        periods["dividends"] = sorted(
+            {
+                d["period"]
+                for d in data.get("dividends", [])
+                if d.get("EX_DIVIDEND_DATE")
+                and d["EX_DIVIDEND_DATE"][:10] <= at[:10]
+                and d.get("PRETAX_BONUS_RMB")
+            }
+        )
+        need(
+            "dividends.PRETAX_BONUS_RMB × 3年",
+            health.get("dividends", {}).get("status") == "FRESH"
+            and len({p[:4] for p in periods["dividends"]}) >= 3,
+        )
+        if company["type"] == "bank":
+            fields("bank", row.get("bank", {}), "cet1_pct tier1_pct capital_pct")
+    for k in params.split():
+        need(
+            "scenarios." + k,
+            all(
+                override.get(case, {}).get(k, p.get(k)) is not None
+                for case, p in config["scenarios"].items()
+            ),
+        )
+    datasets = {"daily_prices", "financial_ratios"}
+    if path == "reviewed_annual":
+        datasets.update(
+            (
+                "annual_filings",
+                "cash_flow_statements",
+                "income_statements",
+                "balance_sheets",
+            )
+        )
+    elif path == "reviewed_quarter":
+        datasets.update(
+            ("quarterly_filings", "cash_details", "income_details", "balance_details")
+        )
+    if m == "forward_pe":
+        datasets.add("earnings_forecasts")
+    if company["type"] == "bank":
+        datasets.add("quarterly_filings")
+    if m == "ddm":
+        datasets.add("dividends")
+    diagnostics = {}
+    for dataset in sorted(datasets):
+        info = health.get(dataset, {})
+        error = info.get("error", "")
+        cause = None
+        if info.get("review_status") == "NOT_REVIEWED":
+            cause = "尚未复核"
+        elif info.get("network_status") == "FAILED":
+            cause = "网络失败"
+        elif info.get("schema_status") == "INVALID":
+            cause = "结构校验失败"
+        elif info.get("schema_gap"):
+            cause = "旧映射缺列，需核对原始响应"
+        elif info.get("missing_fields") or "API_EMPTY" in error:
+            cause = "接口未返回所需值"
+        elif info.get("status") == "FIELD_MISSING" and not info.get("missing_fields"):
+            cause = "历史采集曾缺字段"
+        elif info.get("status") not in ("FRESH", None):
+            cause = info.get("status")
+        if cause:
+            diagnostics[dataset] = dict(
+                cause=cause,
+                period=info.get("period"),
+                retained=info.get("retained", False),
+            )
+    if m == "ddm" and "scenarios.parent_verified" in missing:
+        reasons.append("母公司支付能力未核实")
+    reason = " · ".join(
+        conflicts + reasons + (["缺少 " + ", ".join(missing)] if missing else [])
+    )
+    return dict(
+        path=path,
+        diagnostics=diagnostics,
+        required_fields=required,
+        missing_required_fields=missing,
+        missing_optional_fields=optional,
+        source_conflicts=conflicts,
+        data_periods=periods,
+        blocking_reason=reason,
+        confidence="NONE",
+        status="BLOCKED",
+        evidence="CONFLICT" if conflicts else "INSUFFICIENT",
+    )

@@ -9,6 +9,7 @@ from .filings import assess, reconcile
 from .history import summarize
 from .models import VERSION, evaluate, metrics
 from .providers import PRICE, quality
+from .readiness import current
 from .research import analyze
 from .screen import assess as screen_company
 from .store import digest, dump, now, rows, timed
@@ -106,7 +107,14 @@ def snapshot(db, cfg, s, validation=None, at=None):
     data = {k: rows(db, s, k, at) for k in cfg["providers"]["datasets"]}
     q = {
         k: quality(
-            db, s, k, at, cfg["data_quality"], data[k], cfg["providers"]["types"].get(s)
+            db,
+            s,
+            k,
+            at,
+            cfg["data_quality"],
+            data[k],
+            cfg["providers"]["types"].get(s),
+            cfg["providers"]["listed"].get(s, ""),
         )
         for k in data
     }
@@ -159,7 +167,9 @@ def snapshot(db, cfg, s, validation=None, at=None):
     if research["validation"]["status"] == "LOW_CONFIDENCE":
         research["operations"]["confidence"] = "LOW"
     if data["bank"] and (
-        q["financial_ratios"]["status"] != "FRESH"
+        not current(q["financial_ratios"])
+        or not fin
+        or bool({"npl_amount", "npl_pct"} & set(fin[0]["bank_missing"]))
         or q["quarterly_filings"]["status"] != "FRESH"
         or research["regime"]["status"] == "STRUCTURAL_CHANGE"
     ):
@@ -190,6 +200,14 @@ def snapshot(db, cfg, s, validation=None, at=None):
     if any(r.get("source_discrepancy") for r in fin[:5]):
         q["income_statements"]["discrepancy"] = "归母利润与指标表存在差异，需复核"
         for entry in models.values():
+            if entry["status"] == "NOT_APPLICABLE":
+                continue
+            entry["readiness"].update(
+                status="BLOCKED",
+                evidence="CONFLICT",
+                confidence="NONE",
+                blocking_reason="近期正式报表存在冲突",
+            )
             entry.update(
                 status="INSUFFICIENT_DATA",
                 reason="近期正式报表存在冲突",
@@ -285,7 +303,9 @@ def snapshot(db, cfg, s, validation=None, at=None):
         )
     )
     sources.extend(f["url"] for f in filings + data["quarterly_filings"])
-    sources.extend(f["pillar"]["url"] for f in data["quarterly_filings"] if "pillar" in f)
+    sources.extend(
+        f["pillar"]["url"] for f in data["quarterly_filings"] if "pillar" in f
+    )
     sources.append(
         "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=" + s.split(":")[1]
     )

@@ -264,6 +264,7 @@ def universe(db, cfg):
                 cfg["data_quality"],
                 data[k],
                 cfg["providers"]["types"].get(s),
+                cfg["providers"]["listed"].get(s, ""),
             )
             for k in STATEMENTS
         }

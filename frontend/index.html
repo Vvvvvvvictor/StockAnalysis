@@ -33,10 +33,23 @@
 <nav>{% for id,title in [('value','估值'),('finance','财报'),('analysis','盈利与预测'),('quality','盈利质量'),('dividend','分红'),('history','实算历史'),('health','数据健康'),('ai','AI Research')] %}<a href="#{{id}}">{{title}}</a>{% if id=='history' and charts %}<a href="#multiples">历史估值</a>{% endif %}{% endfor %}</nav>
 <article id="value"><div class="kpis">{% for n,k in [('悲观','bear_value'),('基准','base_value'),('乐观','bull_value'),('安全边际','margin_of_safety')] %}<div><small>{{n}}</small><strong>{{h[k]|f(loop.last)}}</strong></div>{% endfor %}</div>
 {{latest(x)}}<section><h2>年度归母净利润 <small>亿元 · 最近十年</small></h2><div class="chart" data-series='{{chart_rows(x)|tojson}}'></div></section>
+{% if not x.primary %}<section><h2>本期无可用估值</h2>
+{% for model,val in x.valuation_models.items() %}<p>{{model}} · {{val.reason or '该业务类型不适用'}}</p>{% else %}<p>未配置适用模型</p>{% endfor %}</section>{% endif %}
 <section><h2>模型审计 <select id="model">{% for m in x.valuation_models %}<option {{'selected' if m==x.primary}}>{{m}}</option>{% endfor %}</select></h2>
 <p>未经校准的参考情景 · 顶部采用 {{x.primary or 'INSUFFICIENT_DATA'}} · 首个可用模型，未合并</p>
 {% for m,v in x.valuation_models.items() %}<div class="model" data-id="{{m}}"><small>{{v.status}} · v{{x.model_version}}</small><p>{{v.formula}}</p>{% if v.basis %}<p class="warn">{{v.basis}}</p>{% endif %}
-{% if m=='fcff' and v.cases and v.cases.BASE_CASE.inputs.verification=="reviewed annual reference" %}{{bridge(x.annual_filings[0].bridge)}}{% endif %}<p class="warn">{{v.reason}}</p>
+{% if m=='fcff' and v.cases and v.cases.BASE_CASE.inputs.verification=="reviewed annual reference" %}{{bridge(x.annual_filings[0].bridge)}}{% endif %}{% if v.readiness %}{% set check=v.readiness %}
+{% if check.status=='NOT_APPLICABLE' %}<p>该业务类型不适用</p>
+{% else %}
+<p>{{check.evidence}} · 置信度 {{check.confidence}} · 报告期 {{check.data_periods.latest or check.data_periods.expected or '待核'}}{% if check.path=='reviewed_annual' %} · 年度 {{check.data_periods.annual or '待核'}}{% endif %}</p>
+{% if check.blocking_reason %}
+<p class="warn">{{check.blocking_reason}}</p>
+<p>其他可用模型　{% for key,val in x.valuation_models.items() if val.cases %}{{key}} {% else %}无{% endfor %}</p>
+<p>历史估值　{% set previous=x.valuation_history|selectattr('model','equalto',m)|list %}{{previous[-1].date[:10] if previous else '无该模型的历史主估值'}}</p>
+{% endif %}
+{% for name,d in check.diagnostics.items() %}<p>{{name}} · {{d.cause}} · {{d.period or '无记录'}}{{' · 保留旧数据' if d.retained}}</p>{% endfor %}
+<details><summary>必要字段、可选缺口与来源核对</summary><pre>{{check|tojson(indent=2)}}</pre></details>
+{% endif %}{% else %}<p class="warn">{{v.reason}}</p>{% endif %}
 {% if v.cases %}<div class="scroll"><table><thead><tr><th>情景</th><th>元 / 股</th><th>安全边际</th></tr></thead><tbody>{% for key,label in [('BEAR_CASE','悲观'),('BASE_CASE','基准'),('BULL_CASE','乐观')] %}<tr><td>{{label}}</td><td>{{v.cases[key].value|f}}</td><td>{{v.cases[key].mos|f(true)}}</td></tr>{% endfor %}</tbody></table></div>
 <details><summary>三情景输入及计算明细</summary><pre>{{v.cases|tojson(indent=2)}}</pre></details>
 {% if m in x.reverse_valuation %}隐含现金流年增速 {{x.reverse_valuation[m]|f(true)}}{% endif %}
@@ -74,7 +87,10 @@
 {% if charts %}<article id="multiples">{{multiples(x.historical_valuation)}}{% for key,series in charts|dictsort %}<section><h3>{{key}} <small>月中位数 · 至少五个有效日</small></h3><div data-monthly='{{series|tojson}}'></div></section>{% endfor %}</article>{% endif %}
 <article id="health"><h2>数据健康</h2>
 {% if is_bank %}<details><summary>银行指标覆盖 · 可用期数 / 适用期数</summary>
-{% for key,c in x.data_quality.financial_ratios.get('bank_coverage',{}).items() %}<p>{{bank_labels[key]}}　{{c.available}} / {{c.applicable}}</p>{% endfor %}</details>{% endif %}{% if x.historical_valuation %}<details><summary>历史窗口排除原因 {{x.historical_valuation.reason}}</summary><pre>{{x.historical_valuation.excluded|default([])|tojson(indent=2)}}</pre></details>{% endif %}{{table(x.data_quality.values(),[('dataset','模块'),('status','状态'),('period','日期'),('provider','来源'),('retained','保留旧值'),('error','错误'),('ms','耗时 ms'),('success_rate','成功率 · 小数'),('attempts','请求批次'),('success_at','最近成功')])}}<h3>流水线历史</h3>{% if runs %}<p><a href="../../pipeline_summary.json">最近运行摘要 ↗</a></p>{% endif %}<pre>{{runs|tojson(indent=2)}}</pre><h3>券商预测 · 按实际发布日期，有效期 90 天</h3><pre>{{x.earnings_forecasts|tojson(indent=2) if x.earnings_forecasts else x.data_quality.earnings_forecasts.status}}</pre><h3>宏观与行业</h3><pre>{{[x.macro_data,x.industry_data]|tojson(indent=2)}}</pre></article>
+{% for key,c in x.data_quality.financial_ratios.get('bank_coverage',{}).items() %}<p>{{bank_labels[key]}}　{{c.available}} / {{c.applicable}}</p>{% endfor %}</details>{% endif %}{% if x.historical_valuation %}<details><summary>历史窗口排除原因 {{x.historical_valuation.reason}}</summary><pre>{{x.historical_valuation.excluded|default([])|tojson(indent=2)}}</pre></details>{% endif %}{{table(x.data_quality.values(),[('dataset','模块'),('network_status','网络'),('fetch_status','采集'),('freshness','时效'),('schema_status','结构'),('status','状态'),('period','日期'),('provider','来源'),('retained','保留旧值'),('error','错误'),('ms','耗时 ms'),('success_rate','成功率 · 小数'),('attempts','请求批次'),('success_at','最近成功')])}}<h3>财报字段覆盖 · 上市后最近十年</h3>
+{% for key,info in x.data_quality.items() if info.latest_core_coverage is defined %}<details><summary>{{key}} · 当期核心 {{info.latest_core_coverage|f(true)}} · 历史适用字段 {{info.historical_coverage|f(true)}}</summary>
+<p>不适用　{{info.not_applicable|join('、') or '—'}}</p><pre>{{info.period_gaps|tojson(indent=2)}}</pre></details>{% endfor %}
+<h3>流水线历史</h3>{% if runs %}<p><a href="../../pipeline_summary.json">最近运行摘要 ↗</a></p>{% endif %}<pre>{{runs|tojson(indent=2)}}</pre><h3>券商预测 · 按实际发布日期，有效期 90 天</h3><pre>{{x.earnings_forecasts|tojson(indent=2) if x.earnings_forecasts else x.data_quality.earnings_forecasts.status}}</pre><h3>宏观与行业</h3><pre>{{[x.macro_data,x.industry_data]|tojson(indent=2)}}</pre></article>
 <article id="ai"><h2>研究导出</h2>
 <div id="manual" data-tasks='{{tasks|tojson}}' data-api="{{api or ''}}">
 <select id="task">{% for t in tasks %}<option>{{t}}</option>{% endfor %}</select>

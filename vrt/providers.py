@@ -125,6 +125,10 @@ def number(v):
     return float(v) if v not in ("", "-", None) else None
 
 
+class SchemaError(ValueError):
+    """A safe internal validation condition, without raw responses or URLs."""
+
+
 class MissingData(ValueError):
     pass
 
@@ -325,7 +329,7 @@ class Provider:
         if k == "annual_filings" and p == "reviewed":
             items = [normalize(f) for f in self.cfg["filings"].get(s, [])]
             if len({f["period"] for f in items}) != len(items):
-                raise ValueError("duplicate annual filing")
+                raise SchemaError("duplicate annual filing")
             return sorted(items, key=lambda f: f["period"], reverse=True)
         url = self.cfg["providers"][p]
         if k == PRICE and p in ("tencent", "eastmoney"):
@@ -338,7 +342,7 @@ class Provider:
                     .split("~")
                 )
                 if raw[2] != code:
-                    raise ValueError("symbol")
+                    raise SchemaError("symbol")
                 t = datetime.strptime(raw[30], "%Y%m%d%H%M%S").replace(tzinfo=CN)
                 data = dict(
                     price=float(raw[3]),
@@ -352,7 +356,7 @@ class Provider:
                     url, secid=f"{int(sh)}.{code}", fields="f43,f57,f86,f60,f59"
                 ).json()["data"]
                 if a["f57"] != code:
-                    raise ValueError("symbol")
+                    raise SchemaError("symbol")
                 t = datetime.fromtimestamp(a["f86"], CN)
                 data = dict(
                     price=a["f43"] / 10 ** a["f59"],
@@ -362,7 +366,7 @@ class Provider:
                     shares=None,
                 )
             if data["price"] <= 0 or t.hour < 15:
-                raise ValueError("no closing quote")
+                raise SchemaError("no closing quote")
             return [
                 dict(
                     data,
@@ -382,7 +386,7 @@ class Provider:
                 if not any(
                     c["stock_code"] == code for c in a["codes"]
                 ) or not re.fullmatch("AN[0-9]+", a["art_code"]):
-                    raise ValueError("identity")
+                    raise SchemaError("security code or currency mismatch")
                 day = (a["display_time"] or a["notice_date"])[:10]
                 kind, period = event(a["title"])
                 groups.setdefault(day, []).append(
@@ -413,7 +417,7 @@ class Provider:
             groups = {}
             for a in raw:
                 if a["stockCode"] != code:
-                    raise ValueError("identity")
+                    raise SchemaError("security code or currency mismatch")
                 day = a["publishDate"][:10]
                 if a.get("predictNextYearEps"):
                     groups.setdefault(day, []).append(
@@ -441,7 +445,7 @@ class Provider:
             industry = income["INDUSTRY_CODE"]
             date_key = income["period"]
             if not industry or not str(industry).isdigit():
-                raise ValueError("industry")
+                raise SchemaError("industry")
             if (industry, date_key) in self.peers:
                 self.counts["shared_cache_hits"] += 1
                 return self.peers[industry, date_key]
@@ -464,7 +468,7 @@ class Provider:
                     for a in peers
                 )
             ):
-                raise ValueError("incomplete industry")
+                raise SchemaError("incomplete industry")
             vals = {
                 key: [a[key] for a in peers if a[key] is not None]
                 for key in ["TOI_RATIO", "PARENT_NETPROFIT_RATIO"]
@@ -532,19 +536,19 @@ class Provider:
         if s in self.batch and k in STATEMENTS:
             raw = self.batch.pop(s)
             if raw is None:
-                raise ValueError("batch unavailable")
+                raise SchemaError("batch unavailable")
         else:
             response = self.get(url, **params).json()
             if not isinstance(response, dict):
-                raise ValueError("schema")
+                raise SchemaError("expected report response object")
             if not response.get("result"):
                 if response.get("message") == "返回数据为空":
                     raise MissingData
-                raise ValueError("invalid report response")
+                raise SchemaError("invalid report response")
             result = response["result"]
             raw = result["data"]
             if not isinstance(raw, list):
-                raise ValueError("schema")
+                raise SchemaError("expected result.data array")
             if k in STATEMENTS:
                 limit = params["pageSize"]
                 for page in range(2, min(int(result.get("pages", 1)), limit) + 1):
@@ -558,14 +562,14 @@ class Provider:
                     raw.extend(more)
                 raw = raw[:limit]
                 if self.targets and any(a[key][:10] not in self.targets for a in raw):
-                    raise ValueError("unrequested period")
+                    raise SchemaError("unrequested period")
         out = []
         for a in raw:
             if not macro and (
                 a["SECUCODE"] != code + (".SH" if sh else ".SZ")
                 or a.get("CURRENCY", "CNY") != "CNY"
             ):
-                raise ValueError("identity")
+                raise SchemaError("security code or currency mismatch")
             values = {
                 f: a.get(f) for f in statement_fields(k, self.cfg["types"].get(s))
             }
@@ -573,14 +577,21 @@ class Provider:
                 if a["CURRENCY"] != "CNY" or (self.cfg["types"][s] == "bank") != (
                     a["ORG_TYPE"] == "银行"
                 ):
-                    raise ValueError("report scope mismatch")
+                    raise SchemaError("expected CNY and matching bank/general ORG_TYPE")
             if k in STATEMENTS:
                 absent = sorted(values.keys() - a.keys())
                 if absent:
                     values["absent_fields"] = absent
-            if not any(isinstance(v, (float, int)) for v in values.values()):
-                raise ValueError("empty")
+            if not isinstance(a.get(key), str) or not re.fullmatch(
+                r"\d{4}-\d{2}-\d{2}", a[key][:10]
+            ):
+                raise SchemaError("invalid report date")
             period = a[key][:10]
+            if not any(type(v) in (float, int) for v in values.values()):
+                if k in STATEMENTS and period < self.cfg["listed"].get(s, ""):
+                    self.counts["empty_prelisting_rows"] += 1
+                    continue
+                raise SchemaError(f"{k} {period} no numeric mapped fields")
             published = (
                 period
                 if macro
@@ -647,18 +658,20 @@ class Provider:
                 at = now()
                 dump(items)
                 if len({r["period"] for r in items}) != len(items):
-                    raise ValueError("duplicate period")
+                    raise SchemaError("duplicate period")
                 if not items:
                     raise MissingData
                 if not targets and old and items[0]["period"] < old[0]["period"]:
-                    raise ValueError("regression")
+                    raise SchemaError("regression")
                 for r in items:
                     if (
                         not date.fromisoformat(r["period"])
                         <= date.fromisoformat(r["published"])
                         <= date.fromisoformat(at[:10])
                     ):
-                        raise ValueError("date")
+                        raise SchemaError(
+                            "expected period <= published <= retrieval date"
+                        )
                 status = "SUCCESS"
                 if k in STATEMENTS:
                     previous = {r["period"]: r for r in old}
@@ -691,13 +704,19 @@ class Provider:
                         ):
                             need, _ = requirements(k, kind, r["period"])
                             if len(missing(r, need)) == len(need):
-                                raise ValueError("no core fields")
+                                raise SchemaError(
+                                    f"{r['period']} no core fields: {sorted(need)}"
+                                )
                             prior = previous.get(r["period"], {})
-                            if any(
-                                prior.get(f) is not None and r.get(f) is None
+                            lost = sorted(
+                                f
                                 for f in need | protected
-                            ):
-                                raise ValueError("lost core field")
+                                if prior.get(f) is not None and r.get(f) is None
+                            )
+                            if lost:
+                                raise SchemaError(
+                                    f"{r['period']} lost core fields: {lost}"
+                                )
                             if missing(r, need) and (
                                 r["period"] == latest_period
                                 or missing(r, critical(k, kind, r["period"]))
@@ -744,7 +763,24 @@ class Provider:
                     if status == "FAILED"
                     else "NOT_SUPPORTED"
                 )
-                errors.append(f"{p} {tag} {type(e).__name__}")
+                if p == "reviewed" and isinstance(e, MissingData):
+                    errors.append("reviewed NOT_REVIEWED")
+                    continue
+                detail = ""
+                if tag == "SCHEMA_MISMATCH":
+                    if isinstance(e, SchemaError):
+                        detail = str(e)
+                    elif isinstance(e, KeyError) and re.fullmatch(
+                        r"[A-Za-z_]{1,64}", str(e.args[0])
+                    ):
+                        detail = "missing key " + str(e.args[0])
+                    elif isinstance(e, requests.exceptions.JSONDecodeError):
+                        detail = "invalid JSON response"
+                    elif isinstance(e, requests.HTTPError):
+                        detail = f"HTTP {e.response.status_code}"
+                    else:
+                        detail = f"{k} invalid field type, date or numeric format"
+                errors.append(f"{p} {tag} {type(e).__name__} {detail}".rstrip())
         if (
             k == "cash_details"
             and status in ("PARTIAL", "MISSING", "FAILED")
@@ -833,7 +869,7 @@ def signature(k, r, kind):
     return (set(FIELDS[k].split()) | need) - na <= r.keys()
 
 
-def quality(db, s, k, at, policy, data=None, kind=None):
+def quality(db, s, k, at, policy, data=None, kind=None, listed=""):
     if data is None:
         data = rows(db, s, k, at)
     a = db.execute(
@@ -850,6 +886,7 @@ def quality(db, s, k, at, policy, data=None, kind=None):
     fresh = freshness(k, r, at, policy)
     if k in STATEMENTS:
         info["attempt_status"] = info.get("status")
+        info["fetch_error"] = info.get("error", "")
         if r and r.get("scope") == "consolidated":
             kind = kind or (
                 "bank"
@@ -857,11 +894,6 @@ def quality(db, s, k, at, policy, data=None, kind=None):
                 or r.get("NON_PERFORMING_LOAN") is not None
                 else "general"
             )
-            info["period_gaps"] = {
-                item["period"]: gaps
-                for item in data[:40]
-                if (gaps := missing(item, requirements(k, kind, item["period"])[0]))
-            }
             info["schema_gap"] = not signature(k, r, kind)
             info["missing_fields"] = missing(r, requirements(k, kind, r["period"])[0])
             if (info["schema_gap"] or info["missing_fields"]) and not info.get("error"):
@@ -890,11 +922,60 @@ def quality(db, s, k, at, policy, data=None, kind=None):
             if data:
                 fresh = "STALE"
         info["required_period"] = required
-        if required[5:] == "03-31" and not any(
-            x["period"] == str(int(required[:4]) - 1) + "-12-31" for x in data
-        ):
-            fresh = "STALE" if data else "MISSING"
-            info["error"] = "缺少上年年报"
+        if info["fetch_error"] and info["fetch_error"] != info.get("error"):
+            info["error"] = info["fetch_error"] + " · " + info["error"]
+        end = max(required, r.get("period", ""))
+        expected = [d for d in window(end) if d >= listed]
+        indexed = {v["period"]: v for v in data}
+        gaps = {}
+        total = available = 0
+        for d in expected:
+            fields = requirements(k, kind, d)[0]
+            absent = missing(indexed.get(d, {}), fields)
+            if absent:
+                gaps[d] = absent
+            total += len(fields)
+            available += len(fields) - len(absent)
+        core = critical(k, kind, end)
+        info.update(
+            period_gaps=gaps,
+            latest_core_coverage=1
+            - len(missing(indexed.get(end, {}), core)) / len(core),
+            historical_coverage=available / total if total else None,
+            expected_periods=len(expected),
+            missing_periods=sorted(set(expected) - indexed.keys()),
+            not_applicable=sorted(requirements(k, kind, end)[1]),
+            history_available=available,
+            history_required=total,
+            core_available=len(core) - len(missing(indexed.get(end, {}), core)),
+            core_required=len(core),
+        )
+    error = (a["error"] or "") if a else ""
+    info["fetch_status"] = a["status"] if a else "NOT_ATTEMPTED"
+    info["schema_status"] = (
+        "INVALID"
+        if "SCHEMA_MISMATCH" in error
+        else "NO_RECORD"
+        if not r
+        else "EXTENSION_MISSING"
+        if info.get("schema_gap")
+        else "OK"
+    )
+    if k in ("annual_filings", "quarterly_filings") and not r:
+        info["review_status"] = "NOT_REVIEWED"
+        if not a or a["status"] == "MISSING":
+            info["error"] = "尚未录入人工复核摘录"
+    info["network_status"] = (
+        "LOCAL"
+        if k in ("annual_filings", "quarterly_filings")
+        else "UNKNOWN"
+        if not a
+        else "FAILED"
+        if any(t in error for t in ("NETWORK_ERROR", "RATE_LIMITED", "CIRCUIT_OPEN"))
+        else "RECEIVED"
+        if a["status"] in ("SUCCESS", "PARTIAL", "MISSING", "INVALID")
+        else "UNKNOWN"
+    )
     return dict(
         info,
         status=(
@@ -907,5 +988,7 @@ def quality(db, s, k, at, policy, data=None, kind=None):
         freshness=fresh,
         period=r.get("period"),
         published=r.get("published"),
-        retained=bool(data and a and a["status"] != "SUCCESS"),
+        retained=bool(
+            data and a and a["status"] != "SUCCESS" and r.get("retrieved", "") < a["at"]
+        ),
     )

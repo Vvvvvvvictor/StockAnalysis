@@ -275,6 +275,7 @@ def pipeline(db, cfg, a, symbols, keys):
                     now(),
                     cfg["data_quality"],
                     kind=cfg["providers"]["types"].get(s),
+                    listed=cfg["providers"]["listed"].get(s, ""),
                 )
                 for k in cfg["providers"]["datasets"]
             }
