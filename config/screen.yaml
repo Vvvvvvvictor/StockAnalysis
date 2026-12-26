@@ -27,3 +27,10 @@ special:
   bank: [roe, npl, capital_adequacy]
   insurance: [solvency, embedded_value]
   broker: [net_capital, roe]
+bank_groups:
+  盈利能力: [nim_pct, spread_pct, roe_pct, roa_pct]
+  资产质量: [npl_pct, coverage_pct, credit_cost_pct]
+  资本充足度: [cet1_pct, tier1_pct, capital_pct, leverage_pct]
+  流动性: [lcr_pct, nsfr_pct]
+  成本控制: [cost_income_pct]
+  分红能力: [ordinary_profit, payout]

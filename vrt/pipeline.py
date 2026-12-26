@@ -5,7 +5,7 @@ from collections import Counter
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime
 
-from .completeness import window
+from .completeness import BANK_FIELDS, window
 from .network import group
 from .providers import (
     PRICE,
@@ -62,6 +62,9 @@ def plan(db, cfg, s, k, scheduled, full):
     info = quality(
         db, s, k, at, cfg["data_quality"], kind=cfg["providers"]["types"].get(s)
     )
+    if cfg["providers"]["types"].get(s) == "bank" and k in BANK_FIELDS:
+        if bank_upgrade(k, rows(db, s, k, at)):
+            return False
     success = info.get("success_at")
     if k == "industry_metrics":
         income = next(iter(rows(db, s, "income_statements", at)), {})
@@ -126,7 +129,8 @@ def tasks(db, cfg, a, symbols, keys, name, p, summary):
                         for s, _, full, _, old, *_ in jobs
                         if (full or not old) and (p.cfg["types"][s] == "bank") == bank
                     ]
-                    if len(batch) > 1:
+                    # MAINFINADATA rejects multi-code filters even with columns=ALL.
+                    if len(batch) > 1 and k != "financial_ratios":
                         yield p.prefetch, (k, batch)
             for job in jobs:
                 result = (
@@ -193,10 +197,15 @@ def fetch_all(db, cfg, a, symbols, keys, summary, clients):
                 advance(futures.pop(future), future.result())
 
 
+def bank_upgrade(k, old):
+    fields = set(BANK_FIELDS.get(k, "").split())
+    return {r["period"] for r in old[:40] if fields - r.keys()}
+
+
 def refresh_dates(db, s, k, old, at, kind):
     indexed = {r["period"]: r for r in old}
     latest = old[0]["period"]
-    dates = set()
+    dates = bank_upgrade(k, old) if kind == "bank" else set()
     for day in rows(db, s, "announcements", at):
         for e in day["events"]:
             if e["kind"] not in ("FORMAL", "REVISION") or e["notice_date"] > at[:10]:

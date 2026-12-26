@@ -2,6 +2,127 @@
 
 from statistics import median
 
+# Values in the reporting view use CNY and percentage points, never fractions.
+TABLES = {
+    "利润与普通股": {
+        "revenue": ("营业收入", "TOTALOPERATEREVE"),
+        "interest": ("利息净收入", "INTEREST_NI"),
+        "fees": ("手续费及佣金净收入", "FEE_COMMISSION_NI"),
+        "non_interest": ("非息收入", None),
+        "expense": ("业务及管理费", "BUSINESS_MANAGE_EXPENSE"),
+        "impairment": ("信用减值损失", "CREDIT_IMPAIRMENT_LOSS"),
+        "attributable": ("归母净利润", "PARENTNETPROFIT"),
+        "ordinary_profit": ("普通股股东利润", None),
+        "eps": ("普通股 EPS", "EPSJB"),
+        "ordinary_bvps": ("普通股 BVPS", "BPS"),
+    },
+    "资产负债与权益": {
+        "loans": ("贷款及垫款总额", "GROSSLOANS"),
+        "deposits": ("客户存款", "TOTALDEPOSITS"),
+        "investments": ("金融投资（不含应计利息）", None),
+        "interbank_assets": ("存放同业及其他金融机构", "DEPOSIT_INTERBANK"),
+        "interbank_liabilities": ("同业及其他金融机构存放", "IOFI_DEPOSIT"),
+        "central_bank": ("央行借款", "LOAN_PBC"),
+        "assets": ("总资产", "TOTAL_ASSETS"),
+        "ordinary_equity": ("普通股股东权益", None),
+        "preferred": ("优先股", "PREFERRED_SHARES"),
+        "perpetual": ("永续债", "PERPETUAL_BOND"),
+    },
+    "盈利能力与资产质量": {
+        "nim_pct": ("净息差 NIM", "NET_INTEREST_MARGIN"),
+        "spread_pct": ("净利差", "NET_INTEREST_SPREAD"),
+        "roe_pct": ("ROE（累计）", "ROEJQ"),
+        "roa_pct": ("ROA（累计）", "ZZCJLL"),
+        "cost_income_pct": ("成本收入比", "REVENUE_RATIO"),
+        "npl_amount": ("不良贷款余额", "NON_PERFORMING_LOAN"),
+        "npl_pct": ("不良贷款率", "NONPERLOAN"),
+        "coverage_pct": ("拨备覆盖率", "BLDKBBL"),
+        "credit_cost_pct": ("信用成本（年化）", None),
+    },
+    "资本与流动性": {
+        "cet1_pct": ("核心一级资本充足率", "HXYJBCZL"),
+        "tier1_pct": ("一级资本充足率", "FIRST_ADEQUACY_RATIO"),
+        "capital_pct": ("总资本充足率", "NEWCAPITALADER"),
+        "rwa": ("风险加权资产", None),
+        "leverage_pct": ("杠杆率", None),
+        "lcr_pct": ("流动性覆盖率 LCR（期末）", None),
+        "nsfr_pct": ("净稳定资金比例 NSFR", None),
+    },
+}
+FIELDS = {
+    key: source for group in TABLES.values() for key, (_, source) in group.items()
+}
+
+
+def enrich(fin, filings, config=None):
+    reviewed = {f["period"]: f for f in filings if not f["reconciliation"]["conflicts"]}
+    for r in fin:
+        b = r["bank"] = {key: r.get(src) for key, src in FIELDS.items()}
+        f = reviewed.get(r["period"])
+        c = f["consolidated"] if f else {}
+        if f:
+            evidence = r["bank_evidence"] = {
+                k: f[k] for k in ("period", "published", "url", "sha256", "revision")
+            }
+            evidence["pages"] = f["pages"]["consolidated"]
+            evidence["differences"] = {}
+            for k in b.keys() & c.keys():
+                if b[k] is not None and b[k] != c[k]:
+                    evidence["differences"][k] = dict(api=b[k], filing=c[k])
+                b[k] = c[k]
+            if "pillar" in f:
+                pillar = evidence["pillar"] = f["pillar"]
+                for k in ("nsfr_pct", "rwa"):
+                    b[k] = pillar["consolidated"][k]
+            if (
+                config
+                and config["period"] == r["period"]
+                and config["preferred_redeemed"]
+                and b["preferred"] is None
+            ):
+                r["bank_na"] = {"preferred": "已赎回"}
+        if None not in (b["revenue"], b["interest"]):
+            b["non_interest"] = b["revenue"] - b["interest"]
+        if None not in (r.get("TOTAL_PARENT_EQUITY"), r.get("OTHER_EQUITY_TOOL")):
+            b["ordinary_equity"] = r["TOTAL_PARENT_EQUITY"] - r["OTHER_EQUITY_TOOL"]
+        if b["attributable"] is not None and "pref_paid" in c and "perpetual_paid" in c:
+            ordinary = b["attributable"] - c["pref_paid"] - c["perpetual_paid"]
+            if b["ordinary_profit"] is not None and b["ordinary_profit"] != ordinary:
+                evidence["differences"]["ordinary_profit"] = dict(
+                    derived=ordinary, filing=b["ordinary_profit"]
+                )
+            else:
+                b["ordinary_profit"] = ordinary
+        r["bank_missing"] = [
+            k for k, v in b.items() if v is None and k not in r.get("bank_na", {})
+        ]
+
+
+def assumptions(row, filing, config):
+    b = row["bank"]
+    c = filing["consolidated"]
+    # Valuation uses only reviewed inputs, even if the API has a newer value.
+    rates = {
+        "nim": "nim_pct",
+        "credit_cost": "credit_cost_pct",
+        "npl": "npl_pct",
+        "coverage": "coverage_pct",
+        "cost_income": "cost_income_pct",
+        "cet1_ratio": "cet1_pct",
+    }
+    if not (set(rates.values()) | {"loans"}) <= c.keys():
+        raise ValueError("银行监管指标尚未核对")
+    if row["bank_evidence"]["differences"]:
+        raise ValueError("同期监管指标口径冲突")
+    return dict(
+        config,
+        **{k: b[v] / 100 for k, v in rates.items()},
+        loans=b["loans"],
+        tier1=c["tier1"],
+        capital=c["capital"],
+        leverage_exposure=c["leverage_exposure"],
+    )
+
 
 def project(row, c, p, case, target, payout, history):
     ke, g = case["ke"], case["g"]
@@ -140,7 +261,7 @@ def compare(data, params, config, bank):
             return dict(reason="缺少年度永续债分配证据")
         c = f["consolidated"]
         bank = dict(
-            bank,
+            assumptions(row, f, bank),
             perpetual_ttm=annual["consolidated"]["perpetual_paid"]
             + c["perpetual_paid"]
             - c["prior_perpetual_paid"],

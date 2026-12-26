@@ -13,7 +13,7 @@ import requests
 import yaml
 
 from . import sina
-from .completeness import missing, requirements, window
+from .completeness import BANK_FIELDS, CORE, missing, requirements, window
 from .filings import normalize
 from .network import CircuitOpen, Transport, group
 from .store import CN, ROOT, dump, now, rows, save, timed
@@ -129,6 +129,19 @@ class MissingData(ValueError):
     pass
 
 
+def critical(k, kind, period):
+    if kind == "bank":
+        return requirements(k, kind, period)[0]
+    return CORE[k].split()
+
+
+def statement_fields(k, kind):
+    fields = FIELDS[k].split()
+    if kind == "bank":
+        fields.extend(BANK_FIELDS.get(k, "").split())
+    return fields
+
+
 class Provider:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -177,6 +190,7 @@ class Provider:
             raise ValueError("mixed statement scope")
         bank = banks.pop()
         self.counts["batches"] += 1
+        self.counts["batch_expected_codes"] += len(symbols)
         cols = "SECUCODE REPORT_DATE NOTICE_DATE " + FIELDS[k]
         if detailed or k == "financial_ratios":
             cols += " CURRENCY ORG_TYPE UPDATE_DATE"
@@ -204,6 +218,9 @@ class Provider:
             result = resp.get("result") if isinstance(resp, dict) else None
             if not result or result["pages"] != 1:
                 raise ValueError("incomplete batch")
+            self.counts["batch_returned_codes"] += len(
+                ids.keys() & {a["SECUCODE"] for a in result["data"]}
+            )
             for a in result["data"]:
                 self.batch[ids[a["SECUCODE"]]].append(a)
             for symbol in symbols:
@@ -226,7 +243,10 @@ class Provider:
                     not batch
                     or not set(expected).issubset(a["REPORT_DATE"][:10] for a in batch)
                     or any(
-                        missing(a, requirements(k, kind, a["REPORT_DATE"][:10])[0])
+                        (
+                            a["REPORT_DATE"][:10] in expected
+                            and missing(a, critical(k, kind, a["REPORT_DATE"][:10]))
+                        )
                         or not a.get("NOTICE_DATE")
                         or (
                             detailed
@@ -247,6 +267,7 @@ class Provider:
         except (requests.RequestException, ValueError, KeyError, TypeError):
             # Fall back to single-symbol fetches so transient batch errors
             # retry individually instead of poisoning every symbol as INVALID.
+            self.counts["batch_failure_" + k] += 1
             self.counts["batch_failures"] += 1
             self.counts["batch_fallbacks"] += len(symbols)
             self.batch = {}
@@ -496,7 +517,12 @@ class Provider:
             # Keep the full statement signature: records are immutable whole revisions.
             if not detailed:
                 params["columns"] = ",".join(
-                    ["SECUCODE", "REPORT_DATE", "NOTICE_DATE", *FIELDS[k].split()]
+                    [
+                        "SECUCODE",
+                        "REPORT_DATE",
+                        "NOTICE_DATE",
+                        *statement_fields(k, self.cfg["types"][s]),
+                    ]
                     + (
                         ["CURRENCY", "ORG_TYPE", "UPDATE_DATE"]
                         if k == "financial_ratios"
@@ -540,14 +566,9 @@ class Provider:
                 or a.get("CURRENCY", "CNY") != "CNY"
             ):
                 raise ValueError("identity")
-            values = {f: a.get(f) for f in FIELDS[k].split()}
-            if report == "RPT_F10_FINANCE_BINCOME":
-                for key_name in (
-                    "INTEREST_NI",
-                    "FEE_COMMISSION_NI",
-                    "BUSINESS_MANAGE_EXPENSE",
-                ):
-                    values[key_name] = a.get(key_name)
+            values = {
+                f: a.get(f) for f in statement_fields(k, self.cfg["types"].get(s))
+            }
             if detailed:
                 if a["CURRENCY"] != "CNY" or (self.cfg["types"][s] == "bank") != (
                     a["ORG_TYPE"] == "银行"
@@ -655,18 +676,32 @@ class Provider:
                         errors.append("HISTORY_INCOMPLETE")
                     if targets and set(targets) - {r["period"] for r in items}:
                         errors.append("HISTORY_INCOMPLETE")
+                    latest_period = max(
+                        due(at), items[0]["period"], max(previous, default="")
+                    )
+                    kind = self.cfg["types"][s]
+                    protected = set()
+                    if kind == "bank":
+                        protected.update(BANK_FIELDS.get(k, "").split())
+                        if k == "financial_ratios":
+                            protected.add("NON_PERFORMING_LOAN")
                     for r in items:
-                        if "scope" in r:
-                            need, _ = requirements(k, self.cfg["types"][s], r["period"])
+                        if "scope" in r and r["period"] >= self.cfg["listed"].get(
+                            s, ""
+                        ):
+                            need, _ = requirements(k, kind, r["period"])
                             if len(missing(r, need)) == len(need):
                                 raise ValueError("no core fields")
                             prior = previous.get(r["period"], {})
                             if any(
                                 prior.get(f) is not None and r.get(f) is None
-                                for f in need
+                                for f in need | protected
                             ):
                                 raise ValueError("lost core field")
-                            if missing(r, need):
+                            if missing(r, need) and (
+                                r["period"] == latest_period
+                                or missing(r, critical(k, kind, r["period"]))
+                            ):
                                 if "FIELD_MISSING" not in errors:
                                     errors.append("FIELD_MISSING")
                     if "FIELD_MISSING" in errors or "HISTORY_INCOMPLETE" in errors:
@@ -822,6 +857,11 @@ def quality(db, s, k, at, policy, data=None, kind=None):
                 or r.get("NON_PERFORMING_LOAN") is not None
                 else "general"
             )
+            info["period_gaps"] = {
+                item["period"]: gaps
+                for item in data[:40]
+                if (gaps := missing(item, requirements(k, kind, item["period"])[0]))
+            }
             info["schema_gap"] = not signature(k, r, kind)
             info["missing_fields"] = missing(r, requirements(k, kind, r["period"])[0])
             if (info["schema_gap"] or info["missing_fields"]) and not info.get("error"):

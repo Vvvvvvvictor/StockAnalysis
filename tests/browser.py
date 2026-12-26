@@ -78,6 +78,21 @@ def smoke(site):
                 page.locator(".filing").first.wait_for()
                 assert "母公司" in page.locator(".filing").first.inner_text()
                 assert page.locator('.filing a[href*="#page="]').count()
+                if snapshot["company"]["type"] == "bank" and snapshot["financial_metrics"]:
+                    assert "流动比率" not in page.inner_text("#finance")
+                    page.select_option("#bank-series", "npl_pct")
+                    ratios = [
+                        r["bank"]["npl_pct"]
+                        for r in snapshot["financial_metrics"]
+                        if r["bank"]["npl_pct"] is not None
+                    ]
+                    assert page.locator("#bank-trend rect").count() == len(ratios)
+                    if ratios:
+                        assert (
+                            page.locator("#bank-trend rect title")
+                            .last.text_content()
+                            .endswith(f"% {ratios[0]:.2f}")
+                        )
                 if "--live" in sys.argv:
                     for freq in ["quarter", "ttm"]:
                         page.select_option("#frequency", value=freq)

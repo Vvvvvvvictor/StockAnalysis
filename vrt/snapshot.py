@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from jsonschema import validate
 
 from .backtest import history as validation_history
+from .bank import enrich
 from .filings import assess, reconcile
 from .history import summarize
 from .models import VERSION, evaluate, metrics
@@ -128,6 +129,30 @@ def snapshot(db, cfg, s, validation=None, at=None):
             q["historical_valuation"]["status"] = "INVALID"
 
     filings = assess(data, fin, q, conf, s)
+    if data["bank"]:
+        enrich(
+            fin,
+            data["quarterly_filings"] + filings,
+            cfg["company_parameters"]["bank"].get(s),
+        )
+        q["financial_ratios"]["bank_gaps"] = {
+            r["period"]: r["bank_missing"] for r in fin
+        }
+        if fin:
+            health = q["financial_ratios"]
+            health["bank_coverage"] = {
+                key: dict(
+                    available=sum(r["bank"][key] is not None for r in fin),
+                    applicable=sum(key not in r.get("bank_na", {}) for r in fin),
+                )
+                for key in fin[0]["bank"]
+            }
+            if {"npl_amount", "npl_pct"} & set(fin[0]["bank_missing"]) and health[
+                "status"
+            ] == "FRESH":
+                health.update(
+                    status="FIELD_MISSING", error="缺少同期不良贷款余额或比率"
+                )
     with timed(db.seconds, "phase3"):
         research, conf = analyze(c, data, cfg, at, db)
     research["validation"] = validation or validation_history(db, at)
@@ -200,9 +225,13 @@ def snapshot(db, cfg, s, validation=None, at=None):
             r["dps"] = sum(a["dps"] for a in paid)
             if r.get("EPSJB") and r["EPSJB"] > 0:
                 r["payout"] = r["dps"] / r["EPSJB"]
-            if r.get("fcf") is not None and all(a.get("total") for a in paid):
+            if (
+                not data["bank"]
+                and r.get("fcf") is not None
+                and all(a.get("total") for a in paid)
+            ):
                 r["fcf_coverage"] = r["fcf"] / sum(a["total"] for a in paid)
-        if quote and r.get("fcf") is not None and quote["shares"]:
+        if not data["bank"] and quote and r.get("fcf") is not None and quote["shares"]:
             r["fcf_yield"] = r["fcf"] / (quote["shares"] * quote["price"])
     if quote:
         start = (date.fromisoformat(quote["period"]) - timedelta(days=365)).isoformat()
@@ -256,6 +285,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
         )
     )
     sources.extend(f["url"] for f in filings + data["quarterly_filings"])
+    sources.extend(f["pillar"]["url"] for f in data["quarterly_filings"] if "pillar" in f)
     sources.append(
         "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=" + s.split(":")[1]
     )

@@ -37,7 +37,35 @@ SSE:600036:
     url: https://pdf.dfcfw.com/pdf/H2_AN202610301831241531_1.pdf
     sha256: 41330517043bdff6350195aec6efad906555f3268aaa8dd386cf7257b0531d7c
     multiplier: 1000000
+    pillar:
+      period: '2026-09-30'
+      published: '2026-10-30'
+      url: https://www1.hkexnews.hk/listedco/listconews/sehk/2026/1030/2026103002253_c.pdf
+      sha256: b3c86ba1f99c1f459b3149f697ec2911d3526504ae79a53339f551417b1318c5
+      multiplier: 1000000
+      consolidated:
+        rwa: [6, 7990432]
+        nsfr_pct: [7, 140.19, 1]
+      parent: {}
     consolidated:
+      nim_pct: [4, 1.82, 1]
+      spread_pct: [4, 1.76, 1]
+      credit_cost_pct: [4, 0.72, 1]
+      npl_pct: [4, 0.94, 1]
+      npl_amount: [4, 700.68, 100000000]
+      coverage_pct: [4, 389.39, 1]
+      cost_income_pct: [6, 29.23, 1]
+      loans: [4, 74529.71, 100000000]
+      deposits: [4, 102589.11, 100000000]
+      investments: [6, 44774.46, 100000000]
+      cet1_pct: [10, 14.39, 1]
+      tier1_pct: [10, 16.89, 1]
+      capital_pct: [10, 18.65, 1]
+      tier1: [10, 1349856]
+      capital: [10, 1490090]
+      leverage_exposure: [10, 16408227]
+      leverage_pct: [10, 8.23, 1]
+      lcr_pct: [25, 201.23, 1]
       ordinary_bvps: [2, 46.87, 1]
       annual_roe_pct: [2, 13.49, 1]
       earning_assets: [5, 12418518]
@@ -59,6 +87,24 @@ SSE:600036:
       cfo: [23, 83422]
       investment_receipts: [23, 75887]
       cash: [24, 549073]
+  - period: '2019-03-31'
+    published: '2019-04-30'
+    url: https://static.cninfo.com.cn/finalpage/2019-04-30/1206166136.PDF
+    sha256: b835f2590d102e7b08994c767c891bb426b655de5a740b662eeaa400d4a7a153
+    multiplier: 1
+    consolidated:
+      loans: [6, 41258.47, 100000000]
+      deposits: [6, 44271.97, 100000000]
+      cost_income_pct: [6, 25.90]
+      npl_amount: [6, 556.45, 100000000]
+      npl_pct: [6, 1.35]
+      coverage_pct: [6, 363.17]
+      cet1_pct: [3, 11.92]
+      tier1_pct: [3, 12.72]
+      capital_pct: [3, 15.86]
+      leverage_pct: [3, 6.82]
+      lcr_pct: [22, 122.75]
+    parent: {}
 SZSE:002027:
   - period: '2026-09-30'
     published: '2026-10-28'

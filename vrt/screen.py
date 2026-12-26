@@ -2,6 +2,8 @@
 
 from statistics import median, pstdev
 
+from .bank import enrich
+from .filings import reconcile
 from .models import metrics
 from .providers import STATEMENTS, quality
 from .regime import detect
@@ -94,7 +96,6 @@ def inputs(fin):
         growth_volatility=annual("TOTALOPERATEREVE_yoy", pstdev),
         incremental_roic=div(difference("nopat"), difference("capital")),
         cash=r.get("END_CCE"),
-        npl=r.get("NON_PERFORMING_LOAN"),
     )
 
 
@@ -179,12 +180,65 @@ def grade(values, company, config, issues):
     )
 
 
+def bank_grade(fin, config, issues):
+    latest = next(iter(fin), {})
+    period = latest.get("period")
+    prior = next(
+        (
+            r
+            for r in fin
+            if period and r["period"] == str(int(period[:4]) - 1) + period[4:]
+        ),
+        {},
+    )
+    fy = next((r for r in fin if r["period"].endswith("12-31")), {})
+    checks = {}
+    for group, keys in config["bank_groups"].items():
+        for key in keys:
+            row = fy if key == "payout" else latest
+            value = (
+                row.get("payout") if key == "payout" else row.get("bank", {}).get(key)
+            )
+            checks[key] = dict(
+                group=group,
+                value=value,
+                period=row.get("period"),
+                status="UNKNOWN" if value is None else "REVIEW",
+            )
+    unknown = [k for k, c in checks.items() if c["value"] is None]
+    changes = {}
+    for k, v in latest.get("bank", {}).items():
+        old = prior.get("bank", {}).get(k)
+        if None not in (old, v):
+            changes[k] = v - old
+    return dict(
+        template="bank",
+        version="bank-1",
+        status="UNCALIBRATED",
+        score=None,
+        points=None,
+        period=period,
+        checks=checks,
+        issues=issues,
+        failed=[],
+        unknown=unknown,
+        coverage=1 - len(unknown) / len(checks),
+        inputs={k: c["value"] for k, c in checks.items()},
+        trend=changes,
+        warnings=["STRUCTURAL_CHANGE"]
+        if detect(fin)["status"] == "STRUCTURAL_CHANGE"
+        else [],
+    )
+
+
 def assess(fin, company, config, health):
     issues = [k for k in sorted(STATEMENTS) if health[k]["status"] != "FRESH"]
     if len({health[k]["period"] for k in STATEMENTS}) > 1:
         issues.append("期间不一致")
     if any(r.get("source_discrepancy") for r in fin[:24]):
         issues.append("归母冲突")
+    if company.get("business_type", company.get("type")) == "bank":
+        return bank_grade(fin, config, issues)
     result = grade(inputs(fin), company, config, issues)
     flags = trends(fin, config["excess_growth"])
     flags["STRUCTURAL_CHANGE"] = detect(fin)["status"] == "STRUCTURAL_CHANGE"
@@ -214,6 +268,15 @@ def universe(db, cfg):
             for k in STATEMENTS
         }
         fin = metrics(data)
+        if c["business_type"] == "bank":
+            filings = rows(db, s, "quarterly_filings", at) + rows(
+                db, s, "annual_filings", at
+            )
+            for f in filings:
+                f["reconciliation"] = reconcile(
+                    f, next((r for r in fin if r["period"] == f["period"]), {})
+                )
+            enrich(fin, filings)
         result = assess(fin, c, cfg["screen"], health)
         quote = next(iter(rows(db, s, "daily_prices", at)), {})
         cap = None
@@ -225,7 +288,11 @@ def universe(db, cfg):
             cap = quote["shares"] * quote["price"]
         out.append(
             dict(
-                c, **result, fcf_yield=div(fin[0].get("fcf_ttm"), cap) if fin else None
+                c,
+                **result,
+                fcf_yield=div(fin[0].get("fcf_ttm"), cap)
+                if fin and c["business_type"] != "bank"
+                else None,
             )
         )
     return out
@@ -284,7 +351,7 @@ def overview(results, stocks, approved):
         eligible = [r for r in valid if r["status"] in ("PASS", "FAIL", "BORDERLINE")]
 
         def mid(k):
-            vals = [r["inputs"][k] for r in valid if r["inputs"][k] is not None]
+            vals = [r["inputs"][k] for r in valid if r["inputs"].get(k) is not None]
             return median(vals) if vals else None
 
         industries.append(

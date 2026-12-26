@@ -11,6 +11,7 @@ from jinja2 import Environment, FileSystemLoader, Undefined
 from plugins.llm.service import TASKS, prompt
 
 from .backtest import history as validation_history
+from .bank import TABLES
 from .history import monthly
 from .screen import overview, universe
 from .snapshot import check, load, snapshot
@@ -44,6 +45,7 @@ def annual_profits(x):
 def chart_rows(x):
     keys = {
         "period",
+        "bank",
         "reported_earnings_ttm",
         "statutory_adjusted_earnings_ttm",
         "normalized_operating_earnings_ttm",
@@ -246,6 +248,13 @@ def build(db, cfg, site: Path, current=None):
                 watchlist=cfg["stocks"],
                 annual_profits=annual_profits,
                 chart_rows=chart_rows,
+                bank_tables=TABLES,
+                bank_labels={
+                    k: label + (" %" if k.endswith("_pct") else "")
+                    for group in TABLES.values()
+                    for k, (label, _) in group.items()
+                }
+                | {"payout": "分红比例"},
                 candidates=candidates,
                 industries=industries,
                 points=points,

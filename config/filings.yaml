@@ -92,6 +92,13 @@ SSE:600036:
       cfo: [135, 451457]
       cash: [136, 709822]
       perpetual_paid: [136, 5311]
+      pref_paid: [136, 996]
+      ordinary_profit: [249, 143874]
+      credit_cost_pct: [16, 0.60, 1]
+      rwa: [38, 7540202]
+      leverage_pct: [38, 8.00, 1]
+      lcr_pct: [346, 200.03, 1]
+      nsfr_pct: [347, 142.02, 1]
     parent:
       retained: [130, 591919]
       profit: [133, 136184]

@@ -1,0 +1,27 @@
+{% macro history(x, groups) %}
+<p>集团口径 · 利润为年内累计，余额取期末。金额为元，大额折算为亿元。百分数按披露展示。空白用「—」表示，未按零计算。</p>
+{% for title, fields in groups.items() %}
+<h2>{{title}}</h2>
+<div class="scroll"><table><thead><tr><th>报告期</th><th>指标公告日</th>
+{% for key,(label,source) in fields.items() %}<th>{{label}}{{' %' if key.endswith('_pct')}}</th>{% endfor %}
+</tr></thead><tbody>
+{% for r in x.financial_metrics %}
+<tr><td>{{r.period}}</td><td>{{r.notice|default('—')}}</td>
+{% for key,(label,source) in fields.items() %}
+{% set evidence=r.bank_evidence|default({}) %}
+{% if key in ('rwa','nsfr_pct') and evidence.pillar %}{% set evidence=evidence.pillar %}{% set page=evidence.pages.consolidated.get(key) %}{% else %}
+{% set page=evidence.get('pages',{}).get(key) %}{% endif %}
+{% set value=r.get('bank',{}).get(key) %}
+<td data-field="{{key}}" data-period="{{r.period}}" title="{{source or '见口径说明'}}">{% if page %}<a href="{{evidence.url}}#page={{page}}" title="{{evidence.published}} · 第 {{page}} 页">{{value|f}}</a>{% elif value!=none %}{{value|f}}{% else %}{{r.get('bank_na',{}).get(key,'—')}}{% endif %}</td>
+{% endfor %}</tr>
+{% endfor %}</tbody></table></div>
+{% endfor %}
+{% endmacro %}
+{% macro evidence(x) %}
+<details><summary>口径、来源与同期间差异</summary>
+<p>普通股利润按归母扣除已核实的优先股股息及永续债利息。普通股权益为归母权益减其他权益工具。非息收入为营业收入减利息净收入。贷款总额与表内贷款净额分列。风险加权资产不以舍入比率倒算。东财字段见表头下各数值提示，报告摘录可点击查看原文。</p>
+{% for r in x.financial_metrics if r.bank_evidence %}
+<p><a href="{{r.bank_evidence.url}}">{{r.period}} · 披露 {{r.bank_evidence.published}}</a></p>
+<pre>{{r.bank_evidence|tojson(indent=2)}}</pre>
+{% endfor %}</details>
+{% endmacro %}

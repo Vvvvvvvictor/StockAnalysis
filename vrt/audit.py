@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .completeness import CORE, missing, requirements, window
-from .providers import FIELDS, Provider, due
+from .providers import Provider, due, statement_fields
 from .store import ROOT, atomic, configure, connect, dump, now, rows
 
 
@@ -104,8 +104,8 @@ def inspect(db, cfg, at, archive=None):
             for p in periods:
                 r = table.get(p, {})
                 need, na = requirements(k, kind, p)
-                fields = (set(FIELDS[k].split()) | need) - na
-                if not r and p < listed:
+                fields = (set(statement_fields(k, kind)) | need) - na
+                if p < listed:
                     history[p] = dict(
                         status="NOT_APPLICABLE",
                         reason="before_listing",

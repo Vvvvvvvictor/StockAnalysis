@@ -50,6 +50,7 @@ if __name__ == "__main__":
     p.add_argument(
         "pdf", type=Path, nargs="?", help="omit to download the configured report"
     )
+    p.add_argument("--pillar", action="store_true")
     args = p.parse_args()
     report = next(
         f
@@ -58,6 +59,8 @@ if __name__ == "__main__":
         ][args.symbol]
         if f["period"] == args.period
     )
+    if args.pillar:
+        report = report["pillar"]
     with tempfile.TemporaryDirectory() as folder:
         path = args.pdf
         if not path:

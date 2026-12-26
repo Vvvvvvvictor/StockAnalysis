@@ -4,19 +4,9 @@ bank:
     period: '2026-09-30'
     pages: [4, 5, 6, 10, 14, 17, 22]
     preferred_redeemed: true
-    nim: 0.0182
-    credit_cost: 0.0072
-    npl: 0.0094
-    coverage: 3.8939
-    cost_income: 0.2923
-    loans: 7452971000000
-    cet1_ratio: 0.1439
     cet1_min: 0.0825
     tier1_min: 0.0925
     total_min: 0.1125
-    tier1: 1349856000000
-    capital: 1490090000000
-    leverage_exposure: 16408227000000
     leverage_min: 0.04375
 recovery:
   SZSE:000915:

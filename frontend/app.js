@@ -66,6 +66,12 @@ function charts(){
   const rows=JSON.parse(finance?$("#value [data-series]").dataset.series:el.dataset.series).filter(r=>freq!=='year'||r.period.endsWith('12-31')).reverse()
   plot(el,rows.map(r=>({period:r.period,label:freq==='year'?null:r.period.slice(0,7),v:r[k]==null?null:r[k]/1e8})),['v'])
  }
+ const bank=$('#bank-trend')
+ if(bank?.clientWidth){
+  const key=$('#bank-series').value
+  const rows=JSON.parse($('#value [data-series]').dataset.series).reverse()
+  plot(bank,rows.map(r=>({period:r.period,label:r.period.slice(0,7),'%':r.bank?.[key]})),['%'])
+ }
  const t=$('#trend')
  if(t&&t.clientWidth){
   const range=$('#range').value,rows=JSON.parse(t.dataset.history),end=Date.parse(rows.at(-1).date)
@@ -82,6 +88,7 @@ window.onhashchange=tab;window.onresize=charts
 if($('#model')){
  const pick=()=>all('.model').forEach(d=>d.hidden=d.dataset.id!==$('#model').value)
  $('#model').oninput=pick;pick()
+ if($('#bank-series'))$('#bank-series').oninput=charts
  $('#frequency').oninput=$('#series').oninput=$('#range').oninput=charts
  for(const el of all('.grid')){
   let g=JSON.parse(el.dataset.grid),p=JSON.parse(el.dataset.params)

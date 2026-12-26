@@ -1,6 +1,7 @@
 """Reviewed disclosures. No approximations for missing line items."""
 
 import re
+from decimal import Decimal
 from math import isclose, isfinite
 
 SCOPES = ("consolidated", "parent")
@@ -47,10 +48,27 @@ def normalize(report: dict, quarterly=False) -> dict:
                 or scale not in (1, 10000, 1000000, 100000000)
             ):
                 raise ValueError("invalid unit or page")
-            row[scope][key] = amount * scale
+            row[scope][key] = (
+                float(Decimal(str(amount)) * scale)
+                if isinstance(amount, float) and scale != 1
+                else amount * scale
+            )
             row["pages"][scope][key] = page
         if not quarterly and not {"profit", "cash", "cfo"} <= row[scope].keys():
             raise ValueError("incomplete reviewed statement")
+    if any(k.endswith("_pct") for k in row["consolidated"]):
+        row["units"] = {
+            k: "%" if k.endswith("_pct") else "元/股" if k == "ordinary_bvps" else "元"
+            for k in row["consolidated"]
+        }
+    if "pillar" in report:
+        supplement = normalize(report["pillar"], quarterly)
+        if (
+            supplement["period"] != row["period"]
+            or supplement["published"] > row["published"]
+        ):
+            raise ValueError("pillar report period or disclosure mismatch")
+        row["pillar"] = supplement
     return row
 
 

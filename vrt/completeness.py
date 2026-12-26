@@ -12,9 +12,14 @@ CORE = {
     "cash_flow_statements": "NETCASH_OPERATE NETCASH_INVEST NETCASH_FINANCE",
 }
 BANK = {
-    "financial_ratios": "NON_PERFORMING_LOAN",
+    # NPL balance is a supplemental disclosure. Audit it after same-period PDF reconciliation.
     "balance_details": "LOAN_ADVANCE",
     "income_details": "INTEREST_NI FEE_COMMISSION_NI BUSINESS_MANAGE_EXPENSE",
+}
+BANK_FIELDS = {
+    "financial_ratios": "GROSSLOANS TOTALDEPOSITS NONPERLOAN BLDKBBL HXYJBCZL FIRST_ADEQUACY_RATIO NEWCAPITALADER NET_INTEREST_MARGIN NET_INTEREST_SPREAD REVENUE_RATIO",
+    "balance_details": "DEPOSIT_INTERBANK IOFI_DEPOSIT LOAN_PBC",
+    "income_details": BANK["income_details"],
 }
 GENERAL = {
     "balance_sheets": WC[:2],
@@ -24,8 +29,8 @@ GENERAL = {
     "cash_details": ("SALES_SERVICES", "BUY_SERVICES"),
 }
 EXCLUDED = {
-    "financial_ratios": "ROIC LD XSMLL",
-    "balance_details": "TOTAL_CURRENT_ASSETS TOTAL_CURRENT_LIAB",
+    "financial_ratios": "ROIC LD XSMLL MLR INTEREST_COVERAGE_RATIO",
+    "balance_details": "TOTAL_CURRENT_ASSETS TOTAL_CURRENT_LIAB SHORT_LOAN LONG_LOAN",
     "cash_details": "RECEIVE_LOAN_CASH PAY_DEBT_CASH",
 }
 
@@ -41,8 +46,8 @@ def requirements(k, kind, period):
         need.update(general)
         if k == "cash_details" and period.endswith("12-31"):
             need.update(["FA_IR_DEPR", "IA_AMORTIZE"])
-        if k == "financial_ratios":
-            excluded.add("NON_PERFORMING_LOAN")
+    if kind != "bank" and k == "financial_ratios":
+        excluded.add("NON_PERFORMING_LOAN")
     return need, excluded
 
 
