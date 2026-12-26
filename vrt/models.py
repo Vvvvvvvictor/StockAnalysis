@@ -305,6 +305,9 @@ def metrics(data: dict) -> list:
         ]:
             if r.get(target) is None and r.get(source) is not None:
                 r[target] = r[source]
+                r.setdefault("derived", {})[target] = dict(
+                    formula="identity-v1", dataset="income_statements", inputs=[source]
+                )
     for f in data.get("annual_filings", []):
         if f["period"] in periods and "credit_addback" in f["consolidated"]:
             periods[f["period"]]["credit_addback"] = f["consolidated"]["credit_addback"]

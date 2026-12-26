@@ -201,7 +201,18 @@ def universe(db, cfg):
     out = []
     for s, c in cfg["candidates"].items():
         data = {k: rows(db, s, k, at) for k in STATEMENTS}
-        health = {k: quality(db, s, k, at, cfg["data_quality"]) for k in STATEMENTS}
+        health = {
+            k: quality(
+                db,
+                s,
+                k,
+                at,
+                cfg["data_quality"],
+                data[k],
+                cfg["providers"]["types"].get(s),
+            )
+            for k in STATEMENTS
+        }
         fin = metrics(data)
         result = assess(fin, c, cfg["screen"], health)
         quote = next(iter(rows(db, s, "daily_prices", at)), {})

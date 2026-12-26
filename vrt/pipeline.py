@@ -1,15 +1,57 @@
 import os
 import time
 import uuid
+from collections import Counter
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from datetime import datetime
 
-from .providers import PRICE, STATEMENTS, Provider, quality
-from .snapshot import create
-from .store import atomic, dump, now
+from .completeness import window
+from .network import group
+from .providers import (
+    PRICE,
+    STATEMENTS,
+    Provider,
+    commit,
+    due,
+    prepare,
+    quality,
+    signature,
+)
+from .snapshot import create_many
+from .store import atomic, dump, now, rows, timed
 from .web import build
 
 
 def plan(db, cfg, s, k, scheduled, full):
+    if (
+        scheduled
+        and not full
+        and k
+        in (
+            PRICE,
+            "historical_valuation",
+            "announcements",
+            "macro_data",
+            "earnings_forecasts",
+        )
+    ):
+        at = now()
+        last = db.execute(
+            "select at,status from attempts where symbol=? and dataset=? order by at desc limit 1",
+            (s, k),
+        ).fetchone()
+        if last and last["status"] in ("SUCCESS", "MISSING"):
+            if (
+                k == "earnings_forecasts"
+                and datetime.fromisoformat(last["at"]).isocalendar()[:2]
+                == datetime.fromisoformat(at).isocalendar()[:2]
+            ):
+                return None
+            if last["at"][:10] == at[:10] and (
+                k in ("announcements", "macro_data")
+                or quality(db, s, k, at, cfg["data_quality"])["freshness"] == "FRESH"
+            ):
+                return None
     if (
         full
         or not scheduled
@@ -17,8 +59,26 @@ def plan(db, cfg, s, k, scheduled, full):
     ):
         return full
     at = now()
-    info = quality(db, s, k, at, cfg["data_quality"])
+    info = quality(
+        db, s, k, at, cfg["data_quality"], kind=cfg["providers"]["types"].get(s)
+    )
     success = info.get("success_at")
+    if k == "industry_metrics":
+        income = next(iter(rows(db, s, "income_statements", at)), {})
+        if income.get("retrieved", "") > (success or ""):
+            return True
+        if success and info["status"] == "FRESH":
+            return None
+    if (
+        k in STATEMENTS
+        and info.get("attempt_status") in ("MISSING", "PARTIAL")
+        and info["freshness"] != "STALE"
+        and info["required_period"] <= due(info["at"])
+        and (datetime.fromisoformat(at) - datetime.fromisoformat(info["at"])).days < 30
+    ):
+        return None
+    if k in STATEMENTS and info.get("schema_gap"):
+        return True
     if (
         not success
         or datetime.fromisoformat(success).isocalendar()[:2]
@@ -36,6 +96,133 @@ def plan(db, cfg, s, k, scheduled, full):
     return None
 
 
+def tasks(db, cfg, a, symbols, keys, name, p, summary):
+    begun = time.monotonic()
+    stats = Counter(tasks=len(symbols) * len(keys), cached=0, done=0)
+    for k in keys:
+        pending = []
+        with timed(db.seconds, "planning"):
+            for s in symbols:
+                refresh = plan(db, cfg, s, k, getattr(a, "scheduled", False), a.full)
+                if refresh is None:
+                    stats["cached"] += 1
+                    stats["done"] += 1
+                    summary["scheduled_skips"] += 1
+                    summary["datasets_cached"] += 1
+                    continue
+                job = prepare(db, s, k, refresh)
+                if k in STATEMENTS and not a.full and job[4]:
+                    dates = refresh_dates(
+                        db, s, k, job[4], now(), cfg["providers"]["types"][s]
+                    )
+                    job = (s, k, False, dates, *job[4:])
+                pending.append(job)
+        for i in range(0, len(pending), 10):
+            jobs = pending[i : i + 10]
+            if k in STATEMENTS:
+                for bank in (False, True):
+                    batch = [
+                        s
+                        for s, _, full, _, old, *_ in jobs
+                        if (full or not old) and (p.cfg["types"][s] == "bank") == bank
+                    ]
+                    if len(batch) > 1:
+                        yield p.prefetch, (k, batch)
+            for job in jobs:
+                result = (
+                    p.collect(*job) if name == "reviewed" else (yield p.collect, job)
+                )
+                status = commit(db, result)
+                stats["done"] += 1
+                stats["cached"] += int(status == "SKIPPED")
+                summary["datasets_updated"] += int(status == "SUCCESS")
+                summary["datasets_cached"] += int(status == "SKIPPED")
+                summary["ttl_hits"] += int(status == "SKIPPED")
+                if a.verbose:
+                    print(
+                        dump(dict(symbol=job[0], module=k, status=status)), flush=True
+                    )
+                if stats["done"] % 10 == 0 or name == "baostock":
+                    print(
+                        f"[FETCH] {name} | {stats['done']}/{stats['tasks']} tasks | {stats['cached']} cached | {p.counts['http_retries'] + p.counts['bao_retries']} retries | elapsed {time.monotonic() - begun:.1f}s",
+                        flush=True,
+                    )
+            p.batch.clear()
+            p.partial.clear()
+    stats["wall_seconds"] = round(time.monotonic() - begun, 4)
+    if stats["tasks"]:
+        print(
+            f"[FETCH] {name} | {stats['done']}/{stats['tasks']} tasks | {stats['cached']} cached | elapsed {stats['wall_seconds']:.1f}s",
+            flush=True,
+        )
+    summary["providers"][name] = dict(stats)
+
+
+def fetch_all(db, cfg, a, symbols, keys, summary, clients):
+    settings = cfg["providers"]["parallel_fetch"]
+    lanes = {}
+    for k in sorted(
+        keys,
+        key=lambda k: {
+            "announcements": 0,
+            "financial_ratios": 1,
+            "industry_metrics": 3,
+        }.get(k, 2),
+    ):
+        name = group(cfg["providers"]["datasets"][k][0])
+        lanes.setdefault(name, []).append(k)
+    workers = settings["max_workers"] if settings["enabled"] else 1
+    futures = {}
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+
+        def advance(stream, value=None):
+            try:
+                fn, args = stream.send(value)
+            except StopIteration:
+                return
+            futures[pool.submit(fn, *args)] = stream
+
+        for name, modules in lanes.items():
+            clients[name] = Provider(cfg["providers"])
+            advance(tasks(db, cfg, a, symbols, modules, name, clients[name], summary))
+        while futures:
+            done, _ = wait(futures, timeout=20, return_when=FIRST_COMPLETED)
+            if not done:
+                print(f"[FETCH] waiting on {len(futures)} providers", flush=True)
+            for future in done:
+                advance(futures.pop(future), future.result())
+
+
+def refresh_dates(db, s, k, old, at, kind):
+    indexed = {r["period"]: r for r in old}
+    latest = old[0]["period"]
+    dates = set()
+    for day in rows(db, s, "announcements", at):
+        for e in day["events"]:
+            if e["kind"] not in ("FORMAL", "REVISION") or e["notice_date"] > at[:10]:
+                continue
+            d = e["report_period"]
+            r = indexed.get(d, {})
+            if d > latest or (
+                e["kind"] == "REVISION"
+                and (r.get("updated") or r.get("published", ""))[:10] < e["notice_date"]
+            ):
+                dates.add(d)
+    end = max(due(at), latest)
+    if k != "financial_ratios":
+        end = max(
+            end, next(iter(rows(db, s, "financial_ratios", at)), {}).get("period", "")
+        )
+    if end.endswith("03-31"):
+        annual = f"{int(end[:4]) - 1}-12-31"
+        if annual not in indexed:
+            dates.add(annual)
+    dates.update(d for d in window(end) if d > latest)
+    if not dates and not signature(k, old[0], kind):
+        dates.add(latest)
+    return dict.fromkeys(sorted(dates, reverse=True))
+
+
 def pipeline(db, cfg, a, symbols, keys):
     start = time.monotonic()
     summary = dict(
@@ -43,6 +230,8 @@ def pipeline(db, cfg, a, symbols, keys):
         started_at=now(),
         stocks_processed=len(symbols),
         datasets_cached=0,
+        scheduled_skips=0,
+        ttl_hits=0,
         stocks_succeeded=0,
         stocks_failed=0,
         datasets_updated=0,
@@ -52,36 +241,32 @@ def pipeline(db, cfg, a, symbols, keys):
         build_status="SKIPPED",
         status="FAILED",
     )
+    db.seconds.clear()
+    errors = 0
+
+    def progress(stage, done, total):
+        print(
+            f"{stage} stocks={done}/{total} elapsed={time.monotonic() - start:.1f}s errors={errors}",
+            flush=True,
+        )
+
     report = {}
-    p = Provider(cfg["providers"])
+    clients = {}
+    summary["providers"] = {}
     try:
-        for k in keys:
-            work = {}
-            for s in symbols:
-                refresh = plan(db, cfg, s, k, getattr(a, "scheduled", False), a.full)
-                if refresh is None:
-                    summary["datasets_cached"] += 1
-                else:
-                    work[s] = refresh
-            for i in range(0, len(work), 10):
-                group = list(work)[i : i + 10]
-                if (
-                    getattr(a, "universe", False)
-                    and k in STATEMENTS
-                    and k != "financial_ratios"
-                    and len(group) > 1
-                ):
-                    p.prefetch(k, group)
-                for s in group:
-                    status = p.update(db, s, k, work[s])
-                    summary["datasets_updated"] += int(status == "SUCCESS")
-                    summary["datasets_cached"] += int(status == "SKIPPED")
-                    if a.verbose:
-                        print(dump(dict(symbol=s, module=k, status=status)), flush=True)
-                p.batch.clear()
+        with timed(db.seconds, "fetch"):
+            fetch_all(db, cfg, a, symbols, keys, summary, clients)
+        checked = time.monotonic()
         for s in symbols:
             report[s] = {
-                k: quality(db, s, k, now(), cfg["data_quality"])
+                k: quality(
+                    db,
+                    s,
+                    k,
+                    now(),
+                    cfg["data_quality"],
+                    kind=cfg["providers"]["types"].get(s),
+                )
                 for k in cfg["providers"]["datasets"]
             }
             for k, v in report[s].items():
@@ -97,12 +282,16 @@ def pipeline(db, cfg, a, symbols, keys):
             else:
                 ok = any(report[s][k]["status"] == "FRESH" for k in keys)
             summary["stocks_succeeded" if ok else "stocks_failed"] += 1
+        db.seconds["integrity"] = time.monotonic() - checked
         if a.cmd == "pipeline":
+            stocks = cfg["stocks"]
+            progress("valuation", 0, len(stocks))
             with db:
-                for s in cfg["stocks"]:
-                    h = create(db, cfg, s)
+                for i, h in enumerate(create_many(db, cfg, stocks), 1):
                     if not h["model"]:
-                        summary["valuation_errors"].append(s)
+                        summary["valuation_errors"].append(h["symbol"])
+                        errors += 1
+                    progress("valuation", i, len(stocks))
 
         summary["status"] = (
             "FAILED"
@@ -123,12 +312,59 @@ def pipeline(db, cfg, a, symbols, keys):
             summary["status"] = "SKIPPED"
         if a.cmd == "pipeline":
             summary["build_status"] = "FAILED"
-            build(db, cfg, a.site, dict(summary, build_status="SUCCESS"))
+            total = len(cfg["stocks"].keys() | cfg["candidates"].keys())
+            progress("build", 0, total)
+            with timed(db.seconds, "build"):
+                build(db, cfg, a.site, dict(summary, build_status="SUCCESS"))
+            progress("build", total, total)
             summary["build_status"] = "SUCCESS"
     except Exception:
         summary["status"] = "FAILED"
         raise
     finally:
+        counts = Counter()
+        elapsed = Counter()
+        for name, p in clients.items():
+            counts.update(p.counts)
+            elapsed.update(p.source_seconds)
+            stats = summary["providers"].setdefault(name, {})
+            stats.update(
+                {
+                    key: v
+                    for key, v in p.counts.items()
+                    if key
+                    not in (
+                        "http_requests",
+                        "http_retries",
+                        "bao_attempts",
+                        "bao_retries",
+                    )
+                }
+            )
+            for upstream, transport in p.transports.items():
+                if upstream == name or transport.times:
+                    summary["providers"].setdefault(upstream, {}).update(
+                        transport.report()
+                    )
+        summary.update(
+            analysis_hits=db.seconds["analysis_hits"],
+            **counts,
+            source_seconds={k: round(v, 4) for k, v in elapsed.items()},
+            seconds={
+                k: round(db.seconds[k], 4)
+                for k in (
+                    "fetch",
+                    "planning",
+                    "integrity",
+                    "sqlite_read",
+                    "sqlite_write",
+                    "sqlite",
+                    "phase3",
+                    "backtest",
+                    "build",
+                )
+            },
+        )
         summary.update(finished_at=now(), duration=round(time.monotonic() - start, 2))
         with db:
             db.execute(

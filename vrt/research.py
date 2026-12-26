@@ -33,7 +33,7 @@ def exit_bridge(data):
     )
 
 
-def analyze(c, data, cfg, at):
+def analyze(c, data, cfg, at, db=None):
     symbol = c["symbol"]
     fin = data["metrics"]
     entries = list(
@@ -54,7 +54,19 @@ def analyze(c, data, cfg, at):
     regime = data["regime"] = detect(fin)
     params, config = calibrate(c, data, cfg, at)
     company = cfg["company_parameters"]
-    operations = forecast(data, config, company["recovery"].get(symbol))
+    recovery = company["recovery"].get(symbol)
+    if db is None:
+        operations = forecast(data, config, recovery)
+    else:
+        from .store import cached
+
+        inputs = [fin, data["bank"], regime, data["annual_filings"], config, recovery]
+        operations = cached(
+            db,
+            "forecast-" + symbol.replace(":", "-"),
+            inputs,
+            lambda: forecast(data, config, recovery),
+        )
     if operations.get("confidence") == "UNVERIFIED":
         profits = {
             name: years[0]["profit"] for name, years in operations["cases"].items()

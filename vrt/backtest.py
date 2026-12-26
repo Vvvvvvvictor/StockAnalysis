@@ -2,6 +2,8 @@
 
 from statistics import correlation, median, pstdev
 
+from .store import cached, timed
+
 
 def walk_forward(vintages, outcomes):
     errors = {}
@@ -73,6 +75,18 @@ def walk_forward(vintages, outcomes):
 
 
 def history(db, at):
+    with timed(db.seconds, "backtest"):
+        ids = [
+            tuple(r)
+            for r in db.execute(
+                "select symbol,at,id from valuation_results where at<=? order by at,rowid",
+                (at,),
+            )
+        ]
+        return cached(db, "validation", ids, lambda: _history(db, at))
+
+
+def _history(db, at):
     """Archived model outputs across the original watchlists, including removed names.
 
     Reject backfilled outcomes: latest-period revisions alone cannot prove first release.

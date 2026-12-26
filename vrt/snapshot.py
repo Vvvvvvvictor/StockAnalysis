@@ -10,7 +10,7 @@ from .models import VERSION, evaluate, metrics
 from .providers import PRICE, quality
 from .research import analyze
 from .screen import assess as screen_company
-from .store import digest, dump, now, rows
+from .store import digest, dump, now, rows, timed
 
 OBJECTS = "company market_price financial_statements valuation_models valuation_parameters valuation_scenarios reverse_valuation sensitivity_analysis data_quality".split()
 ARRAYS = "financial_metrics dividends industry_data macro_data earnings_forecasts valuation_history announcements sources warnings".split()
@@ -74,8 +74,16 @@ def load(db, s, id=None):
     return x
 
 
-def create(db, cfg, s):
-    x = snapshot(db, cfg, s)
+def create_many(db, cfg, symbols):
+    # Freeze validation before this batch so ordering cannot affect confidence.
+    at = now()
+    validation = validation_history(db, at)
+    for s in symbols:
+        yield create(db, cfg, s, validation, at)
+
+
+def create(db, cfg, s, validation=None, at=None):
+    x = snapshot(db, cfg, s, validation, at)
     db.execute(
         "insert into valuation_results values(?,?,?,?)",
         (s, x["generated_at"], x["snapshot_id"], dump(x)),
@@ -83,8 +91,8 @@ def create(db, cfg, s):
     return x["valuation_history"][0]
 
 
-def snapshot(db, cfg, s, validation=None):
-    at = now()
+def snapshot(db, cfg, s, validation=None, at=None):
+    at = at or now()
     if s in cfg["stocks"]:
         c = cfg["stocks"][s]
     else:
@@ -95,7 +103,12 @@ def snapshot(db, cfg, s, validation=None):
         c["type"] = candidate["business_type"]
     conf = cfg["valuation_models"]
     data = {k: rows(db, s, k, at) for k in cfg["providers"]["datasets"]}
-    q = {k: quality(db, s, k, at, cfg["data_quality"]) for k in data}
+    q = {
+        k: quality(
+            db, s, k, at, cfg["data_quality"], data[k], cfg["providers"]["types"].get(s)
+        )
+        for k in data
+    }
     quote = next(iter(data[PRICE]), {})
     data["bank"] = c["type"] == "bank"
     fin = data["metrics"] = metrics(data)
@@ -115,7 +128,8 @@ def snapshot(db, cfg, s, validation=None):
             q["historical_valuation"]["status"] = "INVALID"
 
     filings = assess(data, fin, q, conf, s)
-    research, conf = analyze(c, data, cfg, at)
+    with timed(db.seconds, "phase3"):
+        research, conf = analyze(c, data, cfg, at, db)
     research["validation"] = validation or validation_history(db, at)
     if research["validation"]["status"] == "LOW_CONFIDENCE":
         research["operations"]["confidence"] = "LOW"

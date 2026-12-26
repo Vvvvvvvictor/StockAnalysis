@@ -16,8 +16,14 @@ def main():
     parser.add_argument("--site", type=Path, default=ROOT / "site")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--verbose", action="store_true")
+    parser.add_argument("--serial", action="store_true", help="按供应商串行执行网络任务")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--universe", action="store_true")
+    parser.add_argument(
+        "--exclude-watchlist",
+        action="store_true",
+        help="仅更新非自选候选，配合后续 pipeline",
+    )
     parser.add_argument("--years", type=int, default=10, choices=range(1, 11))
     parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--limit", type=int)
@@ -34,9 +40,15 @@ def main():
     parser.add_argument("--dataset", action="append", help="更新指定数据集，可重复")
     a = parser.parse_args()
     cfg = configure(a.config)
+    if a.serial:
+        cfg["providers"]["parallel_fetch"]["enabled"] = False
     from .providers import STATEMENTS
 
     pool = cfg["candidates"] if a.universe else cfg["stocks"]
+    if a.exclude_watchlist:
+        if a.cmd != "update" or not a.universe:
+            parser.error("--exclude-watchlist requires update --universe")
+        pool = {s: c for s, c in pool.items() if s not in cfg["stocks"]}
     if a.cmd == "backfill":
         a.valuation_history = True
         a.full = True
@@ -143,11 +155,11 @@ def main():
         print(a.site)
         return
     if a.cmd == "valuate":
-        from .snapshot import create
+        from .snapshot import create_many
 
         with db:
-            for s in symbols:
-                print(dump(create(db, cfg, s)))
+            for result in create_many(db, cfg, symbols):
+                print(dump(result))
         return
     for s in symbols:
         for k in keys:

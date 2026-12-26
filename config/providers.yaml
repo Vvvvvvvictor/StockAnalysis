@@ -1,7 +1,3 @@
-timeout: 12
-retries: 1
-interval: 0.7
-breaker: 4
 cache_seconds: 900
 providers:
   baostock: https://baostock.com/mainContent?file=pythonAPI.md
@@ -37,3 +33,13 @@ reports:
   cash_flow_statements: RPT_DMSK_FN_CASHFLOW
   dividends: RPT_SHAREBONUS_DET
   macro_data: RPTA_WEB_TREASURYYIELD
+parallel_fetch:
+  enabled: true
+  max_workers: 3
+  groups:
+    eastmoney: &http {interval: 0.7, max_concurrency: 1, timeout: 12, retries: 1, circuit_breaker: {threshold: 4, cooldown: 60}}
+    tencent: *http
+    baostock: {interval: 0.7, max_concurrency: 1, timeout: 100, retries: 1, circuit_breaker: {threshold: 4, cooldown: 60}}
+    sina: *http
+fallback_providers:
+  cash_details: [] # sina only for quarantined cross-checks

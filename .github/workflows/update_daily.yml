@@ -21,9 +21,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    timeout-minutes: ${{ fromJSON(vars.VRT_BUILD_MINUTES || '65') }}
     if: github.ref_name == github.event.repository.default_branch && vars.VRT_PUBLISH == 'yes' && vars.VRT_DATA_RIGHTS == 'confirmed'
     runs-on: ${{ vars.VRT_RUNNER || 'ubuntu-latest' }}
     outputs:
+      verification: ${{ steps.checks.outputs.verification }}
       artifact_name: ${{ steps.artifact.outputs.name }}
       publish: ${{ steps.calendar.outputs.publish }}
     env:
@@ -48,47 +50,72 @@ jobs:
         run: |
           test -n "$DATA_REPO"
           test "$(gh api "repos/$DATA_REPO" --jq .private)" = true
-      - uses: actions/checkout@v6
+      - name: Private archive checkout
+        uses: actions/checkout@v6
+        timeout-minutes: 5
         if: steps.calendar.outputs.publish == 'true' && !inputs.local
         with:
           repository: ${{ vars.VRT_DATA_REPO }}
           token: ${{ secrets.VRT_DATA_TOKEN }}
           path: history
-      - if: steps.calendar.outputs.publish == 'true' && !inputs.local
+      - name: Restore and verify history
+        id: restored
+        timeout-minutes: ${{ fromJSON(vars.VRT_RESTORE_MINUTES || '10') }}
+        if: steps.calendar.outputs.publish == 'true' && !inputs.local
+        run: |
+          uv run vrt init
+          uv run python scripts/archive.py restore data/vrt.sqlite history
+          uv run python -m vrt.audit
+      - name: Fetch and build
+        timeout-minutes: ${{ fromJSON(vars.VRT_FETCH_MINUTES || '35') }}
+        if: steps.calendar.outputs.publish == 'true' && !inputs.local
         env:
           SYMBOL: ${{ inputs.symbol }}
           FULL: ${{ inputs.full }}
         run: |
-          uv run vrt init
-          uv run python scripts/archive.py restore data/vrt.sqlite history
           args=()
           if [ -n "$SYMBOL" ]; then args+=(--symbol "$SYMBOL"); fi
           if [ "$FULL" = true ]; then args+=(--full); fi
           if [ -z "$SYMBOL" ]; then
-            uv run vrt update --universe "${args[@]}"
+            uv run vrt update --universe --exclude-watchlist "${args[@]}"
           fi
           uv run vrt pipeline "${args[@]}"
-          uv run python scripts/archive.py save data/vrt.sqlite history
+      - name: Save committed history and push privately
+        if: always() && steps.restored.outcome == 'success'
+        timeout-minutes: ${{ fromJSON(vars.VRT_SAVE_MINUTES || '10') }}
+        env:
+          VRT_CHECKPOINT_BATCHES: ${{ vars.VRT_CHECKPOINT_BATCHES }}
+          VRT_CHECKPOINT_BYTES: ${{ vars.VRT_CHECKPOINT_BYTES }}
+        run: |
+          time uv run python scripts/archive.py save data/vrt.sqlite history
           git -C history config user.name vrt-actions
           git -C history config user.email vrt-actions@users.noreply.github.com
-          git -C history add 'batch-*.json.gz'
+          git -C history add 'batch-*.json.gz' manifest.json
+          if compgen -G 'history/checkpoint-*.sqlite.gz' > /dev/null; then
+            git -C history add 'checkpoint-*.sqlite.gz'
+          fi
           git -C history commit -m "VRT $GITHUB_RUN_ID"
-          git -C history push
+          time git -C history push
       - uses: actions/checkout@v6
         if: steps.calendar.outputs.publish == 'true' && inputs.local
         with:
           ref: vrt-site
           path: local-site
           persist-credentials: false
-      - if: steps.calendar.outputs.publish == 'true'
+      - id: checks
+        name: Gate and Playwright
+        timeout-minutes: ${{ fromJSON(vars.VRT_BROWSER_MINUTES || '10') }}
+        if: steps.calendar.outputs.publish == 'true'
         run: |
           if [ -d local-site ]; then
             mkdir site
             git -C local-site archive HEAD | tar -x -C site
           fi
+          SECONDS=0
+          trap 'echo "Pre-deploy checks (gate + Chromium setup + browser) · $SECONDS s" | tee -a "$GITHUB_STEP_SUMMARY"' EXIT
           uv run python scripts/gate.py site
           uv run playwright install chromium --only-shell
-          uv run python tests/browser.py site
+          time uv run python tests/browser.py site
       - id: artifact
         if: steps.calendar.outputs.publish == 'true'
         run: echo "name=github-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
@@ -98,10 +125,12 @@ jobs:
           name: ${{ steps.artifact.outputs.name }}
           path: site
   deploy:
+    timeout-minutes: ${{ fromJSON(vars.VRT_DEPLOY_MINUTES || '12') }}
     needs: build
     if: needs.build.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
@@ -112,5 +141,14 @@ jobs:
         uses: actions/deploy-pages@v5
         with:
           artifact_name: ${{ needs.build.outputs.artifact_name }}
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Verify live Pages revision
+        env:
+          CHECK: ${{ needs.build.outputs.verification }}
+          URL: ${{ steps.publish.outputs.page_url }}
+        run: python3 scripts/verify_pages.py "$URL" "$CHECK"
       - if: always()
         run: echo "Pages · ${{ steps.publish.outcome }}" >> "$GITHUB_STEP_SUMMARY"

@@ -11,14 +11,22 @@ git clone <repository-url> valuation-terminal
 cd valuation-terminal
 uv sync --locked --python 3.11
 uv run vrt init
-uv run vrt update --universe
+uv run vrt update --universe --exclude-watchlist
 uv run vrt pipeline
 uv run vrt serve
 ```
 
 打开 http://127.0.0.1:8000/ 。没有 uv 时可用 Python 3.11 执行 `bash scripts/bootstrap.sh`，然后通过 `.venv/bin/vrt pipeline` 和 `.venv/bin/vrt serve` 运行。已有 site 可直接用 `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`。项目采用源码目录可编辑安装，异地调用可使用 `uv run --project /path/to/checkout vrt doctor`。自定义输出路径请使用绝对路径。请把 SQLite 放在本地单机磁盘，避免共享挂载上并发写入。
 
-首次运行先更新候选池，再采集自选股最近最多 40 期财务摘要，可能因海外访问超时耗时数分钟。仅收录有收盘时间戳的报价。盘中首次运行可能没有收盘价，收盘后再试。命令退出 1 表示关键失败或所有目标核心模块失败。部分成功请查看 data/pipeline_summary.json 和个股数据健康。可先离线运行 `uv run vrt valuate && uv run vrt build` 查看缺失原因。站点路径为 site/stocks/交易所-代码/。
+首次运行先更新 31 家非自选候选，再采集 9 家自选股最近最多 40 期财务摘要，可能因海外访问超时耗时数分钟。仅收录有收盘时间戳的报价。盘中首次运行可能没有收盘价，收盘后再试。命令退出 1 表示关键失败或所有目标核心模块失败。部分成功请查看 data/pipeline_summary.json 和个股数据健康。可先离线运行 `uv run vrt valuate && uv run vrt build` 查看缺失原因。站点路径为 site/stocks/交易所-代码/。
+
+## 更新成本与历史保留
+
+单独运行 `vrt update --universe` 覆盖全部 39 家启用候选。紧接着运行自选流水线时，在候选命令加 `--exclude-watchlist`，避免重叠 8 家重复采集。按当前配置，两步合计 31 × 9 + 9 × 16 = 423 个逻辑任务，含本地复核数据、共享请求与可跳过的任务。单独运行 `vrt pipeline` 只采集自选股。
+
+日常默认增量。先检查公告，按修订期间或新增期间采集，每周复查近期窗口，周内财务指标通常只取最近两期。缺失、过期、正式披露或修订尚未反映时会重查。仅需强制重拉时使用 `--full`。停用时将对应名单的 `enabled` 改为 false，另一份名单仍启用的公司会保留。重建会整体替换托管站点，SQLite 和私有归档不清理，重新启用可继续读取已有记录。历史回测按当时冻结的样本计算。
+
+每次 update 和 pipeline 各写一条 SQLite `pipeline_runs`，Actions 摘要分列两次运行，本地 `data/pipeline_summary.json` 仅保留最近一次。`http_requests` 含重试，`http_retries`、`batch_failures` 和 BaoStock 子进程次数另计。`datasets_cached` 包括调度跳过和短期缓存命中，进程内复用另见 `shared_cache_hits`。`source_seconds` 含限速、等待及解析。`seconds` 分列抓取、SQLite、Phase 3 分析、回测及建站耗时，建站包含候选分析与校验，计时有重叠，勿直接相加。发布前检查另见 Actions 摘要。
 
 ## 日常操作
 
@@ -34,7 +42,7 @@ uv run vrt prompt --symbol SZSE:000915
 uv run vrt pipeline --dry-run
 ```
 
-update 只采集，valuate 只生成新时点，build 使用已保存的自选快照，并根据本地记录生成其余候选企业的当前档案，export 重建整个静态目录以保留导航。pipeline 串联三步。--full 绕过短期缓存并重新拉取历史窗口，建议定期执行以发现更早重述。--config 传入含完整 YAML 的目录，--data-dir 和 --site 分别指定数据库目录与专用输出目录。serve 支持 --port。不要将其他文件放入托管输出目录。
+update 只采集，valuate 只生成新时点，build 使用已保存的自选快照，并根据本地记录生成其余候选企业的当前档案，export 重建整个静态目录以保留导航。pipeline 串联三步。--full 绕过短期缓存并重新拉取历史窗口，早期缺口优先用独立审计队列。--config 传入含完整 YAML 的目录，--data-dir 和 --site 分别指定数据库目录与专用输出目录。serve 支持 --port。不要将其他文件放入托管输出目录。
 
 在 config/watchlist.yaml 增删公司，enabled 设为 false 即停用。symbol 必须包含交易所。type 对应 valuation_models.yaml 的 applicability，模型列表顺序决定概览采用的首个可用参考结果。银行使用最新年化 ROE 与近期年度水平，其他企业优先使用有效次年机构预测。结构变化会暂停历史外推。调整参数后重新 valuate 和 build。自选股、假设、公告和行情是静态站公开内容，切勿在配置内放入账户或私人笔记。
 
@@ -83,8 +91,23 @@ uv run vrt update --universe --offset 0 --limit 20
 uv run vrt screen
 ```
 
-候选股票池位于 `config/universe.yaml`（115 家），与 `config/watchlist.yaml` 的 9 家自选重叠 8 家。首页默认显示去重后的 116 家，可切换到“仅自选”。质量筛选页仍以 115 家候选为范围。筛选阈值与评分权重位于 `config/screen.yaml`；人工复核的季报摘录位于 `config/quarterly.yaml`。历史估值使用 BaoStock 未复权数据（需安装 `baostock` 依赖），仅写入快照汇总分位，不嵌入原始日频表。静态站新增 `#screen`（质量筛选与二维散点图占位）、`#industries`（细分行业总览）、个股 `#latest`（最新季报 TTM）与 `#multiples`（历史估值分位，无有效窗口时自动隐藏）。当前已知缺口见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。
+候选股票池位于 `config/universe.yaml`（115 条配置中启用 39 家、停用 76 家），与 `config/watchlist.yaml` 的 9 家自选重叠 8 家。首页默认显示去重后的 40 家，可切换到“仅自选”。质量筛选页和行业统计以 39 家启用候选为范围。筛选阈值与评分权重位于 `config/screen.yaml`；人工复核的季报摘录位于 `config/quarterly.yaml`。历史估值使用 BaoStock 未复权数据（需安装 `baostock` 依赖），仅写入快照汇总分位，不嵌入原始日频表。静态站新增 `#screen`（质量筛选与二维散点图占位）、`#industries`（细分行业总览）、个股 `#latest`（最新季报 TTM）与 `#multiples`（历史估值分位，无有效窗口时自动隐藏）。当前已知缺口见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。
 
 ## Phase 3 盈利与预测
 
 进入个股的“盈利与预测”页查看经营结构、三种盈利口径、同比瀑布图、五年经营情景及参数来源。模型版本 3.0 的输出仅供研究。原始披露、审批格式、重新采集和案例结论见 [Phase 3](docs/PHASE3.md)。旧快照按原摘要保留，升级后运行 `vrt valuate` 和 `vrt build` 更新自选及候选档案。
+
+
+## 财务完整性和运行诊断
+
+先运行离线检查。审计仅覆盖启用的 40 家、七个季度报表模块，计划按指标、现金明细、利润与资产明细、其余摘要排序。默认请求预算为零。
+
+```sh
+uv run python -m vrt.audit
+uv run python -m vrt.audit --archive-db /private/restored/vrt.sqlite
+uv run python -m vrt.audit --symbol SSE:600566 --dataset cash_details --budget 1
+```
+
+最后一行在确有缺口且已到复查日期时会实际请求。先核对授权私有历史，使用同一条命令传入 `--archive-db` 可跳过远端有额外版本的模块。每次执行重读本地记录和尝试，无需从头重跑。预算包含 HTTP 重试。计划限定股票、模块和日期，记录按完整报表版本保存。原有 `vrt backfill` 仍用于历史估值。审计和队列保存在私有 data 目录，避免上传到公开仓库。
+
+`config/providers.yaml` 的 parallel_fetch 控制并行度，`vrt update --serial` 或 `vrt pipeline --serial` 可临时串行。详见[实测和逐股缺口](docs/RELIABILITY.md)、[来源限制](docs/DATA_SOURCES.md)、[恢复流程](docs/DEPLOYMENT.md)。

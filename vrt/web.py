@@ -3,6 +3,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, Undefined
@@ -117,12 +118,20 @@ def validate_site(site, stocks):
             ):
                 raise ValueError("unexpected asset")
             t = path.read_text()
+            if any(
+                symbol.replace("-", ":") not in stocks
+                for symbol in re.findall(r"(?:SSE|SZSE)[:-]\d{6}", t)
+            ):
+                raise ValueError(f"inactive symbol in {path.name}")
             if path.suffix == ".json":
                 obj = json.loads(t)
                 dump(obj)
                 if path.parent.parent.name == "stocks" and path.name != "research.json":
                     check(obj)
-                    if path.stem != obj["snapshot_id"]:
+                    if (
+                        path.stem != obj["snapshot_id"]
+                        or slug(obj["company"]["symbol"]) != path.parent.name
+                    ):
                         raise ValueError("invalid historical id")
             if any(v in t for v in secrets) or re.search(
                 r"(?:sk-|ghp_|AIza)[A-Za-z0-9_-]{24,}", t
@@ -182,9 +191,16 @@ def build(db, cfg, site: Path, current=None):
         raise ValueError("invalid API URL")
     stocks = {s: load(db, s) for s in cfg["stocks"]}
     validation = validation_history(db, max(x["generated_at"] for x in stocks.values()))
+    begun = time.monotonic()
+    total = len(cfg["candidates"].keys() | stocks.keys())
     for s in cfg["candidates"]:
         if s not in stocks:
             stocks[s] = snapshot(db, cfg, s, validation)
+            if len(stocks) % 10 == 0:
+                print(
+                    f"[BUILD] Phase 3 | {len(stocks)}/{total} stocks | elapsed {time.monotonic() - begun:.1f}s",
+                    flush=True,
+                )
     candidates = universe(db, cfg)
     industries, points = overview(
         candidates, stocks, cfg.get("approved_composites", {})
@@ -197,6 +213,14 @@ def build(db, cfg, site: Path, current=None):
     ]
     if current:
         runs.insert(0, current)
+    for run in runs:
+        for key in ("provider_errors", "datasets_stale", "valuation_errors"):
+            if key in run:
+                run[key] = [
+                    row
+                    for row in run[key]
+                    if (row if isinstance(row, str) else row[0]) in stocks
+                ]
     site.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=site.parent) as tmp:
         stage = Path(tmp) / "new"

@@ -4,6 +4,9 @@ import os
 import re
 import sqlite3
 import tempfile
+import time
+from collections import Counter
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -70,14 +73,66 @@ def configure(folder: Path) -> dict:
         if c["enabled"]:
             candidates[s] = c
             cfg["providers"]["types"].setdefault(s, c["business_type"])
+    cfg["providers"]["listed"] = {
+        s: c["listed"] for s, c in candidates.items() if c.get("listed")
+    }
     cfg["candidates"] = candidates
     cfg["stocks"] = stocks
     return cfg
 
 
+@contextmanager
+def timed(seconds, key):
+    start = time.monotonic()
+    try:
+        yield
+    finally:
+        seconds[key] += time.monotonic() - start
+
+
+# Time SQLite calls only. Iteration must exclude work done between rows.
+class Cursor(sqlite3.Cursor):
+    def fetchone(self):
+        with (
+            timed(self.connection.seconds, "sqlite"),
+            timed(self.connection.seconds, "sqlite_read"),
+        ):
+            return super().fetchone()
+
+    def __next__(self):
+        with (
+            timed(self.connection.seconds, "sqlite"),
+            timed(self.connection.seconds, "sqlite_read"),
+        ):
+            return super().__next__()
+
+
+class Connection(sqlite3.Connection):
+    def execute(self, sql, parameters=()):
+        with (
+            timed(self.seconds, "sqlite"),
+            timed(
+                self.seconds,
+                "sqlite_read"
+                if sql.lstrip().lower().startswith("select")
+                else "sqlite_write",
+            ),
+        ):
+            return self.cursor(Cursor).execute(sql, parameters)
+
+    def __exit__(self, *args):
+        with timed(self.seconds, "sqlite"), timed(self.seconds, "sqlite_write"):
+            return super().__exit__(*args)
+
+
 def connect(path: Path, cfg: dict) -> sqlite3.Connection:
     path.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path / "vrt.sqlite", timeout=30)
+    db = sqlite3.connect(path / "vrt.sqlite", timeout=30, factory=Connection)
+    db.seconds = Counter()
+    db.cache = path / "derived"
+    db.code_version = digest(
+        {p.name: p.read_text() for p in sorted(Path(__file__).parent.glob("*.py"))}
+    )
     db.row_factory = sqlite3.Row
     db.executescript(Path(__file__).with_name("schema.sql").read_text())
     with db:
@@ -120,3 +175,17 @@ def save(db, s, k, provider, items, at):
                 "insert into records values(?,?,?,?,?,?,?,?)",
                 (s, k, item["period"], item["published"], at, provider, h, dump(item)),
             )
+
+
+def cached(db, slot, inputs, compute):
+    """Local derived results only. Excluded from history and site."""
+    key = digest([db.code_version, inputs])
+    path = db.cache / (slot + ".json")
+    if path.exists():
+        entry = json.loads(path.read_text())
+        if entry["key"] == key:
+            db.seconds["analysis_hits"] += 1
+            return entry["result"]
+    result = compute()
+    atomic(path, dump(dict(key=key, result=result)))
+    return result

@@ -44,8 +44,22 @@ balance_details、income_details 和 cash_details 为独立于摘要的东方财
 
 应披露期由 `due()` 按交易所常规截止日（Q1 04-30、Q2 08-31、Q3 10-31；并要求上年年报）结合 `announcements` 中的 `FORMAL` / `REVISION` 公告判定；`FLASH`（业绩快报）与 `GUIDANCE`（业绩预告）单独标记，不混入正式报表。当存在晚于报表 `updated` 日期的 `REVISION` 公告时标记 `STALE`。
 
-`prefetch()` 按最多 10 只一批拉取非 `financial_ratios` 的 `general` 报表；如遇超时、`pages != 1` 等异常则清空批次缓存并自动回退到单股抓取，避免单批失败污染所有股票。缺失 `baostock` 依赖时返回 `NOT_SUPPORTED`，不触发网络熔断。
+`prefetch()` 按最多 10 只一批按银行与普通企业分组拉取初始或显式全窗报表，逐股复核期间及关键字段；如遇超时、`pages != 1` 等异常则清空批次缓存并自动回退到单股抓取，避免单批失败污染所有股票。缺失 `baostock` 依赖时返回 `NOT_SUPPORTED`，不触发网络熔断。
 
 历史估值分位采用同源未复权正值序列，经验分位公式为 `(less + ties / 2) / valid`，默认要求至少 120 个有效交易日、80% 覆盖率，并剔除负值/停牌/缺失/超过 `1000` 的极端值。收盘价与当日腾讯报价不一致或来源混合时整组拒绝。上市不足窗口（如 5Y/10Y）明确记入 `excluded`，不伪装完整历史。快照仅存分位汇总，前端按月中位数（≥5 个有效日）绘图；无有效窗口时隐藏 `#multiples`。
 
 新增三表字段、附注下载与分众审计核对见 [Phase 3](PHASE3.md)。
+
+
+## 2026-12-26 来源核对
+
+| 来源 | 实际接口和字段 | 证据与限制 |
+|---|---|---|
+| 东方财富 | Datacenter MAINFINADATA 的 EPSJB、BPS、ROEJQ、ROIC、PARENTNETPROFIT、KCFJCXSYJLR 和 F10 合并明细 | 两家 40 期实测，历史部分核算科目为空。UPDATE_DATE 不可直接当作首次公告日。 |
+| [BaoStock](https://baostock.com/mainContent?file=pythonAPI.md) | query_profit_data 的 pubDate、statDate、roeAvg、epsTTM、netProfit，query_balance_data 的 currentRatio、quickRatio，query_history_k_data_plus 的 peTTM、pbMRQ | 文档为季度和交易日口径。本地保留九股历史日频，当前环境未安装，在线时效、限额和授权 UNVERIFIED。roeAvg 不映射 ROEJQ，epsTTM 不映射基本每股收益，不映射 ROIC。 |
+| [新浪](https://vip.stock.finance.sina.com.cn/corp/go.php/vFD_FinanceSummary/stockid/600566/displaytype/4.phtml?source=llb) | CompanyFinanceService.getFinanceReport2022 的 llb、lrb、fzb，另有 stock_financial_analysis_indicator | 实测仅 llb，济川药业 40 期到 2026Q3，响应称有 100 期。合并期末、CNY、定期报告、publish_date、update_time。未回显代码和独立修订日。其余报表和指标未验证。 |
+| [同花顺](https://basic.10jqka.com.cn/astockpc/astockmain/index.html#/financen?code=600566) | basicapi/finance/index/v1/app_data，stock_financial_key_indicator_ths、stock_balance_sheet_ths、stock_profit_sheet_ths、stock_cash_flow_sheet_ths | 请求 client_stock_cash 一次遇到 TLS 错误，未关闭校验。覆盖率、单位、披露延迟 UNVERIFIED。 |
+| [巨潮](https://www.cninfo.com.cn/)与交易所 | 定期报告原文、母公司及合并列、附注、审计意见和更正公告 | 延续既有指定 PDF 摘录、页码和哈希验证。本轮未新增 PDF，未确认批量接口和自动再分发授权。 |
+| [AKShare](https://github.com/akfamily/akshare) | 核对 PyPI wheel 中 stock/issue/stock_finance_sina.py 和 stock/finance/stock_finance_ths.py | 只查看封装，未安装。以实际请求的上游划分限流组，例如 stock_financial_analysis_indicator_em 属东财。 |
+
+将 fallback_providers.cash_details 设为 [sina] 可在主源失败、空响应或部分字段缺失且有本地锚点时触发核对。仅检查合并、人民币、同期间累计现金流。经营、投资、筹资净额分别核对 NETCASH_OPERATE、NETCASH_INVEST、NETCASH_FINANCE。销售收现、购货付现、职工和税费对应 SALES_SERVICES、BUY_SERVICES、PAY_STAFF_CASH、PAY_ALL_TAX，另核对 BEGIN_CCE、END_CCE、CCE_ADD。具体映射在 vrt/sina.py。金额绝对差超过 0.01 或日期不同记 SOURCE_CONFLICT，通过也仅 PENDING_REVIEW。没有自动替换主源、跨源拼接、以全部净利润代归母或以估算值代扣非。仅已有同义字段回退增加 identity-v1 来源标识。没有验证任何新增来源的配额、稳定性、长期存储或公开传播授权。
