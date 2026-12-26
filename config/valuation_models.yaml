@@ -1,11 +1,27 @@
 source: VRT 示例情景，未经校准。Forward PE 依次采用有效次年机构预测、TTM 期末股本每股盈利外推、年度 EPS 备选。
+business_classes:
+  growth: growth
+  consumer: consumer
+  utility: utility
+  cyclical: cyclical
+  holding: holding
+  bank: bank
+  equipment: industrial
+  innovation: growth
+  hospital: growth
+  service: growth
+  broker: securities
+additional_models:
+  SZSE:000915: [sotp]  # independently sourced subsidiary equity required
 applicability:
+  industrial: [forward_pe, fcff, fcfe, ddm, dividend_reference]
+  securities: [pb_roe, forward_pe, normalized_pe]
   growth: [fcff, fcfe, forward_pe]
-  utility: [fcff, fcfe, forward_pe, ddm]
-  bank: [pb_roe, ddm]
+  utility: [fcff, fcfe, forward_pe, ddm, dividend_reference]
+  bank: [pb_roe, ddm, rim]
   cyclical: [normalized_pe]
   holding: [sotp]
-  consumer: [forward_pe, fcff, fcfe, ddm]
+  consumer: [forward_pe, fcff, fcfe, ddm, dividend_reference]
 scenarios:
   BEAR_CASE: {growth: -0.05, pe: 12, ke: 0.12, g: 0.01, wacc: 0.10}
   BASE_CASE: {growth: 0.03, pe: 16, ke: 0.10, g: 0.02, wacc: 0.09}
@@ -14,3 +30,42 @@ overrides: {}
 # Explicit opt-in by normalized disclosure revision. Only for the dated reference model.
 fcff_filings:
   SSE:600900: 478fbe4c7782e4b19dc7f5d77a03d3178a08986c41d5de4b5cd9d1b786ca99aa
+# Restricted ordinary share cancellations; require matching post-event quote.
+share_events:
+  SSE:600406:
+    published: '2026-12-23'
+    effective: '2026-12-25'
+    before: 8031756156
+    delta: -143730
+    after: 8031612426
+    source: https://pdf.dfcfw.com/pdf/H2_AN202612221832991135_1.pdf
+    sha256: 1c9e86c62197df55a121e0823af4fcf56af2745d4253063bf0e49af0cbd865ae
+  SSE:600750:
+    published: '2026-12-17'
+    effective: '2026-12-21'
+    before: 635588289
+    delta: -99000
+    after: 635489289
+    source: https://pdf.dfcfw.com/pdf/H2_AN202612161832786443_1.pdf
+    sha256: 6a7c9a0c86127653136992fa17b3d4015229456722da54803e22b6dea23bb55a
+  SSE:603195:
+    published: '2026-12-18'
+    effective: '2026-12-22'
+    before: 1803446009
+    delta: -185668
+    after: 1803260341
+    source: https://pdf.dfcfw.com/pdf/H2_AN202612171832835468_1.pdf
+    sha256: c9da79e27e3880cf231e87a0bd4e79e1910522e828fe4286ef851ac6f9c5bf02
+# Evidence of report coverage and EPS only. No approval of the forecast or PE multiple.
+post_change_reports:
+  SSE:688111:
+    AP202611021831311149:
+      period: '2026-09-30'
+      report_date: '2026-10-31'
+      published: '2026-11-02'
+      org: 国盛证券股份有限公司
+      target_year: 2027
+      next_eps: 5.55
+      page: 1
+      source: https://pdf.dfcfw.com/pdf/H3_AP202611021831311149_1.pdf
+      sha256: bbb1d264aa30b035499f49a13a6ba16869c9f729c40b00705e48a4befe31610a

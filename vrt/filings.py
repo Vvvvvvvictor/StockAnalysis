@@ -174,12 +174,59 @@ def assess(data: dict, metrics: list, health: dict, config: dict, symbol: str) -
     reports = data.get("annual_filings", [])
     periods = {r["period"]: r for r in metrics}
     for f in reports:
+        f.pop("reference_bridge", None)
         row = periods.get(f["period"], {})
         f["reconciliation"] = reconcile(f, row)
         if row:
             row["published"] = f["published"]
         approval = config.get("fcff_filings", {}).get(symbol)
         if not approval:
+            # A separate indicative route. Never use a rejected revision, PDF search hit
+            # or partially populated bridge to stand in for a reviewed calculation.
+            rec = f["reconciliation"]
+            if (
+                not data.get("bank")
+                and not data.get("broker")
+                and not rec["missing"]
+                and not rec["conflicts"]
+                and {"END_CCE", "MINORITY_EQUITY", "FE_INTEREST_EXPENSE"}
+                <= set(rec["matched_detail_fields"])
+                and f.get("currency") == "CNY"
+                and f.get("unit") == "元"
+                and f.get("revision")
+                and f.get("sha256")
+                and all(
+                    current(health.get(k, {}))
+                    for k in (
+                        "annual_filings",
+                        "cash_flow_statements",
+                        "income_statements",
+                        "balance_sheets",
+                        "cash_details",
+                        "income_details",
+                        "balance_details",
+                        "financial_ratios",
+                    )
+                )
+                and all(
+                    row.get(k) is not None
+                    for k in (
+                        "NETCASH_OPERATE",
+                        "CONSTRUCT_LONG_ASSET",
+                        "TOTAL_PROFIT",
+                        "INCOME_TAX",
+                    )
+                )
+                and all(
+                    k in f["consolidated"] for k in ("cfo", "capex", "pretax", "tax")
+                )
+            ):
+                try:
+                    f["reference_bridge"] = bridge(
+                        f, config["scenarios"]["BASE_CASE"]["wacc"]
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    f["blocked"] = "未复核参考桥接缺项或无效 " + str(exc)
             continue
         if f["revision"] != approval:
             f["blocked"] = "年报摘录版本未经模型复核"

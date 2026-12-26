@@ -20,6 +20,8 @@ def rolling(values):
     ]
     size, i = max(gaps)
     return dict(
+        observed=values[-1],
+        shift=size,
         median=center,
         mad=mad,
         z=z,
@@ -78,4 +80,14 @@ def detect(fin):
         status = "INSUFFICIENT_DATA"
     else:
         status = "TEMPORARY_DISRUPTION" if flags else "NORMAL"
-    return dict(status=status, flags=flags, statistics=stats, quarter_yoy=q, ttm_yoy=t)
+    return dict(
+        status=status,
+        flags=flags,
+        statistics=stats,
+        quarter_yoy=q,
+        ttm_yoy=t,
+        interpretation="统计预警，未确认永久变化"
+        if status == "STRUCTURAL_CHANGE"
+        else None,
+        thresholds=dict(abs_z=3.5, shift=3, cusum=8, quarter_yoy=-0.5, ttm_yoy=-0.2),
+    )

@@ -67,7 +67,7 @@ def analyze(c, data, cfg, at, db=None):
             inputs,
             lambda: forecast(data, config, recovery),
         )
-    if operations.get("confidence") == "UNVERIFIED":
+    if regime["status"] != "STRUCTURAL_CHANGE" and operations.get("confidence") == "UNVERIFIED":
         profits = {
             name: years[0]["profit"] for name, years in operations["cases"].items()
         }

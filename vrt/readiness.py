@@ -88,12 +88,32 @@ def dependencies(m, company, data, health, config, at, estimates):
         or (row and row.get("period") != period)
     ):
         conflicts.append("财报期间不一致")
+    event = config.get("share_events", {}).get(s)
+    bridge = None
     if (
         quote.get("shares")
         and latest.get("TOTAL_SHARE")
         and quote["shares"] != latest["TOTAL_SHARE"]
     ):
-        conflicts.append("股本变动待复核")
+        if (
+            event
+            and period
+            and quote.get("period")
+            and event["published"] <= at[:10]
+            and period < event["effective"] <= quote["period"] <= at[:10]
+            and latest["TOTAL_SHARE"] == event["before"]
+            and event["before"] + event["delta"] == event["after"] == quote["shares"]
+        ):
+            bridge = event
+            if m != "forward_pe":
+                reasons.append("注销已核对，需同股本的权益或分红桥接")
+        else:
+            conflicts.append("股本变动待复核")
+    if quote.get("unit") not in (None, "元/股") or latest.get("unit") not in (
+        None,
+        "CNY / 股 / %",
+    ):
+        conflicts.append("行情或指标单位不一致")
     if any(rec.get("currency") not in (None, "CNY") for rec in (quote, latest)):
         conflicts.append("币种不一致")
     if any(rec.get("published", "") > at[:10] for rec in (quote, latest)):
@@ -105,10 +125,11 @@ def dependencies(m, company, data, health, config, at, estimates):
         conflicts.append("行情或指标来源冲突")
     if any(r.get("source_discrepancy") for r in data.get("metrics", [])[:5]):
         conflicts.append("近期正式报表存在冲突")
-    if data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE" and m != "sotp":
-        reasons.append("经营结构变化，暂停历史外推")
+
     override = config["overrides"].get(s, {}).get(m, {})
     params = {
+        "rim": "ke g growth",
+        "dividend_reference": "ke g growth",
         "forward_pe": "pe growth",
         "normalized_pe": "cycle_eps pe",
         "pb_roe": "ke g",
@@ -176,6 +197,14 @@ def dependencies(m, company, data, health, config, at, estimates):
                 conflicts.append("年度 EPS 股本或币种不一致")
         if not estimates:
             optional.append("earnings_forecasts.next_eps")
+    elif m == "rim":
+        bank = data.get("bank_projection", {})
+        periods.update(annual=filing.get("period"), reviewed=quarterly.get("period"))
+        need("bank.rim + capital_ddm", bank.get("status") == "REFERENCE_ONLY")
+        if bank.get("reason"):
+            reasons.append(bank["reason"])
+        for k in ("annual_filings", "quarterly_filings"):
+            need(k, current(health.get(k, {})))
     elif m == "pb_roe":
         fields("financial_ratios", latest, "BPS")
         if config.get("long_roe") is None:
@@ -226,16 +255,27 @@ def dependencies(m, company, data, health, config, at, estimates):
             periods["annual"] = fy.get("period")
             need("annual.TOTAL_SHARE", fy.get("TOTAL_SHARE") is not None)
             periods["reviewed"] = filing.get("period")
+            if filing and (
+                filing.get("currency") != "CNY"
+                or filing.get("unit") != "元"
+                or filing.get("published", "") > at[:10]
+            ):
+                conflicts.append("年报单位、币种或披露日冲突")
             if filing.get("reconciliation", {}).get("missing"):
                 reasons.append("年报缺少同期交叉核对值")
             if filing and not current(health.get("annual_filings", {})):
                 reasons.append("年报过期或未通过校验")
             need("annual_filings", bool(filing))
-            need(
-                "fcff_filings.approval",
-                bool(filing.get("revision"))
-                and config.get("fcff_filings", {}).get(s) == filing.get("revision"),
-            )
+            if filing.get("reference_bridge") and s not in config.get(
+                "fcff_filings", {}
+            ):
+                path = "unreviewed_annual"
+            else:
+                need(
+                    "fcff_filings.approval",
+                    bool(filing.get("revision"))
+                    and config.get("fcff_filings", {}).get(s) == filing.get("revision"),
+                )
             fields(
                 "annual_filings",
                 filing.get("consolidated", {}),
@@ -243,7 +283,7 @@ def dependencies(m, company, data, health, config, at, estimates):
             )
             fields(
                 "bridge",
-                filing.get("bridge", {}),
+                filing.get("bridge", filing.get("reference_bridge", {})),
                 "fcff net_debt non_operating minority dividends_payable",
             )
             if not filing:
@@ -265,7 +305,7 @@ def dependencies(m, company, data, health, config, at, estimates):
             params += " " + m
             if m == "fcff":
                 params += " net_debt non_operating minority dividends_payable"
-    elif m == "ddm":
+    elif m in ("ddm", "dividend_reference"):
         periods["dividends"] = sorted(
             {
                 d["period"]
@@ -282,6 +322,50 @@ def dependencies(m, company, data, health, config, at, estimates):
         )
         if company["type"] == "bank":
             fields("bank", row.get("bank", {}), "cet1_pct tier1_pct capital_pct")
+        if m == "dividend_reference":
+            # Only completed fiscal years with a consistent denominator and covered payout.
+            sample = []
+            for a in annual[:3]:
+                paid = [
+                    d
+                    for d in data.get("dividends", [])
+                    if d["period"] in periods["dividends"]
+                    and d["period"][:4] == a["period"][:4]
+                    and d.get("EX_DIVIDEND_DATE")
+                    and d["EX_DIVIDEND_DATE"][:10] <= at[:10]
+                    and d.get("PRETAX_BONUS_RMB")
+                    and d.get("currency") == "CNY"
+                    and d.get("published", "") <= at[:10]
+                ]
+                dps = sum(d["PRETAX_BONUS_RMB"] for d in paid) / 10
+                if (
+                    a["currency"] == "CNY"
+                    and a.get("TOTAL_SHARE") == quote.get("shares")
+                    and all(d.get("TOTAL_SHARES") == a["TOTAL_SHARE"] for d in paid)
+                    and 0 < dps <= (a.get("EPSJB") or 0)
+                ):
+                    sample.append(dict(year=int(a["period"][:4]), dps=dps))
+            periods["sample"] = sample
+            need(
+                "近三年同股本且盈利覆盖的已除息 DPS",
+                [r["year"] for r in sample] == [int(at[:4]) - i for i in (1, 2, 3)],
+            )
+    if data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE" and m != "sotp":
+        independent = path == "analyst" or (
+            m in ("fcff", "fcfe", "normalized_pe")
+            and all(
+                override.get(case, {}).get("post_change_period") == period
+                and period
+                and override[case].get("source")
+                and override[case].get("scenario_approved") is True
+                and all(key in override[case] for key in params.split())
+                for case in config["scenarios"]
+            )
+        )
+        if not independent:
+            reasons.append(
+                "经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景"
+            )
     for k in params.split():
         need(
             "scenarios." + k,
@@ -291,7 +375,7 @@ def dependencies(m, company, data, health, config, at, estimates):
             ),
         )
     datasets = {"daily_prices", "financial_ratios"}
-    if path == "reviewed_annual":
+    if path in ("reviewed_annual", "unreviewed_annual"):
         datasets.update(
             (
                 "annual_filings",
@@ -308,7 +392,7 @@ def dependencies(m, company, data, health, config, at, estimates):
         datasets.add("earnings_forecasts")
     if company["type"] == "bank":
         datasets.add("quarterly_filings")
-    if m == "ddm":
+    if m in ("ddm", "dividend_reference"):
         datasets.add("dividends")
     diagnostics = {}
     for dataset in sorted(datasets):
@@ -342,6 +426,7 @@ def dependencies(m, company, data, health, config, at, estimates):
     )
     return dict(
         path=path,
+        share_event=bridge,
         diagnostics=diagnostics,
         required_fields=required,
         missing_required_fields=missing,

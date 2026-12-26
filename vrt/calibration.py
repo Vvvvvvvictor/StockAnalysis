@@ -201,4 +201,11 @@ def calibrate(c, data, cfg, at):
                     if key != "pe"
                     else v * base[key] / scenarios["BASE_CASE"][key]
                 )
-    return params, dict(cfg["valuation_models"], scenarios=cases, long_roe=roe)
+    basis = (
+        params["pe"]["estimation_method"]
+        if params["pe"]["value"] is not None
+        else "valuation_models 通用示例倍数，缺少可靠的行业校准"
+    )
+    return params, dict(
+        cfg["valuation_models"], scenarios=cases, long_roe=roe, pe_basis=basis
+    )

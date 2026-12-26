@@ -74,7 +74,14 @@ function charts(){
  }
  const t=$('#trend')
  if(t&&t.clientWidth){
-  const range=$('#range').value,rows=JSON.parse(t.dataset.history),end=Date.parse(rows.at(-1).date)
+  const model=$('#history-model').value, range=$('#range').value
+  const rows=JSON.parse(t.dataset.history).map(r=>({date:r.date,market_price:r.market_price,...r.models?.[model]}))
+  const end=Date.parse(rows.at(-1).date)
+  $('#model-records').replaceChildren(...rows.slice().reverse().map(r=>{
+   const p=document.createElement('p')
+   p.textContent=r.date.slice(0,19)+' · '+model+' · '+(r.model_status||'无记录')+' · 基准 '+(r.base_value?.toFixed(2)??'—')
+   return p
+  }))
   plot(t,rows.filter(r=>range==='ALL'||end-Date.parse(r.date)<=parseInt(range)*(range.endsWith('M')?31:365)*86400000),['market_price','base_value','bear_value','bull_value'])
  }
 }
@@ -87,7 +94,8 @@ function tab(){
 window.onhashchange=tab;window.onresize=charts
 if($('#model')){
  const pick=()=>all('.model').forEach(d=>d.hidden=d.dataset.id!==$('#model').value)
- $('#model').oninput=pick;pick()
+ $('#model').oninput=()=>{pick();$('#history-model').value=$('#model').value;charts()}
+ $('#history-model').oninput=charts;pick()
  if($('#bank-series'))$('#bank-series').oninput=charts
  $('#frequency').oninput=$('#series').oninput=$('#range').oninput=charts
  for(const el of all('.grid')){
@@ -110,7 +118,7 @@ if($('#model')){
       stages.forEach((rate,i)=>{cf*=1+rate;pv+=cf/(1+y)**(i+1)})
       v=pv+cf*(p.exit_multiple??((1+x)/(y-x)))/(1+y)**stages.length
       if(key==='fcff')v+=p.non_operating-p.net_debt-p.minority-(p.dividends_payable??0)
-      if(key!=='ddm')v/=p.shares
+      if(!['ddm','dividend_reference'].includes(key))v/=p.shares
      }
      const ok=Number.isFinite(v)&&(g.x==='revenue_growth'?x>-1&&y<=1:v>0&&y>0&&(g.x==='g'?x>-1&&(x<y||p.exit_multiple):g.x==='roe'?y>p.g&&x>p.g:x>0))
      html+='<td style="background:rgba(31,178,148,'+(ok?Math.min(.65,Math.abs(v/(g.values[2][2]||1))*.27):0)+')">'+(ok?v.toFixed(2):'无效')+'</td>'

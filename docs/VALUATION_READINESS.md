@@ -56,3 +56,7 @@ python scripts/filing_candidates.py site/stocks/SZSE-300760/research.json 2026-0
 ```
 
 从 FORMAL 和 REVISION 公告中排除摘要和解读，给出 PDF 候选链接。对[迈瑞三季报](https://pdf.dfcfw.com/pdf/H2_AN202610291831179830_1.pdf)核对封面证券代码、期间与文件 SHA-256，按报表金额在文本内定位 12 项候选、保留页码和重复行。散列为 `48335c9216d77309a0bf93913eef1ddd73ac81ad1f191f0a102e4e1debd1944e`。本地输出 data/valuation_audit/mindray-pending.json。仅支持可抽取文本且金额按元带两位小数的候选定位。命中不能判定符号、单位、列、母公司或合并、归属或版本，始终 PENDING_REVIEW。需要人工核对原文、日期、税、少数权益、重复确认及桥接后单独审批。
+
+## 后续复核
+
+本文前述结果保留为 3.0 历史基线。3.1 的实际部署输入、业务适配、结构信号、股本公告和逐股逐模型变化见 [MULTI_MODEL.md](MULTI_MODEL.md)。发布流程对同一提交复用 Linux 与 macOS CI，检查 40 家的模型、默认、页面与覆盖。上次成功站点的 coverage.json 用于检测模型消失，首次无该文件时采用 docs/deployment.json。发现损失先阻止发布并输出原因，需复核证据。数据缺口、未复核和结构阻断可同时命中，不能相加作为公司数。

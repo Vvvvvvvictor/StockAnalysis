@@ -20,7 +20,10 @@ concurrency:
   group: vrt-pages
   cancel-in-progress: false
 jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
   build:
+    needs: verify
     timeout-minutes: ${{ fromJSON(vars.VRT_BUILD_MINUTES || '65') }}
     if: github.ref_name == github.event.repository.default_branch && vars.VRT_PUBLISH == 'yes' && vars.VRT_DATA_RIGHTS == 'confirmed'
     runs-on: ${{ vars.VRT_RUNNER || 'ubuntu-latest' }}
@@ -113,7 +116,14 @@ jobs:
           fi
           SECONDS=0
           trap 'echo "Pre-deploy checks (gate + Chromium setup + browser) · $SECONDS s" | tee -a "$GITHUB_STEP_SUMMARY"' EXIT
-          uv run python scripts/gate.py site
+          previous="$RUNNER_TEMP/previous.json"
+          code=$(curl -LsS --max-time 30 -o "$previous" -w '%{http_code}' "${VRT_PUBLIC_URL%/}/coverage.json")
+          case "$code" in
+            200) ;;
+            404) previous=docs/deployment.json ;;
+            *) echo "Previous coverage unavailable ($code)" >&2; exit 1 ;;
+          esac
+          uv run python scripts/gate.py site "$previous"
           uv run playwright install chromium --only-shell
           time uv run python tests/browser.py site
       - id: artifact

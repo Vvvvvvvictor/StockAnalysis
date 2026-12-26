@@ -14,7 +14,7 @@ from .backtest import history as validation_history
 from .bank import TABLES
 from .history import monthly
 from .screen import overview, universe
-from .snapshot import check, load, snapshot
+from .snapshot import check, history, load, snapshot
 from .store import ROOT, dump, rows
 
 
@@ -197,7 +197,10 @@ def build(db, cfg, site: Path, current=None):
     total = len(cfg["candidates"].keys() | stocks.keys())
     for s in cfg["candidates"]:
         if s not in stocks:
-            stocks[s] = snapshot(db, cfg, s, validation)
+            x = stocks[s] = snapshot(db, cfg, s, validation)
+            x["valuation_history"] = (
+                history(db, s, x["generated_at"]) + x["valuation_history"]
+            )
             if len(stocks) % 10 == 0:
                 print(
                     f"[BUILD] Phase 3 | {len(stocks)}/{total} stocks | elapsed {time.monotonic() - begun:.1f}s",
@@ -296,8 +299,21 @@ def build(db, cfg, site: Path, current=None):
         if site.exists():
             if any(site.iterdir()) and not (site / ".vrt").exists():
                 raise ValueError("unmanaged output directory")
-            site.rename(old)
         try:
+            with db:
+                for s, x in stocks.items():
+                    if s not in cfg["stocks"]:
+                        db.execute(
+                            "insert into candidate_history values(?,?,?,?)",
+                            (
+                                s,
+                                x["generated_at"],
+                                x["snapshot_id"],
+                                dump(x["valuation_history"][-1]),
+                            ),
+                        )
+            if site.exists():
+                site.rename(old)
             (stage / ".vrt").touch()
             stage.rename(site)
         except BaseException:

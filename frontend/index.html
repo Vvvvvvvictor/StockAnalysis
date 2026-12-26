@@ -20,9 +20,9 @@
 {% if not x %}
 <nav><a href="#value">全部股票</a><a href="#screen">质量筛选</a><a href="#industries">行业总览</a></nav>
 <article id="value"><small>WORKSPACE　 /　 01</small><h1>研究总览 <small id="stock-hits">{{stocks|length}} 家</small></h1>
-<p>自选 {{watchlist|length}} 家 · 其余为候选企业，缺失数据保留显示 · 首个可用模型参考情景　·　未校准假设，仅供研究</p>
+<p>自选 {{watchlist|length}} 家 · 其余为候选企业，缺失数据保留显示 · 原配置默认模型参考情景　·　未校准假设，仅供研究</p>
 <section class="scroll overview"><table><thead><tr>{% for n in ['公司','收盘价','PE TTM','PB','报告期','营收（累计）','归母净利润（累计）','ROE %','股息率','基准','安全边际','模型','行情','悲观','乐观','基准变化','Forward PE'] %}<th>{{n}}</th>{% endfor %}</tr></thead>
-<tbody class="listed">{% for s,v in stocks.items() %}{% set q=v.market_price %}{% set h=v.valuation_history[-1] %}<tr {{attrs(v)}}><td><a href="stocks/{{s|slug}}/">{{v.company.name}}</a><small> {{s}}</small></td><td>{{q.price|f}}</td><td>{{q.pe_ttm|f}}</td><td>{{q.pb|f}}</td>{% set fin=v.financial_metrics[0] if v.financial_metrics else {} %}<td>{{fin.period|f}}</td><td>{{fin.TOTALOPERATEREVE|f}}</td><td>{{fin.PARENTNETPROFIT|f}}</td><td>{{v.financial_metrics[0].ROEJQ|f if v.financial_metrics else '缺财报'}}</td><td>{{q.yield|f(true)}}</td><td>{{h.base_value|f}}</td><td class="accent">{{h.margin_of_safety|f(true)}}</td><td>{{v.primary or '数据不足'}}</td><td>{{v.data_quality.daily_prices.status}}</td><td>{{h.bear_value|f}}</td><td>{{h.bull_value|f}}</td><td>{{h.delta_base_value|f}}</td><td>{{(q.price/v.valuation_scenarios.BASE_CASE.forward_eps)|f if v.primary=='forward_pe' else '不适用'}}</td></tr>{% endfor %}</tbody></table></section>
+<tbody class="listed">{% for s,v in stocks.items() %}{% set q=v.market_price %}{% set h=v.valuation_history[-1] %}<tr {{attrs(v)}}><td><a href="stocks/{{s|slug}}/">{{v.company.name}}</a><small> {{s}}</small></td><td>{{q.price|f}}</td><td>{{q.pe_ttm|f}}</td><td>{{q.pb|f}}</td>{% set fin=v.financial_metrics[0] if v.financial_metrics else {} %}<td>{{fin.period|f}}</td><td>{{fin.TOTALOPERATEREVE|f}}</td><td>{{fin.PARENTNETPROFIT|f}}</td><td>{{v.financial_metrics[0].ROEJQ|f if v.financial_metrics else '缺财报'}}</td><td>{{q.yield|f(true)}}</td><td>{{h.base_value|f}}</td><td class="accent">{{h.margin_of_safety|f(true)}}</td><td>{{v.preferred_model or '未指定'}}{{' · 不可用' if not v.primary}}</td><td>{{v.data_quality.daily_prices.status}}</td><td>{{h.bear_value|f}}</td><td>{{h.bull_value|f}}</td><td>{{h.delta_base_value|f}}</td><td>{{(q.price/v.valuation_scenarios.BASE_CASE.forward_eps)|f if v.primary=='forward_pe' else '不适用'}}</td></tr>{% endfor %}</tbody></table></section>
 <h2>年度归母净利润 <small>亿元 · 最近十年</small></h2>
 <div class="tiles listed">{% for s,v in stocks.items() %}<section {{attrs(v)}}><a href="stocks/{{s|slug}}/">{{v.company.name}} ↗</a><small>{{v.company.industry}} · {{v.market_price.period or '暂无行情'}}</small><div class="chart" data-series='{{annual_profits(v)|tojson}}'></div></section>{% endfor %}</div></article>
 {% include "screen.html" %}
@@ -33,11 +33,10 @@
 <nav>{% for id,title in [('value','估值'),('finance','财报'),('analysis','盈利与预测'),('quality','盈利质量'),('dividend','分红'),('history','实算历史'),('health','数据健康'),('ai','AI Research')] %}<a href="#{{id}}">{{title}}</a>{% if id=='history' and charts %}<a href="#multiples">历史估值</a>{% endif %}{% endfor %}</nav>
 <article id="value"><div class="kpis">{% for n,k in [('悲观','bear_value'),('基准','base_value'),('乐观','bull_value'),('安全边际','margin_of_safety')] %}<div><small>{{n}}</small><strong>{{h[k]|f(loop.last)}}</strong></div>{% endfor %}</div>
 {{latest(x)}}<section><h2>年度归母净利润 <small>亿元 · 最近十年</small></h2><div class="chart" data-series='{{chart_rows(x)|tojson}}'></div></section>
-{% if not x.primary %}<section><h2>本期无可用估值</h2>
-{% for model,val in x.valuation_models.items() %}<p>{{model}} · {{val.reason or '该业务类型不适用'}}</p>{% else %}<p>未配置适用模型</p>{% endfor %}</section>{% endif %}
-<section><h2>模型审计 <select id="model">{% for m in x.valuation_models %}<option {{'selected' if m==x.primary}}>{{m}}</option>{% endfor %}</select></h2>
-<p>未经校准的参考情景 · 顶部采用 {{x.primary or 'INSUFFICIENT_DATA'}} · 首个可用模型，未合并</p>
-{% for m,v in x.valuation_models.items() %}<div class="model" data-id="{{m}}"><small>{{v.status}} · v{{x.model_version}}</small><p>{{v.formula}}</p>{% if v.basis %}<p class="warn">{{v.basis}}</p>{% endif %}
+{% include 'models.html' %}
+<section><h2>模型审计 <select id="model">{% if not x.preferred_model %}<option value="" selected>请选择模型</option>{% endif %}{% for m in x.valuation_models %}<option {{'selected' if m==x.preferred_model}}>{{m}}</option>{% endfor %}</select></h2>
+<p>未经校准的参考情景 · 顶部采用 {{x.preferred_model or '未指定'}} · 切换仅影响明细和历史图</p>
+{% for m,v in x.valuation_models.items() %}<div class="model" data-id="{{m}}"><small>{{v.status}} · v{{x.model_version}} · 参数 {{v.parameter_version[:12]}}</small><p>{{v.formula}}</p>{% if v.basis %}<p class="warn">{{v.basis}}</p>{% endif %}
 {% if m=='fcff' and v.cases and v.cases.BASE_CASE.inputs.verification=="reviewed annual reference" %}{{bridge(x.annual_filings[0].bridge)}}{% endif %}{% if v.readiness %}{% set check=v.readiness %}
 {% if check.status=='NOT_APPLICABLE' %}<p>该业务类型不适用</p>
 {% else %}
@@ -45,13 +44,16 @@
 {% if check.blocking_reason %}
 <p class="warn">{{check.blocking_reason}}</p>
 <p>其他可用模型　{% for key,val in x.valuation_models.items() if val.cases %}{{key}} {% else %}无{% endfor %}</p>
-<p>历史估值　{% set previous=x.valuation_history|selectattr('model','equalto',m)|list %}{{previous[-1].date[:10] if previous else '无该模型的历史主估值'}}</p>
+<p>历史估值请在实算历史按模型查看</p>
 {% endif %}
 {% for name,d in check.diagnostics.items() %}<p>{{name}} · {{d.cause}} · {{d.period or '无记录'}}{{' · 保留旧数据' if d.retained}}</p>{% endfor %}
 <details><summary>必要字段、可选缺口与来源核对</summary><pre>{{check|tojson(indent=2)}}</pre></details>
 {% endif %}{% else %}<p class="warn">{{v.reason}}</p>{% endif %}
-{% if v.cases %}<div class="scroll"><table><thead><tr><th>情景</th><th>元 / 股</th><th>安全边际</th></tr></thead><tbody>{% for key,label in [('BEAR_CASE','悲观'),('BASE_CASE','基准'),('BULL_CASE','乐观')] %}<tr><td>{{label}}</td><td>{{v.cases[key].value|f}}</td><td>{{v.cases[key].mos|f(true)}}</td></tr>{% endfor %}</tbody></table></div>
+{% if v.cases %}<div class="scroll"><table><thead><tr><th>情景</th><th>元 / 股</th><th>安全边际</th><th>潜在涨跌幅</th></tr></thead><tbody>{% for key,label in [('BEAR_CASE','悲观'),('BASE_CASE','基准'),('BULL_CASE','乐观')] %}<tr><td>{{label}}</td><td>{{v.cases[key].value|f}}</td><td>{{v.cases[key].mos|f(true)}}</td><td>{{v.cases[key].upside|f(true)}}</td></tr>{% endfor %}</tbody></table></div>
+<details><summary>数据来源及参数版本</summary><pre>{{v.sources|tojson(indent=2)}}
+{{v.parameter_version}}</pre></details>
 <details><summary>三情景输入及计算明细</summary><pre>{{v.cases|tojson(indent=2)}}</pre></details>
+{% if v.sensitivity %}<details><summary>敏感性分析</summary><pre>{{v.sensitivity|tojson(indent=2)}}</pre></details>{% endif %}
 {% if m in x.reverse_valuation %}隐含现金流年增速 {{x.reverse_valuation[m]|f(true)}}{% endif %}
 {% if m in x.sensitivity_analysis %}<h3>敏感性分析 · 临时情景</h3><div class="grid" data-grid='{{x.sensitivity_analysis[m]|tojson}}' data-params='{{v.cases.BASE_CASE.inputs|tojson}}'></div>{% endif %}{% endif %}</div>{% endfor %}</section>
 {% if x.sensitivity_analysis.get('operations') %}<section><h2>营收增长与营业利润率</h2><p>临时情景 · 以最新 TTM 营收为基数，显示下一年营业利润（亿元）。</p><div class="grid" data-grid='{{x.sensitivity_analysis.operations|tojson}}' data-params='{{x.sensitivity_analysis.operations.inputs|tojson}}'></div></section>{% endif %}</article>
@@ -82,8 +84,8 @@
 </tbody></table></div>
 {% else %}{% if x.quality_screen %}{% set grade=x.quality_screen %}<section><small>{{grade.version}}　/　{{grade.template}}</small><h2>{{grade.status}} · 完整评分 {{grade.score|f}}　覆盖 {{grade.coverage|f(true)}}</h2><p>未通过　{{grade.failed|join(' · ') or '—'}}</p><p>未知　{{grade.unknown|join(' · ') or '—'}}</p><p class="warn">经营预警　{{grade.warnings|join(' · ') or '—'}}</p><details><summary>评分与趋势依据</summary><pre>{{grade|tojson(indent=2)}}</pre></details></section>{% endif %}{% for f in x.annual_filings if f.bridge %}<section><small>{{f.period}}</small>{{bridge(f.bridge)}}</section>{% endfor %}<h2>盈利与资本效率</h2>{{table(x.financial_metrics,[('period','报告期'),('ROEJQ','ROE %'),('ZZCJLL','ROA %'),('XSMLL','毛利率 %'),('XSJLL','净利率 %'),('operating_margin','营业利润率'),('fcf','FCF'),('cash_conversion','经营现金 / 净利润'),('nonrecurring','非经常损益'),('LD','流动比率'),('PARENTNETPROFIT_cagr3','归母 CAGR 3Y'),('TOTALOPERATEREVE_cagr5','营收 CAGR 5Y')])}}<p>ROIC、净债务及少数股东权益只展示已核实口径。非百分号比率以小数表示。</p>{% endif %}</article>
 <article id="dividend"><h2>分红记录 <small>近一年税前股息率 {{q.yield|f(true)}}</small></h2><p>{{x.warnings[-2]}} <a href="#finance">核对母公司报表 ↗</a></p>{{table(x.dividends,[('period','报告期'),('published','公告'),('EX_DIVIDEND_DATE','除息'),('dps','元 / 股'),('total','总额估算'),('ASSIGN_PROGRESS','进度'),('payment_status','付款核实')])}}<h3>年度覆盖</h3>{{table(x.financial_metrics|selectattr('payout','defined'),[('period','年报'),('dps','每股'),('payout','支付率'),('fcf_coverage','FCF 覆盖')])}}</article>
-<article id="history"><h2>实算历史 <small>收盘 · 基准 · 悲观 / 乐观</small></h2><select id="range">{% for t in ['ALL','1M','3M','6M','1Y','3Y','5Y'] %}<option>{{t}}</option>{% endfor %}</select><div id="trend" data-history='{{x.valuation_history|tojson}}'></div>
-{% for a in x.valuation_history|reverse %}<p><a href="{{a.data_snapshot_id ~ '.json' if x.company.symbol in watchlist else 'research.json'}}">{{a.date[:19]}}</a>　{{a.model|f}}　基准 {{a.base_value|f}}　价格 {{a.market_price|f}}　边际 {{a.margin_of_safety|f(true)}}　{{a.changes|join(' · ')}}</p>{% endfor %}<h3>财报与分红事件</h3>{{table(x.financial_metrics,[('published','公告日期'),('period','报告期'),('dps','年度每股分红')])}}</article>
+<article id="history"><h2>实算历史 <small>按模型分列 · 收盘 · 基准 · 悲观 / 乐观</small></h2><select id="history-model"><option value="">选择历史模型</option>{% for m in x.valuation_models %}<option {{'selected' if m==x.preferred_model}}>{{m}}</option>{% endfor %}</select><select id="range">{% for t in ['ALL','1M','3M','6M','1Y','3Y','5Y'] %}<option>{{t}}</option>{% endfor %}</select><div id="trend" data-history='{{x.valuation_history|tojson}}'></div>
+<div id="model-records"></div><details><summary>当时首页记录</summary>{% for a in x.valuation_history|reverse %}<p>{% if a.compact %}{{a.date[:19]}}{% else %}<a href="{{a.data_snapshot_id ~ '.json' if x.company.symbol in watchlist else 'research.json'}}">{{a.date[:19]}}</a>{% endif %}　{{a.model|f}}　基准 {{a.base_value|f}}　价格 {{a.market_price|f}}　边际 {{a.margin_of_safety|f(true)}}　{{a.changes|join(' · ')}}</p>{% endfor %}</details><h3>财报与分红事件</h3>{{table(x.financial_metrics,[('published','公告日期'),('period','报告期'),('dps','年度每股分红')])}}</article>
 {% if charts %}<article id="multiples">{{multiples(x.historical_valuation)}}{% for key,series in charts|dictsort %}<section><h3>{{key}} <small>月中位数 · 至少五个有效日</small></h3><div data-monthly='{{series|tojson}}'></div></section>{% endfor %}</article>{% endif %}
 <article id="health"><h2>数据健康</h2>
 {% if is_bank %}<details><summary>银行指标覆盖 · 可用期数 / 适用期数</summary>

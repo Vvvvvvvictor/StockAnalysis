@@ -73,6 +73,9 @@ def smoke(site):
                 assert page.locator("#value svg").count()
             snapshot = json.loads((folder / "research.json").read_text())
             original = page.locator("#model").input_value()
+            assert original == (snapshot["preferred_model"] or "")
+            assert page.locator("[data-method]").count() == len(snapshot["valuation_models"])
+            assert page.locator("#history-model").input_value() == original
             if snapshot.get("annual_filings"):
                 page.click('nav a[href="#finance"]')
                 page.locator(".filing").first.wait_for()
@@ -119,10 +122,11 @@ def smoke(site):
                         assert cells[i * 5 + j] == (
                             f"{price:.2f}" if price is not None else "无效"
                         )
-                page.select_option("#model", label=original)
+                page.select_option("#model", value=original)
             if page.locator("#model option").count() > 1:
                 page.select_option("#model", index=1)
-                page.select_option("#model", label=original)
+                assert page.locator("#history-model").input_value() == page.locator("#model").input_value()
+                page.select_option("#model", value=original)
             if page.locator(".grid input:visible").count():
                 grid = page.locator(".grid:visible").first
                 before = grid.inner_text()

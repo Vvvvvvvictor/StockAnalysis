@@ -1,0 +1,26 @@
+<section>
+<h2>估值方法对比 <small>元 / 股 · 未校准参考</small></h2>
+<p>默认 {{x.preferred_model or '未指定'}}{% if not x.primary %} · 默认不可用　{{x.valuation_models[x.preferred_model].reason if x.preferred_model else '原配置为空'}}{% endif %}</p>
+{% if x.fallback_model %}<p>备选 {{x.fallback_model}} · 可在模型审计中临时选择，首页保持默认</p>{% endif %}
+{% if x.available_models %}
+{% set scale=namespace(top=x.market_price.price) %}
+{% for m in x.available_models %}{% for c in x.valuation_models[m].cases.values() %}{% set scale.top=[scale.top,c.value]|max %}{% endfor %}{% endfor %}
+<p>虚线为收盘价 {{x.market_price.price|f}}　● 悲观　<em style="color:var(--a)">● 基准</em>　<em style="color:var(--gold)">● 乐观</em></p>
+<svg role="img" aria-label="估值区间与收盘价" viewBox="0 0 570 {{36*x.available_models|length+24}}" style="width:100%">
+{% set price=155+390*x.market_price.price/scale.top %}
+<path stroke="currentColor" stroke-dasharray="4 4" d="M{{price}} 0 v{{36*x.available_models|length+12}}"/>
+{% for m in x.available_models %}{% set y=loop.index0*36+24 %}{% set cases=x.valuation_models[m].cases %}
+<text fill="currentColor" font-size="13" x="0" y="{{y+4}}">{{m}}</text>
+<path stroke="var(--muted)" stroke-width="3" d="M{{155+390*cases.BEAR_CASE.value/scale.top}} {{y}} H{{155+390*cases.BULL_CASE.value/scale.top}}"/>
+{% for k,color in [('BEAR_CASE','currentColor'),('BASE_CASE','var(--a)'),('BULL_CASE','var(--gold)')] %}
+<circle cx="{{155+390*cases[k].value/scale.top}}" cy="{{y}}" r="6" fill="{{color}}"><title>{{m}} {{k}} {{cases[k].value|f}}</title></circle>
+{% endfor %}{% endfor %}</svg>
+{% endif %}
+<div class="scroll"><table><thead><tr>{% for col in ['模型','适用分类','悲观','基准','乐观','安全边际','涨跌空间','置信度','报告期','状态'] %}<th>{{col}}</th>{% endfor %}</tr></thead>
+<tbody>{% for m,v in x.valuation_models.items() %}
+<tr data-method="{{m}}"><td>{{m}}{{' · 默认' if m==x.preferred_model}}</td><td>{{v.valuation_class}} · {{'适用' if v.applicable else '不适用'}}</td>
+{% if v.cases %}{% set b=v.cases.BASE_CASE %}<td>{{v.cases.BEAR_CASE.value|f}}</td><td>{{b.value|f}}</td><td>{{v.cases.BULL_CASE.value|f}}</td><td>{{b.mos|f(true)}}</td><td>{{b.upside|f(true)}}</td>
+{% else %}<td colspan="5" style="white-space:normal;min-width:18em">{{v.reason}}</td>{% endif %}
+<td>{{v.readiness.confidence}}</td><td>{{v.readiness.data_periods.latest or v.readiness.data_periods.expected or '无'}}</td><td>{{v.status}}</td></tr>
+{% endfor %}</tbody></table></div>
+</section>

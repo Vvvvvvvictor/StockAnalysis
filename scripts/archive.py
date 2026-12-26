@@ -14,7 +14,13 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-tables = ("records", "attempts", "valuation_results", "pipeline_runs")
+tables = (
+    "records",
+    "attempts",
+    "valuation_results",
+    "pipeline_runs",
+    "candidate_history",
+)
 
 
 def sha(path):
@@ -66,8 +72,10 @@ def read(path):
 
 
 def metadata(batch):
+    # Older batches predate compact candidate history.
     return dict(
-        counts=batch["counts"], watermarks=batch.get("watermarks", batch["counts"])
+        counts={"candidate_history": 0, **batch["counts"]},
+        watermarks={"candidate_history": 0, **batch.get("watermarks", batch["counts"])},
     )
 
 
@@ -76,7 +84,7 @@ def replay(db, files):
         for path in files:
             batch = read(path)
             for k in tables:
-                rows = batch[k]
+                rows = batch.get(k, []) if k == "candidate_history" else batch[k]
                 if not rows:
                     continue
                 marks = batch.get("ids", {}).get(k)
@@ -230,6 +238,8 @@ def archive(db, folder, restore, every=30, size=64 << 20):
             expected = (
                 manifest.get("state") if hashes == known else metadata(read(files[-1]))
             )
+            if expected:
+                expected = metadata(expected)
             cp = manifest.get("checkpoint")
             offset = 0
             if restore_mode:

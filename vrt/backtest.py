@@ -97,7 +97,7 @@ def _history(db, at):
     outcomes = {}
     for symbol, stamp, raw in db.execute(
         """select symbol,at,snapshot from valuation_results
-        where at <= ? and json_extract(snapshot,'$.model_version')='3.0' order by at""",
+        where at <= ? and json_extract(snapshot,'$.model_version') in ('3.0','3.1') order by at""",
         (at,),
     ):
         x = json.loads(raw)

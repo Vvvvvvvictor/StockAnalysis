@@ -62,7 +62,13 @@ def inspect_pdf(snapshot, period, pdf):
         raise ValueError("check issuer and report period")
     row = next(r for r in snapshot["financial_metrics"] if r["period"] == period)
     fields = {}
-    for key, metric in CHECKS.items():
+    for key, metric in {
+        **CHECKS,
+        "interest_expense": "FE_INTEREST_EXPENSE",
+        "cash": "END_CCE",
+        "minority": "MINORITY_EQUITY",
+        "shares": "TOTAL_SHARE",
+    }.items():
         value = row.get(metric)
         if value is None:
             continue
@@ -73,7 +79,19 @@ def inspect_pdf(snapshot, period, pdf):
             for line in page.splitlines():
                 if re.search(r"(?<![\d,.])" + re.escape(amount) + r"(?![\d,.])", line):
                     matches.append(dict(page=n, line=line.strip()))
-        fields[key] = dict(metric=metric, expected=value, hits=matches)
+        corroboration = {}
+        for dataset, records in snapshot.get("financial_statements", {}).items():
+            for record in records:
+                if record["period"] == period and record.get(metric) is not None:
+                    corroboration[dataset] = dict(
+                        value=record[metric],
+                        revision=record.get("revision"),
+                        published=record.get("published"),
+                        matches=record[metric] == value,
+                    )
+        fields[key] = dict(
+            metric=metric, expected=value, hits=matches, cross_checks=corroboration
+        )
     return dict(
         status="PENDING_REVIEW",
         symbol=snapshot["company"]["symbol"],

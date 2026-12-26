@@ -266,20 +266,33 @@ def compare(data, params, config, bank):
             + c["perpetual_paid"]
             - c["prior_perpetual_paid"],
         )
+
+        def projection(case):
+            return project(
+                row,
+                c,
+                dict(bank, base_growth=config["scenarios"]["BASE_CASE"]["growth"]),
+                case,
+                params["roe"]["value"],
+                params["payout"]["value"],
+                history,
+            )
+
+        base = config["scenarios"]["BASE_CASE"]
+        sensitivity = []
+        for ke in (base["ke"] - 0.01, base["ke"], base["ke"] + 0.01):
+            try:
+                sensitivity.append(
+                    dict(ke=ke, value=projection(dict(base, ke=ke))["rim"])
+                )
+            except ValueError as exc:
+                sensitivity.append(dict(ke=ke, reason=str(exc)))
         return dict(
+            sensitivity=sensitivity,
             status="REFERENCE_ONLY",
             assumptions=bank,
             cases={
-                name: project(
-                    row,
-                    f["consolidated"],
-                    dict(bank, base_growth=config["scenarios"]["BASE_CASE"]["growth"]),
-                    case,
-                    params["roe"]["value"],
-                    params["payout"]["value"],
-                    history,
-                )
-                for name, case in config["scenarios"].items()
+                name: projection(case) for name, case in config["scenarios"].items()
             },
         )
     except (KeyError, ArithmeticError, ValueError, TypeError) as exc:

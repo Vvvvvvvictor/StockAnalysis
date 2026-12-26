@@ -51,7 +51,7 @@ def curve(rows, key):
 
 def forecast(data, config, recovery):
     f = data["metrics"]
-    if not f or data["bank"]:
+    if not f or data["bank"] or data.get("broker"):
         return dict(reason="无可用工业企业样本")
     a = f[0]
     if recovery and recovery["period"] != a["period"]:

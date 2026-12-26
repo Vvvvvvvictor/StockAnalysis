@@ -2,6 +2,12 @@
 
 面向个人研究的静态 A 股终端。行情、报表摘要、模型、导出、定时任务均无需 LLM。参数是未经校准的演示假设，输出仅供研究。仅模型测试使用虚构数字，生产环境只读取真实数据或保留缺失。
 
+## 多模型估值
+
+[逐股复核及输入边界](docs/MULTI_MODEL.md) · [40 家 × 9 个模型状态](docs/MODEL_ACCEPTANCE.csv)
+
+个股页对照收盘价和各模型的三情景区间。选择模型查看参数、公式、敏感性及独立实算历史。切换只影响当前页，默认不可用时首页留空。候选企业在构建时追加轻量历史，旧自选快照保留。升级后依次执行 `uv run vrt valuate`、`uv run vrt build`。发布检查使用 `uv run python scripts/gate.py site`，可用第二个位置参数指定上次成功站点的 coverage.json。空库只做构建和浏览器测试。
+
 ## Linux / macOS
 
 使用 Python 3.11 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。在空目录执行，把 URL 替换成自己的 Fork。
@@ -44,13 +50,13 @@ uv run vrt pipeline --dry-run
 
 update 只采集，valuate 只生成新时点，build 使用已保存的自选快照，并根据本地记录生成其余候选企业的当前档案，export 重建整个静态目录以保留导航。pipeline 串联三步。--full 绕过短期缓存并重新拉取历史窗口，早期缺口优先用独立审计队列。--config 传入含完整 YAML 的目录，--data-dir 和 --site 分别指定数据库目录与专用输出目录。serve 支持 --port。不要将其他文件放入托管输出目录。
 
-在 config/watchlist.yaml 增删公司，enabled 设为 false 即停用。symbol 必须包含交易所。type 对应 valuation_models.yaml 的 applicability，模型列表顺序决定概览采用的首个可用参考结果。银行使用最新年化 ROE 与近期年度水平，其他企业优先使用有效次年机构预测。结构变化会暂停历史外推。调整参数后重新 valuate 和 build。自选股、假设、公告和行情是静态站公开内容，切勿在配置内放入账户或私人笔记。
+在 config/watchlist.yaml 增删公司，enabled 设为 false 即停用。symbol 必须包含交易所。业务类型通过 valuation_models.yaml 的 business_classes 映射至 applicability。首页使用显式 preferred_model 或原 valuation_models 首项，不自动替换不可用的默认模型。银行使用最新年化 ROE 与近期年度水平，其他企业优先使用有效次年机构预测。结构变化会暂停历史外推。调整参数后重新 valuate 和 build。自选股、假设、公告和行情是静态站公开内容，切勿在配置内放入账户或私人笔记。
 
 ## 验证
 
 ```bash
 uv sync --locked --extra llm
-uv run --extra llm pytest -q
+uv run --locked --extra llm python -m pytest -q
 uv run playwright install chromium --only-shell
 uv run python tests/browser.py site
 # 真实数据最小检查，会发起网络请求
@@ -95,7 +101,7 @@ uv run vrt screen
 
 ## Phase 3 盈利与预测
 
-进入个股的“盈利与预测”页查看经营结构、三种盈利口径、同比瀑布图、五年经营情景及参数来源。模型版本 3.0 的输出仅供研究。原始披露、审批格式、重新采集和案例结论见 [Phase 3](docs/PHASE3.md)。旧快照按原摘要保留，升级后运行 `vrt valuate` 和 `vrt build` 更新自选及候选档案。
+进入个股的“盈利与预测”页查看经营结构、三种盈利口径、同比瀑布图、五年经营情景及参数来源。模型版本 3.1 的输出仅供研究。原始披露、审批格式、重新采集和案例结论见 [Phase 3](docs/PHASE3.md)。旧快照按原摘要保留，升级后运行 `vrt valuate` 和 `vrt build` 更新自选及候选档案。
 
 
 ## 财务完整性和运行诊断

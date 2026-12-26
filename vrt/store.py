@@ -55,6 +55,8 @@ def configure(folder: Path) -> dict:
                 k: c[k]
                 for k in ["name", "symbol", "industry", "type", "valuation_models"]
             }
+            if "preferred_model" in c:
+                stocks[s]["preferred_model"] = c["preferred_model"]
     if not stocks:
         raise ValueError("empty watchlist")
     cfg["providers"]["types"] = {s: c["type"] for s, c in stocks.items()}

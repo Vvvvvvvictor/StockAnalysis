@@ -5,9 +5,10 @@ import re
 import sys
 from pathlib import Path
 
-from verify_pages import check
-
+from scripts.verify_pages import check
+from vrt.coverage import check_models, ledger
 from vrt.providers import session
+from vrt.readiness import current
 from vrt.store import ROOT, configure, now
 from vrt.web import slug, validate_site
 
@@ -18,24 +19,68 @@ symbols = stocks.keys() | cfg["candidates"].keys()
 validate_site(site, symbols)
 if {p.name for p in (site / "stocks").iterdir()} != {slug(s) for s in symbols}:
     raise ValueError("stock pool mismatch")
-# Only the watchlist requires full daily coverage.
+
 snapshots = [
     json.loads((site / "stocks" / slug(s) / "research.json").read_text())
-    for s in stocks
+    for s in sorted(symbols)
 ]
 today = now()
 expected = session(today[:10], int(today[11:13]) >= 15)
 good = sum(
     x["market_price"].get("period") == expected
-    and x["data_quality"]["financial_ratios"]["status"] == "FRESH"
+    and current(x["data_quality"]["financial_ratios"])
     and x["financial_metrics"] != []
     for x in snapshots
 )
-if good * 3 < len(stocks) * 2:
-    raise ValueError("insufficient fresh coverage")
 
 
 home = (site / "index.html").read_text()
+report = ledger(snapshots)
+prior = json.loads(
+    (
+        Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "docs" / "deployment.json"
+    ).read_text()
+)
+loss = [
+    (s, m)
+    for s, models in prior["successful"].items()
+    if s in symbols
+    for m in models
+    if m not in report["successful"][s]
+]
+status = (
+    "估值覆盖下降"
+    if loss
+    else "PARTIAL_SUCCESS"
+    if report["counts"]["默认成功"] < len(symbols)
+    else "SUCCESS"
+)
+lines = [
+    f"### {status} · {len(symbols)} 家 · 核心 {report['core']}/{report['required']} · 新鲜 {good}",
+    "|指标|本次|变化|",
+    "|---|---:|---:|",
+]
+for k, v in report["counts"].items():
+    change = f"{v - prior['counts'][k]:+d}" if k in prior["counts"] else "—"
+    lines.append(f"|{k}|{v}|{change}|")
+for s, m in loss:
+    model = next(x for x in snapshots if x["company"]["symbol"] == s)[
+        "valuation_models"
+    ].get(m, {})
+    lines.append(f"- {s} {m} {model.get('reason', '缺少模型')}")
+summary = "\n".join(lines)
+print(summary)
+if os.getenv("GITHUB_STEP_SUMMARY"):
+    with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+        print(summary, file=out)
+check_models(site, cfg, snapshots, home)
+if loss:
+    raise ValueError(f"valuation regression requires evidence: {loss}")
+if good * 3 < len(symbols) * 2:
+    raise ValueError("insufficient fresh coverage")
+(site / "coverage.json").write_text(
+    json.dumps(report, ensure_ascii=False, sort_keys=True)
+)
 check(home, symbols)
 if len(symbols) != 40:
     raise ValueError("unexpected active pool")

@@ -7,3 +7,5 @@ CREATE INDEX IF NOT EXISTS history ON valuation_results(symbol,at);
 CREATE TABLE IF NOT EXISTS pipeline_runs(id TEXT PRIMARY KEY,summary TEXT);
 CREATE VIEW IF NOT EXISTS valuation_parameters AS SELECT id,json_extract(snapshot,'$.valuation_parameters') AS parameters FROM valuation_results;
 CREATE VIEW IF NOT EXISTS data_quality AS SELECT * FROM attempts;
+CREATE TABLE IF NOT EXISTS candidate_history(symbol TEXT, at TEXT, id TEXT PRIMARY KEY, summary TEXT);
+CREATE INDEX IF NOT EXISTS candidate_dates ON candidate_history(symbol,at);

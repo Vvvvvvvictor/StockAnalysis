@@ -5,9 +5,12 @@ from statistics import median
 
 from .attribution import DIRECT, INDIRECT, PROFIT
 from .readiness import current, dependencies, forecasts
+from .registry import classify
 
-VERSION = "3.0"
+VERSION = "3.1"
 FORMULA = {
+    "rim": "(普通股权益 + 五年剩余收益现值 + 终值现值) / 普通股股数 · 与资本约束 DDM 交叉验证",
+    "dividend_reference": "近三年已除息 DPS 中位数按情景增长，折现五年股息及终值（支付能力未复核）",
     "fcff": "(Σ PV(FCFF) + PV(TV) − net debt + non-operating assets − minority − 已确认应付股利调整) / shares",
     "fcfe": "(Σ PV(FCFE) + PV(TV)) / shares",
     "ddm": "Σ PV(DPS) + PV(TV)",
@@ -50,7 +53,7 @@ def discounted(
 
 def calculate(model: str, p: dict) -> dict:
     out = {}
-    if model in ("fcff", "fcfe", "ddm"):
+    if model in ("fcff", "fcfe", "ddm", "dividend_reference"):
         if model == "ddm" and p.get("parent_verified") is not True:
             raise ValueError("母公司支付能力未核实")
         rate = p["wacc" if model == "fcff" else "ke"]
@@ -70,7 +73,7 @@ def calculate(model: str, p: dict) -> dict:
                 - p["minority"]
                 - p.get("dividends_payable", 0)
             )
-        if model != "ddm":
+        if model not in ("ddm", "dividend_reference"):
             out["equity"] = value
             value /= positive(p["shares"])
     elif model in ("forward_pe", "normalized_pe"):
@@ -410,38 +413,94 @@ def evaluate(company, data, health, config, at):
     models = {}
     grids = {}
     rev = {}
-    estimates = (
-        forecasts(data, health, at)
-        if "forward_pe" in company["valuation_models"]
-        else {}
-    )
-    for m in company["valuation_models"]:
-        if m not in config["applicability"].get(company["type"], []):
-            models[m] = dict(
-                status="NOT_APPLICABLE",
-                readiness=dict(
-                    status="NOT_APPLICABLE",
-                    required_fields=[],
-                    missing_required_fields=[],
-                    missing_optional_fields=[],
-                    source_conflicts=[],
-                    data_periods={},
-                    confidence="NONE",
-                    blocking_reason="未为该业务类型启用此模型",
-                    evidence="NOT_APPLICABLE",
-                ),
-            )
-            continue
+    group, eligible = classify(company, config)
+    structural = data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE"
+    latest = next(iter(ratios), {})
+    for m, formula in FORMULA.items():
+        check = dict(
+            status="BLOCKED",
+            required_fields=[],
+            missing_required_fields=[],
+            missing_optional_fields=[],
+            source_conflicts=[],
+            data_periods={},
+            confidence="NONE",
+            blocking_reason="",
+            evidence="INSUFFICIENT",
+            diagnostics={},
+        )
         result = models[m] = dict(
-            status="INSUFFICIENT_DATA", formula=FORMULA[m], cases={}
+            status="INSUFFICIENT_DATA",
+            formula=formula,
+            cases={},
+            readiness=check,
+            applicable=m in eligible,
+            valuation_class=group,
         )
-        check = result["readiness"] = dependencies(
-            m, company, data, health, config, at, estimates
-        )
-        if check["blocking_reason"]:
-            result["reason"] = check["blocking_reason"]
+        if m not in eligible:
+            status = "NOT_APPLICABLE" if eligible else "CONFIG_ERROR"
+            reason = (
+                f"{company['type']} → {group} 不适用 {m}"
+                if eligible
+                else f"CONFIG_ERROR 未登记业务类型 {company['type']}"
+            )
+            result.update(status=status, reason=reason)
+            check.update(status=status, blocking_reason=reason, evidence=status)
             continue
         try:
+            estimates = forecasts(data, health, at) if m == "forward_pe" else {}
+            if structural and estimates:
+                evidence = config.get("post_change_reports", {}).get(s, {})
+                estimates = {
+                    org: dict(a, report=report)
+                    for org, a in estimates.items()
+                    if (report := evidence.get(a["id"]))
+                    and report["period"] == latest["period"]
+                    and latest.get("published")
+                    and latest["published"] < report["report_date"] <= a["published"]
+                    and len(report["sha256"]) == 64
+                    and report["source"]
+                    and all(
+                        report[k] == a[k]
+                        for k in ("org", "published", "target_year", "next_eps")
+                    )
+                }
+            check = result["readiness"] = dependencies(
+                m, company, data, health, config, at, estimates
+            )
+            if check["blocking_reason"]:
+                result["reason"] = check["blocking_reason"]
+                continue
+            if set(config["scenarios"]) != {"BEAR_CASE", "BASE_CASE", "BULL_CASE"}:
+                raise ValueError("需三个完整情景")
+            if m == "rim":
+                bank = data["bank_projection"]
+                for case in config["scenarios"]:
+                    b = bank["cases"][case]
+                    value = positive(b["rim"])
+                    if abs(value - b["capital_ddm"]) > 1e-7:
+                        raise ValueError("资本约束 DDM 与剩余收益不一致")
+                    result["cases"][case] = dict(
+                        b,
+                        inputs=dict(
+                            config["scenarios"][case],
+                            assumptions=bank["assumptions"],
+                            roe=config["long_roe"],
+                            payout=data["bank_payout"],
+                        ),
+                        value=value,
+                        mos=1 - price / value,
+                        upside=value / price - 1,
+                    )
+                result.update(
+                    status="REFERENCE_ONLY",
+                    basis="普通股口径及监管资本约束，资本 DDM 为等价校验",
+                    sensitivity=bank["sensitivity"],
+                )
+                check.update(
+                    status="READY", confidence="UNCALIBRATED", evidence="REFERENCE"
+                )
+                continue
             latest = ratios[0]
             shares = positive(quote["shares"])
             if m in ("normalized_pe", "pb_roe", "fcff") and any(
@@ -495,7 +554,12 @@ def evaluate(company, data, health, config, at):
                 result["basis"] = "季度更新 · 复核 TTM 现金流与同期资产负债表"
             elif m == "fcff" and not config["overrides"].get(s, {}).get(m):
                 filing = next(iter(data.get("annual_filings", [])), None)
-                if not filing or not filing.get("bridge"):
+                key = (
+                    "reference_bridge"
+                    if check["path"] == "unreviewed_annual"
+                    else "bridge"
+                )
+                if not filing or not filing.get(key):
                     raise ValueError(
                         (filing or {}).get(
                             "blocked", "缺少经复核的年度 FCFF 及权益调整依据"
@@ -509,7 +573,7 @@ def evaluate(company, data, health, config, at):
                     raise ValueError("年报期间或股本不一致")
                 base.update(
                     {
-                        k: filing["bridge"][k]
+                        k: filing[key][k]
                         for k in (
                             "fcff",
                             "net_debt",
@@ -524,14 +588,22 @@ def evaluate(company, data, health, config, at):
                     cash_period=filing["period"],
                     balance_period=filing["period"],
                     published=filing["published"],
-                    verification="reviewed annual reference",
+                    verification="reviewed annual reference"
+                    if key == "bridge"
+                    else "unreviewed annual reference",
                     source=filing["url"],
                     document=filing["sha256"],
                 )
                 result["basis"] = (
                     "年报基准日参考情景。经营现金流已剔除估算利息税盾和税后利息收现，投资资产和少数权益按账面值近似，未滚动至当前交易日。"
                 )
+                if key != "bridge":
+                    result["basis"] = "未人工复核，仅供参考 · " + result["basis"]
+            if m == "dividend_reference":
+                base[m] = median(a["dps"] for a in check["data_periods"]["sample"])
+                result["basis"] = "除息记录参考，非母公司支付能力审核"
             if m == "forward_pe":
+                event = check["share_event"]
                 if estimates:
                     base.update(
                         forward_eps=median(a["next_eps"] for a in estimates.values()),
@@ -559,6 +631,28 @@ def evaluate(company, data, health, config, at):
                 else:
                     base.update(eps=annual[0]["EPSJB"], period=annual[0]["period"])
                     result["basis"] = "年度 EPS 外推 · 缺少 TTM 和有效预测"
+                if event:
+                    if estimates:
+                        result["basis"] += (
+                            " · 机构每股预测未披露分母，不对预测 EPS 二次折算"
+                        )
+                    elif check["path"] == "ttm":
+                        base["eps"] = (
+                            row[
+                                "normalized_operating_earnings_ttm"
+                                if corrected
+                                else "PARENTNETPROFIT_ttm"
+                            ]
+                            / shares
+                        )
+                        result["basis"] = "回购注销后按当前总股本重算 TTM 每股盈利"
+                if structural:
+                    result["basis"] += (
+                        " · 已核对披露后研报及目标年度 EPS，经营持续性与倍数未经验证"
+                    )
+                result["basis"] += " · " + config.get(
+                    "pe_basis", "配置示例倍数，未校准"
+                )
             if m == "pb_roe":
                 roes = [
                     a["ROEJQ"] / 100 for a in annual[:10] if a.get("ROEJQ") is not None
@@ -614,17 +708,27 @@ def evaluate(company, data, health, config, at):
                     raise ValueError("参数股本或币种不一致")
                 calc = calculate(m, p)
                 result["cases"][case] = dict(
-                    calc, inputs=p, mos=1 - price / calc["value"]
+                    calc,
+                    inputs=p,
+                    mos=1 - price / calc["value"],
+                    upside=calc["value"] / price - 1,
                 )
             p = result["cases"]["BASE_CASE"]["inputs"]
             if m in ("fcff", "fcfe"):
                 rev[m] = reverse(m, p, price)
-            if m != "sotp":
+            if m == "sotp":
+                result["sensitivity"] = [
+                    dict(discount=d, value=calculate(m, dict(p, discount=d))["value"])
+                    for d in (p["discount"] - 0.05, p["discount"], p["discount"] + 0.05)
+                    if 0 <= d < 1
+                ]
+            else:
                 x, y = {
                     "forward_pe": ("forward_eps", "pe"),
                     "normalized_pe": ("cycle_eps", "pe"),
                     "pb_roe": ("roe", "ke"),
                     "ddm": ("g", "ke"),
+                    "dividend_reference": ("g", "ke"),
                     "fcff": ("g", "wacc"),
                     "fcfe": ("g", "ke"),
                 }[m]
@@ -640,7 +744,11 @@ def evaluate(company, data, health, config, at):
                 )
             result["status"] = "REFERENCE_ONLY"
             reviewed_path = check["path"] in ("reviewed_annual", "reviewed_quarter")
-            simple = check["path"] in ("ttm", "annual")
+            simple = (
+                check["path"]
+                in ("ttm", "annual", "unreviewed_annual", "dividend_reference")
+                or structural
+            )
             check.update(
                 status="READY",
                 confidence="LOW" if simple else "UNCALIBRATED",
@@ -651,7 +759,7 @@ def evaluate(company, data, health, config, at):
                 else "REFERENCE",
             )
 
-        except (KeyError, ValueError, ArithmeticError, TypeError) as e:
+        except (IndexError, KeyError, ValueError, ArithmeticError, TypeError) as e:
             result.update(reason="参数缺失或不合法 " + str(e), cases={})
             check["blocking_reason"] = result["reason"]
             if isinstance(e, KeyError):

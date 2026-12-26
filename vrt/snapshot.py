@@ -10,6 +10,7 @@ from .history import summarize
 from .models import VERSION, evaluate, metrics
 from .providers import PRICE, quality
 from .readiness import current
+from .registry import selection
 from .research import analyze
 from .screen import assess as screen_company
 from .store import digest, dump, now, rows, timed
@@ -53,14 +54,44 @@ def check(x):
         raise ValueError("history mismatch")
 
 
-def history(db, s, at):
-    return [
-        json.loads(r[0])
-        for r in db.execute(
-            "select json_extract(snapshot,'$.valuation_history[0]') from valuation_results where symbol=? and at<=? order by at",
-            (s, at),
+def model_rows(models):
+    result = {}
+    for m, v in models.items():
+        cases = v.get("cases", {})
+        result[m] = dict(
+            model_id=m,
+            model_status=v["status"],
+            confidence=v.get("readiness", {}).get("confidence"),
+            margin_of_safety=cases.get("BASE_CASE", {}).get("mos"),
+            **{
+                k + "_value": cases.get(k.upper() + "_CASE", {}).get("value")
+                for k in ("bear", "base", "bull")
+            },
         )
-    ]
+    return result
+
+
+def history(db, s, at):
+    # Extract only cases present in frozen snapshots, never rerun a historical model.
+    result = []
+    for raw, legacy, _ in db.execute(
+        """
+        select json_extract(snapshot,'$.valuation_history[0]') as h,
+        case when json_type(snapshot,'$.valuation_history[0].models') is null
+             then json_extract(snapshot,'$.valuation_models') end, at
+        from valuation_results where symbol=? and at<=?
+        union all select summary,null,at from candidate_history where symbol=? and at<=?
+        order by at""",
+        (s, at, s, at),
+    ):
+        h = json.loads(raw)
+        if legacy:
+            h["models"] = model_rows(json.loads(legacy))
+        h.setdefault("valuation_date", h["date"][:10])
+        h.setdefault("input_snapshot_id", h["data_snapshot_id"])
+        h.setdefault("financial_data_version", h.get("financial_version"))
+        result.append(h)
+    return result
 
 
 def load(db, s, id=None):
@@ -103,6 +134,8 @@ def snapshot(db, cfg, s, validation=None, at=None):
             k: candidate[k] for k in ("name", "symbol", "industry", "valuation_models")
         }
         c["type"] = candidate["business_type"]
+        if "preferred_model" in candidate:
+            c["preferred_model"] = candidate["preferred_model"]
     conf = cfg["valuation_models"]
     data = {k: rows(db, s, k, at) for k in cfg["providers"]["datasets"]}
     q = {
@@ -119,6 +152,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
         for k in data
     }
     quote = next(iter(data[PRICE]), {})
+    data["broker"] = c["type"] == "broker"
     data["bank"] = c["type"] == "bank"
     fin = data["metrics"] = metrics(data)
     for f in data["quarterly_filings"]:
@@ -178,6 +212,8 @@ def snapshot(db, cfg, s, validation=None, at=None):
         if f.get("bridge"):
             f["bridge"]["wacc"] = conf["scenarios"]["BASE_CASE"]["wacc"]
             f["bridge"]["roic_spread"] = f["bridge"]["roic"] - f["bridge"]["wacc"]
+    data["bank_projection"] = research["bank"]
+    data["bank_payout"] = research["parameters"]["payout"]["value"]
     models, grids, rev = evaluate(c, data, q, conf, at)
     latest = next(iter(fin), {})
     if (
@@ -200,7 +236,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
     if any(r.get("source_discrepancy") for r in fin[:5]):
         q["income_statements"]["discrepancy"] = "归母利润与指标表存在差异，需复核"
         for entry in models.values():
-            if entry["status"] == "NOT_APPLICABLE":
+            if entry["status"] in ("NOT_APPLICABLE", "CONFIG_ERROR"):
                 continue
             entry["readiness"].update(
                 status="BLOCKED",
@@ -262,8 +298,8 @@ def snapshot(db, cfg, s, validation=None, at=None):
         ]
         if trailing:
             quote["yield"] = sum(trailing) / quote["price"]
-    available = [m for m, v in models.items() if v["status"] == "REFERENCE_ONLY"]
-    primary = available[0] if available else None
+    choice = selection(c, models)
+    primary = choice["primary"]
     cases = models[primary]["cases"] if primary else {}
     warnings = [k + " " + v["status"] for k, v in q.items() if v["status"] != "FRESH"]
     if q["income_statements"].get("discrepancy"):
@@ -309,6 +345,19 @@ def snapshot(db, cfg, s, validation=None, at=None):
     sources.append(
         "https://www.cninfo.com.cn/new/fulltextSearch?keyWord=" + s.split(":")[1]
     )
+    parameter_version = digest(params)
+    for m, v in models.items():
+        v.update(
+            model_version=VERSION,
+            parameter_version=parameter_version,
+            unit="CNY/share",
+            sources=sources,
+            input_dates=v["readiness"]["data_periods"],
+        )
+        if v["readiness"].get("share_event"):
+            v["sources"] = [*sources, v["readiness"]["share_event"]["source"]]
+        if v.get("cases"):
+            v.setdefault("basis", conf["source"])
     x = dict(
         schema_version="1.0",
         generated_at=at,
@@ -348,7 +397,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
         data_quality=q,
         sources=sources,
         warnings=warnings,
-        primary=primary,
+        **choice,
         model_version=VERSION,
     )
     id = x["snapshot_id"] = digest(x)
@@ -359,7 +408,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
         price_date=quote.get("period"),
         model=primary,
         model_version=VERSION,
-        parameter_version=digest(params),
+        parameter_version=parameter_version,
         data_snapshot_id=id,
         valuation_status="REFERENCE_ONLY" if cases else "INSUFFICIENT_DATA",
         margin_of_safety=cases.get("BASE_CASE", {}).get("mos"),
@@ -369,6 +418,12 @@ def snapshot(db, cfg, s, validation=None, at=None):
     )
     for k in ["bear", "base", "bull"]:
         h[k + "_value"] = cases.get(k.upper() + "_CASE", {}).get("value")
+    h.update(
+        models=model_rows(models),
+        valuation_date=at[:10],
+        input_snapshot_id=id,
+        financial_data_version=h["financial_version"],
+    )
     old = history(db, s, at)
     h["changes"] = [
         k
@@ -382,7 +437,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
         )
         if old and old[-1][k] != h[k]
     ]
-    if old:
+    if old and not old[-1].get("compact"):
         previous = json.loads(
             db.execute(
                 "select snapshot from valuation_results where id=?",
@@ -433,8 +488,15 @@ def snapshot(db, cfg, s, validation=None, at=None):
         if previous["dividends"] != x["dividends"]:
             h["changes"].append("dividend")
     for key in ["market_price", "base_value"]:
-        if old and old[-1][key] is not None and h[key] is not None:
+        if (
+            old
+            and (key == "market_price" or old[-1]["model"] == primary)
+            and old[-1][key] is not None
+            and h[key] is not None
+        ):
             h["delta_" + key] = h[key] - old[-1][key]
+    if s not in cfg["stocks"]:
+        h["compact"] = True
     x["valuation_history"] = [h]
     check(x)
     return x

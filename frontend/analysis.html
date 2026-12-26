@@ -1,6 +1,6 @@
 {% set a=x.analysis %}
 <article id="analysis">
-<section><h2>经营结构 <small>{{a.regime.status}}</small></h2>
+<section><h2>经营结构 <small>{{a.regime.status}} {{a.regime.interpretation or ""}}</small></h2>
 <p>{{a.regime.flags|join(' · ') or '暂无额外信号'}}　单季收入同比 {{a.regime.quarter_yoy|f(true)}}　TTM 同比 {{a.regime.ttm_yoy|f(true)}}</p>
 <details><summary>统计审核信号</summary><pre>{{a.regime.statistics|default({})|tojson(indent=2)}}</pre></details>
 <h3>滚动盈利 · 亿元</h3>
