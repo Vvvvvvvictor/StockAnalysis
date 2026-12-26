@@ -4,7 +4,9 @@ from datetime import date
 from math import isfinite
 from statistics import median
 
-VERSION = "2.0"
+from .attribution import DIRECT, INDIRECT, PROFIT
+
+VERSION = "3.0"
 FORMULA = {
     "fcff": "(Σ PV(FCFF) + PV(TV) − net debt + non-operating assets − minority − 已确认应付股利调整) / shares",
     "fcfe": "(Σ PV(FCFE) + PV(TV)) / shares",
@@ -156,7 +158,11 @@ def scan(model, p, x, xs, y=None, ys=(None,)):
     )
 
 
-FLOWS = """TOTALOPERATEREVE OPERATE_PROFIT NETPROFIT net_profit PARENTNETPROFIT KCFJCXSYJLR NETCASH_OPERATE CONSTRUCT_LONG_ASSET FE_INTEREST_EXPENSE FE_INTEREST_INCOME TOTAL_PROFIT INCOME_TAX MLR PAY_STAFF_CASH""".split()
+FLOWS = """TOTALOPERATEREVE OPERATE_PROFIT NETPROFIT net_profit PARENTNETPROFIT KCFJCXSYJLR NETCASH_OPERATE CONSTRUCT_LONG_ASSET FE_INTEREST_EXPENSE FE_INTEREST_INCOME TOTAL_PROFIT INCOME_TAX MLR PAY_STAFF_CASH CCE_ADD NETCASH_FINANCE NETCASH_INVEST RATE_CHANGE_EFFECT INVEST_JOINT_INCOME ASSET_IMPAIRMENT_LOSS CREDIT_IMPAIRMENT_LOSS INTEREST_NI FEE_COMMISSION_NI BUSINESS_MANAGE_EXPENSE RECEIVE_LOAN_CASH PAY_DEBT_CASH SUBSIDIARY_PAY_DIVIDEND RECEIVE_INVEST_INCOME ASSIGN_DIVIDEND_PORFIT PAY_OTHER_FINANCE""".split()
+FLOWS = sorted(
+    set(FLOWS)
+    | {k.lstrip("-") for k in (PROFIT + " " + DIRECT + " " + INDIRECT).split()}
+)
 
 
 def rolling(periods, bank):
@@ -208,7 +214,9 @@ def rolling(periods, bank):
                 and (r.get("TOTAL_SHARE") or 0) > 0
                 and not r.get("OTHER_EQUITY_TOOL")
             ):
-                r["normalized_eps_ttm"] = earnings / r["TOTAL_SHARE"]
+                r["normalized_eps_ttm"] = r["current_share_eps_ttm"] = (
+                    earnings / r["TOTAL_SHARE"]
+                )
         # EPS is not an additive flow. Only combine disclosed EPS on a stable share basis.
         window = [
             a for t, a in periods.items() if str(int(d[:4]) - 1) + d[4:] <= t <= d
@@ -289,6 +297,18 @@ def metrics(data: dict) -> list:
                 a["notice"] = r["published"]
             a["published"] = max(a.get("published", ""), r["published"])
 
+    for r in periods.values():
+        for target, source in [
+            ("PARENTNETPROFIT", "PARENT_NETPROFIT"),
+            ("TOTALOPERATEREVE", "TOTAL_OPERATE_INCOME"),
+            ("KCFJCXSYJLR", "DEDUCT_PARENT_NETPROFIT"),
+        ]:
+            if r.get(target) is None and r.get(source) is not None:
+                r[target] = r[source]
+    for f in data.get("annual_filings", []):
+        if f["period"] in periods and "credit_addback" in f["consolidated"]:
+            periods[f["period"]]["credit_addback"] = f["consolidated"]["credit_addback"]
+
     def ratio(a, b):
         return a / b if a is not None and b else None
 
@@ -338,6 +358,8 @@ def metrics(data: dict) -> list:
             prev = str(int(d[:4]) - 1)
             fy = periods.get(prev + "-12-31", {})
             prior = periods.get(prev + d[4:], {})
+            if r.get(f) is None:
+                continue
             if d.endswith("12-31"):
                 r[f + "_ttm"] = r.get(f)
             elif all(a.get(f) is not None for a in [r, fy, prior]):
@@ -416,6 +438,11 @@ def evaluate(company, data, health, config, at):
             base = dict(shares=shares)
             row = next(iter(data.get("metrics", [])), {})
             reviewed = next(iter(data.get("quarterly_filings", [])), {})
+            if (
+                data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE"
+                and m != "sotp"
+            ):
+                raise ValueError("经营结构变化，暂停历史外推")
             if (
                 m in ("fcff", "fcfe")
                 and reviewed
@@ -521,17 +548,27 @@ def evaluate(company, data, health, config, at):
                         forecasts=list(estimates.values()),
                     )
                     result["basis"] = (
-                        f"{int(at[:4]) + 1} 年盈利预测 · {len(estimates)} 家机构最近报告中位数，非全市场一致预期"
+                        f"{int(at[:4]) + 1} 年盈利预测 · 悲观及乐观按增长率相对基准的差值调整 EPS · {len(estimates)} 家机构最近报告中位数，非全市场一致预期"
                     )
-                elif row.get("normalized_eps_ttm") is not None:
+                elif (
+                    row.get("current_share_eps_ttm", row.get("normalized_eps_ttm"))
+                    is not None
+                ):
+                    corrected = bool(row.get("adjustments_ttm"))
                     base.update(
-                        eps=row["normalized_eps_ttm"],
+                        eps=row["normalized_operating_earnings_ttm"] / shares
+                        if corrected
+                        else row.get(
+                            "current_share_eps_ttm", row.get("normalized_eps_ttm")
+                        ),
                         period=row["period"],
                         published=row["published"],
                     )
                     result["basis"] = (
                         "TTM-based earnings extrapolation · 归母利润 / 期末股本 × (1 + 情景增速)，非一致预期"
                     )
+                    if corrected:
+                        result["basis"] = "已审核调整后 TTM 归母 / 期末股本外推"
                 elif (
                     annual
                     and annual[0]["TOTAL_SHARE"] == shares
@@ -551,10 +588,17 @@ def evaluate(company, data, health, config, at):
                 ]
                 if len(roes) < 8:
                     raise ValueError("不足 8 期年度 ROE")
+                if config.get("long_roe") is not None and config["long_roe"] <= 0:
+                    raise ValueError("长期 ROE 非正")
+                result["basis"] = (
+                    "最新年化 ROE 与近三年水平估计长期 ROE。十年中位数仅供对照。"
+                )
                 base.update(
                     bps=latest["BPS"],
                     roe_ttm=next(iter(data.get("metrics", [])), {}).get("roe_ttm"),
-                    roe=median(roes),
+                    roe=config.get("long_roe")
+                    or latest["ROEJQ"] / 100 * 12 / int(latest["period"][5:7]),
+                    historical_roe=median(roes),
                     roe_history=roes,
                     roe_q25=_quantile(roes, 0.25),
                 )
@@ -571,11 +615,34 @@ def evaluate(company, data, health, config, at):
                     or len({d["period"][:4] for d in ds}) < 3
                 ):
                     raise ValueError("分红记录不足")
+            if (
+                m == "forward_pe"
+                and data.get("profit_factors")
+                and "forward_eps" in base
+            ):
+                result["basis"] = result["basis"].replace(
+                    "按增长率相对基准的差值", "按首年税后经营贡献相对基准的比例"
+                )
             for case, params in config["scenarios"].items():
                 extra = config["overrides"].get(s, {}).get(m, {}).get(case, {})
                 if extra and not extra.get("source"):
                     raise ValueError("人工参数需来源")
                 p = {**base, **params, **extra}
+                if "forward_eps" in base and "forward_eps" not in extra:
+                    p["forward_eps"] = base["forward_eps"] * data.get(
+                        "profit_factors", {}
+                    ).get(
+                        case,
+                        1
+                        + params["growth"]
+                        - config["scenarios"]["BASE_CASE"]["growth"],
+                    )
+                if (
+                    m == "forward_pe"
+                    and data.get("pending_investment")
+                    and not base.get("forecasts")
+                ):
+                    raise ValueError("投资退出损益待核，暂停会计 EPS 外推")
                 if (
                     p["shares"] != shares
                     or p.get("currency", quote["currency"]) != quote["currency"]

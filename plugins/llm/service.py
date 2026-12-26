@@ -11,7 +11,7 @@ from vrt.store import atomic, digest, dump, now
 
 PROMPTS = Path(__file__).parent / "prompts"
 TASKS = yaml.safe_load((PROMPTS / "tasks.yaml").read_text())
-VERSION = "2.0"
+VERSION = "3.0"
 lock = threading.Lock()
 
 
@@ -138,7 +138,7 @@ def research(app, data, x, task="", custom=""):
             atomic(dest / "metadata.json", dump(meta))
             raise RuntimeError("LLM provider failure") from None
         meta.update(status="SUCCESS", usage=usage)
-        report = dict(meta, analysis=result)
+        report = dict(meta, analysis=result, review_status="PENDING_REVIEW")
         atomic(dest / "metadata.json", dump(meta))
         atomic(dest / "report.md", result)
         atomic(dest / "report.json", dump(report))

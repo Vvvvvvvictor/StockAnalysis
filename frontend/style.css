@@ -63,3 +63,10 @@ summary{color:var(--a);padding:10px 0}
 .overview td:first-child,.overview th:first-child{position:sticky;left:0;background:var(--panel)}
 .overview th:first-child{z-index:2}
 .overview td:first-child small{display:block}
+.waterfall>div{display:grid;grid-template-columns:minmax(85px,30%) 1fr minmax(88px,20%);align-items:center;gap:8px;font-size:12px;border-bottom:1px solid var(--edge);padding:4px 0}
+.waterfall i{height:12px;position:relative;background:var(--edge)}
+.waterfall b{position:absolute;height:100%}
+.waterfall strong{text-align:right}
+#analysis{overflow-wrap:anywhere}
+#analysis summary{padding:6px 0;cursor:pointer}
+[data-analysis] svg{width:100%;display:block}

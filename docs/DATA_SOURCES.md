@@ -7,7 +7,7 @@
 |income_statements / balance_sheets / cash_flow_statements|东方财富 RPT_DMSK_FN 系列季度摘要|按合并摘要使用，假定人民币元。无完整附注，不保证银行现金流与实业可比|
 |dividends|RPT_SHAREBONUS_DET，每十股税前派息|公告期、实施进度与除息日分别保存。若缺实际实施记录则收益率缺失|
 |industry_metrics|相同行业代码、相同报告期的已披露公司，营收和归母同比中位数|包含标的，单页最多 500 家，多页阻断，样本随披露变化|
-|macro_data|RPTA_WEB_TREASURYYIELD，EMM00166466 / EMM00166469 原始百分数|期限映射未独立核实，不自动设置 WACC|
+|macro_data|RPTA_WEB_TREASURYYIELD，EMM00166466 / EMM00166469 原始百分数|参考 [AKShare 字段映射](https://docs.rs/akshare/latest/src/akshare/bond/em_rate.rs.html) 的中国 10 年和 30 年期，前者仅用于示例 Ke|
 |earnings_forecasts|东方财富 reportapi 近 180 天至多 25 篇，按报告发表日分组|仅列有次年 EPS 的机构观点，不当作一致预期|
 |announcements|东方财富公告接口最近 20 条，按展示日分组并链接详情|巨潮仅提供公司检索入口，尚未逐份对应 PDF|
 
@@ -47,3 +47,5 @@ balance_details、income_details 和 cash_details 为独立于摘要的东方财
 `prefetch()` 按最多 10 只一批拉取非 `financial_ratios` 的 `general` 报表；如遇超时、`pages != 1` 等异常则清空批次缓存并自动回退到单股抓取，避免单批失败污染所有股票。缺失 `baostock` 依赖时返回 `NOT_SUPPORTED`，不触发网络熔断。
 
 历史估值分位采用同源未复权正值序列，经验分位公式为 `(less + ties / 2) / valid`，默认要求至少 120 个有效交易日、80% 覆盖率，并剔除负值/停牌/缺失/超过 `1000` 的极端值。收盘价与当日腾讯报价不一致或来源混合时整组拒绝。上市不足窗口（如 5Y/10Y）明确记入 `excluded`，不伪装完整历史。快照仅存分位汇总，前端按月中位数（≥5 个有效日）绘图；无有效窗口时隐藏 `#multiples`。
+
+新增三表字段、附注下载与分众审计核对见 [Phase 3](PHASE3.md)。

@@ -6,6 +6,8 @@ SZSE:000915:
     multiplier: 1
     consolidated:
       total_assets: [5, 3932901930.40]
+      revenue: [1, 881603427.25]
+      quarter_revenue: [1, 33251435.44]
       attributable: [1, 156483910.21]
       quarter_profit: [1, -66929298.46]
       cfo: [8, -332353610.24]
@@ -36,6 +38,16 @@ SSE:600036:
     sha256: 41330517043bdff6350195aec6efad906555f3268aaa8dd386cf7257b0531d7c
     multiplier: 1000000
     consolidated:
+      ordinary_bvps: [2, 46.87, 1]
+      annual_roe_pct: [2, 13.49, 1]
+      earning_assets: [5, 12418518]
+      fees: [17, 58614]
+      cet1: [10, 1149867]
+      parent_equity: [14, 1381986]
+      hybrid: [14, 199989]
+      pref_paid: [22, 322]
+      perpetual_paid: [22, 980]
+      prior_perpetual_paid: [22, 1975]
       total_assets: [2, 13760456]
       attributable: [2, 116476]
       quarter_profit: [2, 40031]
@@ -47,3 +59,21 @@ SSE:600036:
       cfo: [23, 83422]
       investment_receipts: [23, 75887]
       cash: [24, 549073]
+SZSE:002027:
+  - period: '2026-09-30'
+    published: '2026-10-28'
+    url: https://static.cninfo.com.cn/finalpage/2026-10-28/1225628192.PDF
+    sha256: 37fb6f055630631a50b4e942c2709fa40690ce47b6aa1a372bcb9f95e68ec5f3
+    multiplier: 1
+    consolidated:
+      attributable: [1, 4475661365.10]
+      deducted: [1, 3588017637.16]
+      quarter_profit: [1, 1347605621.84]
+      cfo: [13, 6002129175.51]
+      cash: [13, 3370056892.45]
+      lease_payments: [5, 189814.66, 10000]
+      shuhe_received: [3, 59758.04, 10000]
+      shuhe_receivable: [3, 19391.68, 10000]
+      shuhe_reserve_transfer: [4, 56469.01, 10000]
+      shuhe_dtl_reversal: [3, 14075.78, 10000]
+    parent: {}

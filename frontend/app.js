@@ -45,12 +45,25 @@ function plot(el,rows,keys){
  el.innerHTML=svg+'</svg>'
 }
 function charts(){
+ if($('#analysis')?.offsetWidth){
+  const rows=JSON.parse($('#value [data-series]').dataset.series).slice(0,16).reverse()
+  for(const [id,keys,scale] of [
+    ['earnings',['reported_earnings_ttm','statutory_adjusted_earnings_ttm','normalized_operating_earnings_ttm'],1e-8],
+    ['sales',['TOTALOPERATEREVE_quarter'],1e-8],
+    ['rates',['SALE_EXPENSE_rate','MANAGE_EXPENSE_rate','RESEARCH_EXPENSE_rate'],100]]){
+   plot($('[data-analysis="'+id+'"]'),rows.map(r=>{
+    const v={period:r.period,label:r.period.slice(0,7)}
+    for(const k of keys)if(r[k]!=null)v[k]=r[k]*scale
+    return v
+   }),keys)
+  }
+ }
  for(const el of all('[data-monthly]'))if(el.clientWidth)plot(el,JSON.parse(el.dataset.monthly),['value','gap'])
  for(const el of all('.chart')){
   if(!el.clientWidth)continue
   const finance=el.closest('#finance'),freq=finance?$('#frequency').value:'year'
   const k=finance?$('#series').value+(freq==='year'?'':'_'+freq):'PARENTNETPROFIT'
-  const rows=JSON.parse(el.dataset.series).filter(r=>freq!=='year'||r.period.endsWith('12-31')).reverse()
+  const rows=JSON.parse(finance?$("#value [data-series]").dataset.series:el.dataset.series).filter(r=>freq!=='year'||r.period.endsWith('12-31')).reverse()
   plot(el,rows.map(r=>({period:r.period,label:freq==='year'?null:r.period.slice(0,7),v:r[k]==null?null:r[k]/1e8})),['v'])
  }
  const t=$('#trend')

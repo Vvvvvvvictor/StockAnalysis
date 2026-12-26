@@ -3,10 +3,12 @@ from datetime import date, timedelta
 
 from jsonschema import validate
 
+from .backtest import history as validation_history
 from .filings import assess, reconcile
 from .history import summarize
 from .models import VERSION, evaluate, metrics
 from .providers import PRICE, quality
+from .research import analyze
 from .screen import assess as screen_company
 from .store import digest, dump, now, rows
 
@@ -81,13 +83,15 @@ def create(db, cfg, s):
     return x["valuation_history"][0]
 
 
-def snapshot(db, cfg, s):
+def snapshot(db, cfg, s, validation=None):
     at = now()
     if s in cfg["stocks"]:
         c = cfg["stocks"][s]
     else:
         candidate = cfg["candidates"][s]
-        c = {k: candidate[k] for k in ("name", "symbol", "industry", "valuation_models")}
+        c = {
+            k: candidate[k] for k in ("name", "symbol", "industry", "valuation_models")
+        }
         c["type"] = candidate["business_type"]
     conf = cfg["valuation_models"]
     data = {k: rows(db, s, k, at) for k in cfg["providers"]["datasets"]}
@@ -111,10 +115,25 @@ def snapshot(db, cfg, s):
             q["historical_valuation"]["status"] = "INVALID"
 
     filings = assess(data, fin, q, conf, s)
+    research, conf = analyze(c, data, cfg, at)
+    research["validation"] = validation or validation_history(db, at)
+    if research["validation"]["status"] == "LOW_CONFIDENCE":
+        research["operations"]["confidence"] = "LOW"
+    if data["bank"] and (
+        q["financial_ratios"]["status"] != "FRESH"
+        or q["quarterly_filings"]["status"] != "FRESH"
+        or research["regime"]["status"] == "STRUCTURAL_CHANGE"
+    ):
+        research["bank"] = dict(reason="银行报表未通过时效或结构审核")
+    for f in filings:
+        if f.get("bridge"):
+            f["bridge"]["wacc"] = conf["scenarios"]["BASE_CASE"]["wacc"]
+            f["bridge"]["roic_spread"] = f["bridge"]["roic"] - f["bridge"]["wacc"]
     models, grids, rev = evaluate(c, data, q, conf, at)
     latest = next(iter(fin), {})
     if (
-        latest.get("operating_margin_ttm") is not None
+        data["regime"]["status"] != "STRUCTURAL_CHANGE"
+        and latest.get("operating_margin_ttm") is not None
         and latest.get("TOTALOPERATEREVE_ttm")
         and q["income_statements"]["status"] == "FRESH"
     ):
@@ -139,6 +158,8 @@ def snapshot(db, cfg, s):
             )
         grids = {}
         rev = {}
+        for key in ("bank", "operations", "segment"):
+            research[key] = dict(reason="近期正式报表存在冲突")
     dividends = data["dividends"]
     for d in dividends:
         d["payment_status"] = (
@@ -198,6 +219,14 @@ def snapshot(db, cfg, s):
         "估值仅供研究，参数未经校准，未作投资建议。",
     ]
     params = dict(
+        calibration={
+            k: {
+                field: value
+                for field, value in p.items()
+                if field != "estimated_at" or p["validation_status"] == "VALIDATED"
+            }
+            for k, p in research["parameters"].items()
+        },
         source=conf["source"],
         scenarios=conf["scenarios"],
         overrides=conf["overrides"].get(s, {}),
@@ -233,6 +262,7 @@ def snapshot(db, cfg, s):
                 "balance_details",
             ]
         },
+        analysis=research,
         annual_filings=filings,
         quarterly_filings=data["quarterly_filings"],
         historical_valuation=hist,

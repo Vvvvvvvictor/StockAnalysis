@@ -4,7 +4,10 @@ import argparse
 import hashlib
 import re
 import subprocess
+import tempfile
 from pathlib import Path
+
+import requests
 
 from vrt.store import ROOT, configure
 
@@ -44,7 +47,9 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("symbol")
     p.add_argument("period")
-    p.add_argument("pdf", type=Path)
+    p.add_argument(
+        "pdf", type=Path, nargs="?", help="omit to download the configured report"
+    )
     args = p.parse_args()
     report = next(
         f
@@ -53,4 +58,11 @@ if __name__ == "__main__":
         ][args.symbol]
         if f["period"] == args.period
     )
-    print(args.symbol, verify(args.pdf, report), "page values matched")
+    with tempfile.TemporaryDirectory() as folder:
+        path = args.pdf
+        if not path:
+            response = requests.get(report["url"], timeout=60)
+            response.raise_for_status()
+            path = Path(folder) / "report.pdf"
+            path.write_bytes(response.content)
+        print(args.symbol, verify(path, report), "page values matched")

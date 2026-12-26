@@ -12,6 +12,9 @@ CHECKS = {
     "profit": "net_profit",
     "cfo": "NETCASH_OPERATE",
     "capex": "CONSTRUCT_LONG_ASSET",
+    "deducted": "KCFJCXSYJLR",
+    "revenue": "TOTALOPERATEREVE",
+    "quarter_revenue": "TOTALOPERATEREVE_quarter",
     "pretax": "TOTAL_PROFIT",
     "tax": "INCOME_TAX",
 }
@@ -41,7 +44,7 @@ def normalize(report: dict, quarterly=False) -> dict:
                 or page < 1
                 or type(amount) not in (float, int)
                 or not isfinite(amount)
-                or scale not in (1, 1000000, 100000000)
+                or scale not in (1, 10000, 1000000, 100000000)
             ):
                 raise ValueError("invalid unit or page")
             row[scope][key] = amount * scale

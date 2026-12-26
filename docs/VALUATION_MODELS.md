@@ -4,7 +4,7 @@
 
 - 营业利润率 = OPERATE_PROFIT / TOTALOPERATEREVE。净利润 = TOTAL_PROFIT − INCOME_TAX。非经常损益估计 = PARENTNETPROFIT − KCFJCXSYJLR。负债权益比 = TOTAL_LIABILITIES / TOTAL_EQUITY。年内累计流量的 TTM = 当期 + 上年全年 − 上年同期。增长率 CAGR = (期末 / 同期起点)^(1/n) − 1，仅正数，n 取 1、3、5。
 - 简单 FCF = NETCASH_OPERATE − CONSTRUCT_LONG_ASSET。现金转换率 = 经营现金流 / 净利润。FCF yield = 财年简单 FCF / 当前总市值，仅作为历史现金流相对现价的参考。不能将其无条件视为 FCFF 或 FCFE。分红每股 = PRETAX_BONUS_RMB / 10，估算总额乘 TOTAL_SHARES。股息率按过去 365 日除息记录除以股价。支付率按财年已除息每股之和 / EPS，覆盖率按 FCF / 已知分红额。
-- Forward PE = 最近年报 EPSJB × (1 + growth) × pe，或显式 forward_eps × pe。Normalized PE 需人工提供覆盖完整周期的 cycle_eps。PB-ROE = BPS × (roe − g)/(ke − g)，roe 默认最近十年内至少八份年报的加权 ROE 中位数。仅稳定回报和增长假设下可参考，资产质量需另审。历史 PB 分位从本地积累的收盘日计算。参考[估值课程资料](https://pages.stern.nyu.edu/adamodar/pdfiles/eqnotes/packetpg2spr13.pdf)。
+- Forward PE = 最近年报 EPSJB × (1 + growth) × pe，或显式 forward_eps × pe。Normalized PE 需人工提供覆盖完整周期的 cycle_eps。PB-ROE = BPS × (roe − g)/(ke − g)，roe 默认按最新年化 ROE 的 70% 与最近三年年度 ROE 中位数的 30% 估计。仅稳定回报和增长假设下可参考，资产质量需另审。历史 PB 分位从本地积累的收盘日计算。参考[估值课程资料](https://pages.stern.nyu.edu/adamodar/pdfiles/eqnotes/packetpg2spr13.pdf)。
 - 现金流逐年乘 (1 + stages[i])，默认五年固定 growth。折现因子 (1 + r)^(-t)。TV = 最后现金流 × (1 + g)/(r − g) 或最后现金流 × exit_multiple。FCFF 折现率 wacc，权益价值 = 企业价值 − net_debt + non_operating − minority。非经营资产须排除已冲减债务的现金。FCFE 用 ke，直接得到权益价值。权益价值除以 shares。Reverse DCF 保持折现率、期限、终值和桥接项固定，二分求所有显式年份同一现金流增长率，区间 −80% 至 100%，区间外 NO_SOLUTION。
 - DDM 基于 ddm 每股股息与 ke，stages 为空数组时直接使用永续模型。至少三年有派息且 parent_verified 显式为 true，需人工提供支付能力证据。SOTP 汇总 parts 的 equity × stake，加 assets，扣 debt 及未含在持股折算内的 minority，乘 (1 − discount)，除股本。
 - 安全边际 = 1 − 股价 / 模型价值。敏感性网格仅供临时研究。营收增长率 × 营业利润率网格计算上一财年收入 × (1 + 假设增长率) × 假设利润率，单位亿元，不能当作股价。
@@ -22,7 +22,9 @@
 ## Phase 2 · v2.0 滚动基准与质量评分
 
 - **累计流量 TTM 与单季拆分**：对收入、营业利润、净利润、归母、扣非、CFO、CapEx、利息费用/收入、利润总额、所得税、毛利及支付职工现金等流量科目使用 `TTM = 本期累计 + 上年全年 − 上年同期累计`；资产负债表为期末时点值，不累加。
-- **EPS 口径区分**：`eps_ttm` 仅在滚动窗口内股本稳定时拼接披露值（受舍入影响），或使用经复核加权平均股本；`normalized_eps_ttm` 按归母 TTM / 期末总股本计算（排除银行及含其他权益工具公司）。
-- **Forward PE 三级优先级**：1) 有效期内（90 天）目标年度为次年的机构盈利预测中位数（标明非全市场一致预期）；2) `normalized_eps_ttm × (1 + growth)`，明确标注 `TTM-based earnings extrapolation`；3) 最近完整年报 `EPSJB` 备选（须股本一致且未超 490 天）。
+- **EPS 口径区分**：`eps_ttm` 仅在滚动窗口内股本稳定时拼接披露值（受舍入影响），或使用经复核加权平均股本；`current_share_eps_ttm` 按归母 TTM / 期末总股本计算（排除银行及含其他权益工具公司）。
+- **Forward PE 三级优先级**：1) 有效期内（90 天）目标年度为次年的机构盈利预测中位数（标明非全市场一致预期）；2) `current_share_eps_ttm × (1 + growth)`，明确标注 `TTM-based earnings extrapolation`；3) 最近完整年报 `EPSJB` 备选（须股本一致且未超 490 天）。
 - **FCFF / FCFE 季度更新门限**：仅当 `config/valuation_models.yaml` 的 `quarterly_approval` 显式匹配 `quarterly_filings` 的 `revision`、核对无缺失冲突且 7 个财务数据集均为最新同期间时启用季度桥接；否则仍可回退至经核对的年度参考桥接（`fcff_filings`），并标明 `cash_period` / `balance_period` / `published` / `verification`。
-- **ROE / ROIC 与质量评分**：`roe_ttm = 2 × 归母TTM / (上年同期归母权益 + 本期归母权益)`；`pb_roe` 同时展示 `roe_ttm` 与多年历史中位数 `roe`。`roic_ttm` 中投入资本已包含租赁负债（`SHORT_LOAN + LONG_LOAN + BOND_PAYABLE + LEASE_LIAB + NONCURRENT_LIAB_1YEAR − END_CCE + TOTAL_EQUITY`）。质量评分（`quality-1.0`）总分 100（资本回报 25、现金流质量 25、盈利能力 15、资产结构 15、稳定性 10、财务实力 10）；缺失指标记 `UNKNOWN` 且不重归一化得分，特殊行业（`utility`/`innovation`/`hospital`/`bank`/`insurance`/`broker`）使用独立模板。
+- **ROE / ROIC 与质量评分**：`roe_ttm = 2 × 归母TTM / (上年同期归母权益 + 本期归母权益)`；`pb_roe` 同时展示 `roe_ttm` 与长期假设 `roe` 与历史对照 `historical_roe`。`roic_ttm` 中投入资本已包含租赁负债（`SHORT_LOAN + LONG_LOAN + BOND_PAYABLE + LEASE_LIAB + NONCURRENT_LIAB_1YEAR − END_CCE + TOTAL_EQUITY`）。质量评分（`quality-1.0`）总分 100（资本回报 25、现金流质量 25、盈利能力 15、资产结构 15、稳定性 10、财务实力 10）；缺失指标记 `UNKNOWN` 且不重归一化得分，特殊行业（`utility`/`innovation`/`hospital`/`bank`/`insurance`/`broker`）使用独立模板。
+
+版本 3.0 的机构 EPS 情景差异、审批事件优先级、结构变化阻断、参数来源和多阶段预测见 [Phase 3](PHASE3.md)。

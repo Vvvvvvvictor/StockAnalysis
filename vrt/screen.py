@@ -4,6 +4,7 @@ from statistics import median, pstdev
 
 from .models import metrics
 from .providers import STATEMENTS, quality
+from .regime import detect
 from .store import atomic, dump, now, rows
 
 
@@ -186,6 +187,7 @@ def assess(fin, company, config, health):
         issues.append("归母冲突")
     result = grade(inputs(fin), company, config, issues)
     flags = trends(fin, config["excess_growth"])
+    flags["STRUCTURAL_CHANGE"] = detect(fin)["status"] == "STRUCTURAL_CHANGE"
     return dict(
         result,
         period=fin[0]["period"] if fin else None,

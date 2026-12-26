@@ -36,7 +36,7 @@ uv run vrt pipeline --dry-run
 
 update 只采集，valuate 只生成新时点，build 使用已保存的自选快照，并根据本地记录生成其余候选企业的当前档案，export 重建整个静态目录以保留导航。pipeline 串联三步。--full 绕过短期缓存并重新拉取历史窗口，建议定期执行以发现更早重述。--config 传入含完整 YAML 的目录，--data-dir 和 --site 分别指定数据库目录与专用输出目录。serve 支持 --port。不要将其他文件放入托管输出目录。
 
-在 config/watchlist.yaml 增删公司，enabled 设为 false 即停用。symbol 必须包含交易所。type 对应 valuation_models.yaml 的 applicability，模型列表顺序决定概览采用的首个可用参考结果。银行使用历史年度 ROE 中位数，其他示例使用前一完整财年 EPS 外推。调整参数后重新 valuate 和 build。自选股、假设、公告和行情是静态站公开内容，切勿在配置内放入账户或私人笔记。
+在 config/watchlist.yaml 增删公司，enabled 设为 false 即停用。symbol 必须包含交易所。type 对应 valuation_models.yaml 的 applicability，模型列表顺序决定概览采用的首个可用参考结果。银行使用最新年化 ROE 与近期年度水平，其他企业优先使用有效次年机构预测。结构变化会暂停历史外推。调整参数后重新 valuate 和 build。自选股、假设、公告和行情是静态站公开内容，切勿在配置内放入账户或私人笔记。
 
 ## 验证
 
@@ -84,3 +84,7 @@ uv run vrt screen
 ```
 
 候选股票池位于 `config/universe.yaml`（115 家），与 `config/watchlist.yaml` 的 9 家自选重叠 8 家。首页默认显示去重后的 116 家，可切换到“仅自选”。质量筛选页仍以 115 家候选为范围。筛选阈值与评分权重位于 `config/screen.yaml`；人工复核的季报摘录位于 `config/quarterly.yaml`。历史估值使用 BaoStock 未复权数据（需安装 `baostock` 依赖），仅写入快照汇总分位，不嵌入原始日频表。静态站新增 `#screen`（质量筛选与二维散点图占位）、`#industries`（细分行业总览）、个股 `#latest`（最新季报 TTM）与 `#multiples`（历史估值分位，无有效窗口时自动隐藏）。当前已知缺口见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。
+
+## Phase 3 盈利与预测
+
+进入个股的“盈利与预测”页查看经营结构、三种盈利口径、同比瀑布图、五年经营情景及参数来源。模型版本 3.0 的输出仅供研究。原始披露、审批格式、重新采集和案例结论见 [Phase 3](docs/PHASE3.md)。旧快照按原摘要保留，升级后运行 `vrt valuate` 和 `vrt build` 更新自选及候选档案。

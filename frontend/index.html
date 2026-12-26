@@ -29,11 +29,11 @@
 {% set h=x.valuation_history[-1] %}{% set q=x.market_price %}
 <small>研究档案　 /　 {{x.company.symbol}}　 /　 {{x.company.industry}}</small>
 <h1>{{x.company.name}}　<span>¥ {{q.price|f}}</span> <small>{{(q.change_pct|f ~ '%') if q.change_pct!=none and q.change_pct is defined else '涨幅缺失'}}　 {{q.period or '无有效行情'}}　{{x.data_quality.daily_prices.status}}</small></h1>
-<nav>{% for id,title in [('value','估值'),('finance','财报'),('quality','盈利质量'),('dividend','分红'),('history','实算历史'),('health','数据健康'),('ai','AI Research')] %}<a href="#{{id}}">{{title}}</a>{% if id=='history' and charts %}<a href="#multiples">历史估值</a>{% endif %}{% endfor %}</nav>
+<nav>{% for id,title in [('value','估值'),('finance','财报'),('analysis','盈利与预测'),('quality','盈利质量'),('dividend','分红'),('history','实算历史'),('health','数据健康'),('ai','AI Research')] %}<a href="#{{id}}">{{title}}</a>{% if id=='history' and charts %}<a href="#multiples">历史估值</a>{% endif %}{% endfor %}</nav>
 <article id="value"><div class="kpis">{% for n,k in [('悲观','bear_value'),('基准','base_value'),('乐观','bull_value'),('安全边际','margin_of_safety')] %}<div><small>{{n}}</small><strong>{{h[k]|f(loop.last)}}</strong></div>{% endfor %}</div>
-{{latest(x)}}<section><h2>年度归母净利润 <small>亿元 · 最近十年</small></h2><div class="chart" data-series='{{x.financial_metrics|tojson}}'></div></section>
+{{latest(x)}}<section><h2>年度归母净利润 <small>亿元 · 最近十年</small></h2><div class="chart" data-series='{{chart_rows(x)|tojson}}'></div></section>
 <section><h2>模型审计 <select id="model">{% for m in x.valuation_models %}<option {{'selected' if m==x.primary}}>{{m}}</option>{% endfor %}</select></h2>
-<p>顶部采用 {{x.primary or 'INSUFFICIENT_DATA'}} · 首个可用模型，未合并</p>
+<p>未经校准的参考情景 · 顶部采用 {{x.primary or 'INSUFFICIENT_DATA'}} · 首个可用模型，未合并</p>
 {% for m,v in x.valuation_models.items() %}<div class="model" data-id="{{m}}"><small>{{v.status}} · v{{x.model_version}}</small><p>{{v.formula}}</p>{% if v.basis %}<p class="warn">{{v.basis}}</p>{% endif %}
 {% if m=='fcff' and v.cases and v.cases.BASE_CASE.inputs.verification=="reviewed annual reference" %}{{bridge(x.annual_filings[0].bridge)}}{% endif %}<p class="warn">{{v.reason}}</p>
 {% if v.cases %}<div class="scroll"><table><thead><tr><th>情景</th><th>元 / 股</th><th>安全边际</th></tr></thead><tbody>{% for key,label in [('BEAR_CASE','悲观'),('BASE_CASE','基准'),('BULL_CASE','乐观')] %}<tr><td>{{label}}</td><td>{{v.cases[key].value|f}}</td><td>{{v.cases[key].mos|f(true)}}</td></tr>{% endfor %}</tbody></table></div>
@@ -41,8 +41,9 @@
 {% if m in x.reverse_valuation %}隐含现金流年增速 {{x.reverse_valuation[m]|f(true)}}{% endif %}
 {% if m in x.sensitivity_analysis %}<h3>敏感性分析 · 临时情景</h3><div class="grid" data-grid='{{x.sensitivity_analysis[m]|tojson}}' data-params='{{v.cases.BASE_CASE.inputs|tojson}}'></div>{% endif %}{% endif %}</div>{% endfor %}</section>
 {% if x.sensitivity_analysis.get('operations') %}<section><h2>营收增长与营业利润率</h2><p>临时情景 · 以最新 TTM 营收为基数，显示下一年营业利润（亿元）。</p><div class="grid" data-grid='{{x.sensitivity_analysis.operations|tojson}}' data-params='{{x.sensitivity_analysis.operations.inputs|tojson}}'></div></section>{% endif %}</article>
+{% if x.analysis %}{% include 'analysis.html' %}{% endif %}
 <article id="finance">{{annual(x)}}<h2>合并财报摘要 <small>东方财富 · 元 · 年内累计 / TTM</small></h2><select id="frequency" aria-label="财务频率"><option value="year">年度</option><option value="quarter">单季度</option><option value="ttm">滚动十二个月</option></select>
-<select id="series" aria-label="财务科目"><option value="PARENTNETPROFIT">归母净利润</option><option value="TOTALOPERATEREVE">营收</option><option value="NETCASH_OPERATE">经营现金流</option><option value="fcf">简单 FCF</option></select> <small>图表单位 · 亿元</small><div class="chart" data-series='{{x.financial_metrics|tojson}}'></div>
+<select id="series" aria-label="财务科目"><option value="PARENTNETPROFIT">归母净利润</option><option value="TOTALOPERATEREVE">营收</option><option value="NETCASH_OPERATE">经营现金流</option><option value="fcf">简单 FCF</option></select> <small>图表单位 · 亿元</small><div class="chart"></div>
 {{table(x.financial_metrics,[('period','报告期'),('published','公告日'),('latest_source_date','摘要最晚日期'),('TOTALOPERATEREVE','营收'),('MLR','毛利'),('OPERATE_PROFIT','营业利润'),('PARENTNETPROFIT','归母'),('EPSJB','EPS'),('TOTAL_ASSETS','资产'),('TOTAL_LIABILITIES','负债'),('MONETARYFUNDS','货币资金'),('INVENTORY','存货'),('ACCOUNTS_RECE','应收'),('NETCASH_OPERATE','经营现金流'),('NETCASH_INVEST','投资现金流'),('NETCASH_FINANCE','融资现金流'),('CONSTRUCT_LONG_ASSET','资本开支'),('TOTALOPERATEREVE_ttm','营收 TTM'),('PARENTNETPROFIT_ttm','归母 TTM'),('PARENTNETPROFIT_quarter','归母单季'),('TOTALOPERATEREVE_quarter','营收单季'),('fcf_quarter','简单 FCF 单季'),('fcf_ttm','简单 FCF TTM')])}}
 <h2>资本结构与现金明细 <small>合并口径 · 余额为期末值，流量为年内累计</small></h2>
 {% for key in ['balance_details','income_details','cash_details'] if key in x.data_quality %}<small>{{key}}　{{x.data_quality[key].status}}　</small>{% endfor %}

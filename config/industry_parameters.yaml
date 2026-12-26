@@ -1,0 +1,9 @@
+verified: {}
+market: {}
+# Explicit research priors only. Different cost of capital and growth sensitivities.
+examples:
+  bank: {ke: 0.10, g: 0.02, growth: 0.04, payout: 0.35}
+  utility: {ke: 0.085, wacc: 0.065, growth: 0.02, g: 0.015, payout: 0.65}
+  growth: {ke: 0.115, wacc: 0.105, growth: 0.05, g: 0.025, payout: 0.35}
+  consumer: {ke: 0.10, wacc: 0.09, growth: 0.03, g: 0.02, payout: 0.55}
+  cyclical: {ke: 0.125, wacc: 0.11, growth: 0.01, g: 0.01, payout: 0.4}

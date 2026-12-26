@@ -9,6 +9,7 @@ from jinja2 import Environment, FileSystemLoader, Undefined
 
 from plugins.llm.service import TASKS, prompt
 
+from .backtest import history as validation_history
 from .history import monthly
 from .screen import overview, universe
 from .snapshot import check, load, snapshot
@@ -39,6 +40,21 @@ def annual_profits(x):
     ][:10]
 
 
+def chart_rows(x):
+    keys = {
+        "period",
+        "reported_earnings_ttm",
+        "statutory_adjusted_earnings_ttm",
+        "normalized_operating_earnings_ttm",
+        "SALE_EXPENSE_rate",
+        "MANAGE_EXPENSE_rate",
+        "RESEARCH_EXPENSE_rate",
+    }
+    for field in ("PARENTNETPROFIT", "TOTALOPERATEREVE", "NETCASH_OPERATE", "fcf"):
+        keys.update(field + suffix for suffix in ("", "_quarter", "_ttm"))
+    return [{k: r[k] for k in keys.intersection(r)} for r in x["financial_metrics"]]
+
+
 def report(x):
     return (
         "# "
@@ -52,7 +68,14 @@ def report(x):
             "## "
             + k
             + "\n\n```json\n"
-            + json.dumps(v, ensure_ascii=False, indent=2)
+            + json.dumps(
+                v,
+                ensure_ascii=False,
+                indent=2
+                if k not in ("financial_statements", "financial_metrics")
+                else None,
+                separators=(",", ":"),
+            )
             + "\n```"
             for k, v in x.items()
         )
@@ -107,6 +130,46 @@ def validate_site(site, stocks):
                 raise ValueError("possible secret in site")
 
 
+def waterfall(bridge):
+    labels = dict(
+        TOTALOPERATEREVE="收入",
+        OPERATE_COST="营业成本",
+        SALE_EXPENSE="销售费用",
+        MANAGE_EXPENSE="管理费用",
+        RESEARCH_EXPENSE="研发费用",
+        CREDIT_IMPAIRMENT_INCOME="信用减值",
+        ASSET_IMPAIRMENT_INCOME="资产减值",
+        INVEST_INCOME="投资收益",
+        INCOME_TAX="所得税",
+        MINORITY_INTEREST="少数股东损益",
+        SALES_SERVICES="销售收现",
+        BUY_SERVICES="采购付现",
+        PAY_STAFF_CASH="职工付现",
+        PAY_ALL_TAX="税费付现",
+        RECEIVE_OTHER_OPERATE="其他经营流入",
+        PAY_OTHER_OPERATE="其他经营流出",
+        NETCASH_OPERATE="经营活动",
+        NETCASH_INVEST="投资活动",
+        NETCASH_FINANCE="筹资活动",
+        RATE_CHANGE_EFFECT="汇率影响",
+    )
+    parts = [*bridge["parts"].items(), ("残差", bridge["residual"])]
+    levels = [0]
+    for _, v in parts:
+        levels.append(levels[-1] + v)
+    lo = min(levels)
+    scale = 100 / (max(levels) - lo or 1)
+    for (name, v), start in zip(
+        parts + [("合计", bridge["change"])], levels[:-1] + [0]
+    ):
+        yield (
+            labels.get(name, name),
+            (min(start, start + v) - lo) * scale,
+            abs(v) * scale,
+            v,
+        )
+
+
 def build(db, cfg, site: Path, current=None):
     env = Environment(loader=FileSystemLoader(ROOT / "frontend"), autoescape=True)
     env.policies["json.dumps_kwargs"] = {"ensure_ascii": False, "allow_nan": False}
@@ -118,9 +181,10 @@ def build(db, cfg, site: Path, current=None):
     ):
         raise ValueError("invalid API URL")
     stocks = {s: load(db, s) for s in cfg["stocks"]}
+    validation = validation_history(db, max(x["generated_at"] for x in stocks.values()))
     for s in cfg["candidates"]:
         if s not in stocks:
-            stocks[s] = snapshot(db, cfg, s)
+            stocks[s] = snapshot(db, cfg, s, validation)
     candidates = universe(db, cfg)
     industries, points = overview(
         candidates, stocks, cfg.get("approved_composites", {})
@@ -157,11 +221,13 @@ def build(db, cfg, site: Path, current=None):
                 stocks=stocks,
                 watchlist=cfg["stocks"],
                 annual_profits=annual_profits,
+                chart_rows=chart_rows,
                 candidates=candidates,
                 industries=industries,
                 points=points,
                 rules=cfg["screen"],
                 x=x,
+                waterfall=waterfall,
                 tasks=TASKS,
                 api=api if x and x["company"]["symbol"] in cfg["stocks"] else None,
                 prefix="../../" if x else "./",

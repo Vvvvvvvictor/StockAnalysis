@@ -1,0 +1,3 @@
+# Signed effects on income. No approval for ordinary operating costs.
+protected: [inventory_write_down, credit_loss, selling, research, ASSET_IMPAIRMENT_INCOME, CREDIT_IMPAIRMENT_INCOME, CREDIT_IMPAIRMENT_LOSS, SALE_EXPENSE, RESEARCH_EXPENSE]
+eligible: [investment_impairment, disposal_gain, disposal_loss, investment_income, litigation]

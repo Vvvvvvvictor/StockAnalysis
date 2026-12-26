@@ -1,0 +1,40 @@
+verified: {}
+bank:
+  SSE:600036:
+    period: '2026-09-30'
+    pages: [4, 5, 6, 10, 14, 17, 22]
+    preferred_redeemed: true
+    nim: 0.0182
+    credit_cost: 0.0072
+    npl: 0.0094
+    coverage: 3.8939
+    cost_income: 0.2923
+    loans: 7452971000000
+    cet1_ratio: 0.1439
+    cet1_min: 0.0825
+    tier1_min: 0.0925
+    total_min: 0.1125
+    tier1: 1349856000000
+    capital: 1490090000000
+    leverage_exposure: 16408227000000
+    leverage_min: 0.04375
+recovery:
+  SZSE:000915:
+    period: '2026-09-30'
+    # Five annual revenue paths relative to trailing sales, not growth extrapolation
+    BEAR_CASE: [0.48, 0.55, 0.62, 0.68, 0.73]
+    BASE_CASE: [0.70, 0.85, 0.95, 1.02, 1.08]
+    BULL_CASE: [0.92, 1.05, 1.15, 1.23, 1.30]
+    stake: 0.5214
+    source_pages: [21, 109, 110, 124]
+    subsidiary_assets: 3614169201.84
+    subsidiary_liabilities: 565396137.26
+    subsidiary_equity: 3048773064.58
+    subsidiary_sales: 2148953414.25
+    upstream_payout: 0.40
+    shareholder_payout: 0.60
+  SZSE:002027:
+    period: '2026-09-30'
+    BEAR_CASE: [0.85, 0.81, 0.80, 0.80, 0.80]
+    BASE_CASE: [0.93, 0.93, 0.95, 0.96, 0.97]
+    BULL_CASE: [0.99, 1.02, 1.05, 1.08, 1.10]

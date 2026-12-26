@@ -19,6 +19,9 @@ SZSE:000915:
       ordinary_dividends_declared: [101, 585828712.50]
       debt: [14, 0]  # Explicit statement 无有息负债
     parent:
+      equity: [50, 1257830851.89]
+      liabilities: [49, 93270898.37]
+      dayin_cost: [124, 50889415.96]
       retained: [50, 863871958.49]
       profit: [52, 577425240.06]
       cfo: [54, 35744552.35]
@@ -88,6 +91,7 @@ SSE:600036:
       attributable: [131, 150181]
       cfo: [135, 451457]
       cash: [136, 709822]
+      perpetual_paid: [136, 5311]
     parent:
       retained: [130, 591919]
       profit: [133, 136184]
@@ -95,3 +99,29 @@ SSE:600036:
       investment_receipts: [137, 114118]
       cash: [138, 634300]
       ordinary_dividends_paid: [138, 50440]
+SZSE:002027:
+  - period: '2025-12-31'
+    published: '2026-04-29'
+    url: https://static.cninfo.com.cn/finalpage/2026-04-29/1225251512.PDF
+    sha256: 2c089c20fd280a3adbebee237ee1df7f13074d3fa57330127914c2082d8c6081
+    multiplier: 1
+    consolidated:
+      attributable: [8, 2946332500.88]
+      deducted: [8, 2719391993.26]
+      nonrecurring: [209, 226940507.62]
+      profit: [85, 2920014629.41]
+      cfo: [87, 7208813429.81]
+      capex: [87, 157001279.43]
+      cash: [87, 3216674346.18]
+      lease_principal_and_interest: [170, 2581335171.11]
+      lease_interest_expense: [165, 103812891.29]
+      credit_addback: [171, 18706921.39]
+      minority_distributions: [87, 19482240.00]
+      shuhe_impairment: [167, -2152342381.09]
+      shuhe_income: [142, 54195169.51]
+      shuhe_carrying_value: [142, 791497220.00]
+    parent:
+      dividends_and_interest: [88, 5470906801.99]
+      profit: [86, 4596361416.23]
+      cfo: [88, -22647407.10]
+      cash: [88, 4367660.23]

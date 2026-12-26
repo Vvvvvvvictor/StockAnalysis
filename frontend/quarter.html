@@ -2,9 +2,9 @@
 {% set r=x.latest_quarter %}
 {% if r %}<section id="latest"><small>最新正式财报　/　{{r.period}} · {{r.quarter}}　公告 {{r.published}}　{{x.data_quality.financial_ratios.status}}</small>
 <h2>滚动十二个月 <small>合并报表 · CNY</small></h2>
-<div class="kpis">{% for key,label,pct in [('eps_ttm','EPS 估算',false),('TOTALOPERATEREVE_ttm','营收',false),('fcf_ttm','简单 FCF',false),('roic_ttm','ROIC 近似',true),('roe_ttm','ROE',true),('normalized_eps_ttm','期末股本 EPS',false),('PARENTNETPROFIT_quarter_yoy','单季归母同比',true),('PARENTNETPROFIT_yoy','累计归母同比',true)] %}<div><small>{{label}}</small><strong>{{r[key]|f(pct)}}</strong></div>{% endfor %}</div>
+<div class="kpis">{% for key,label,pct in [('eps_ttm','EPS 估算',false),('TOTALOPERATEREVE_ttm','营收',false),('fcf_ttm','简单 FCF',false),('roic_ttm','ROIC 近似',true),('roe_ttm','ROE',true),('current_share_eps_ttm','期末股本 EPS',false),('PARENTNETPROFIT_quarter_yoy','单季归母同比',true),('PARENTNETPROFIT_yoy','累计归母同比',true)] %}<div><small>{{label}}</small><strong>{{r[key]|f(pct)}}</strong></div>{% endfor %}</div>
 <p>EPS 估算仅在股本稳定时拼接披露值，受舍入影响。期末股本 EPS 按归母利润计算。银行普通股口径另计。</p>
-{% if x.primary=='pb_roe' %}<p>模型多年 ROE 中位数 {{x.valuation_scenarios.BASE_CASE.inputs.roe|f(true)}}</p>{% endif %}
+{% if x.primary=='pb_roe' %}<p>长期 ROE 假设 {{x.valuation_scenarios.BASE_CASE.inputs.roe|f(true)}}</p>{% endif %}
 {% for f in x.quarterly_filings if f.period==r.period %}<details><summary>原始报告核对 · 母公司与合并报表</summary><a href="{{f.url}}">PDF ↗</a><p>母公司现金 {{f.parent.cash|f}} · 未分配利润 {{f.parent.retained|f}} · 投资收益收现 {{f.parent.investment_receipts|f}}。可分配金额及上划需另核。</p><pre>{{f|tojson(indent=2)}}</pre></details>{% endfor %}
 </section>{% endif %}
 {% endmacro %}

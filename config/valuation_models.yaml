@@ -1,4 +1,4 @@
-source: VRT 示例情景，未经校准。Forward PE 依次采用有效次年机构预测、TTM 正常化每股盈利外推、年度 EPS 备选。
+source: VRT 示例情景，未经校准。Forward PE 依次采用有效次年机构预测、TTM 期末股本每股盈利外推、年度 EPS 备选。
 applicability:
   growth: [fcff, fcfe, forward_pe]
   utility: [fcff, fcfe, forward_pe, ddm]

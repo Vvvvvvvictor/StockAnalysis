@@ -32,7 +32,7 @@ def test_flow_and_shares():
         return metrics({"financial_ratios": data})[0]
 
     r = run()
-    assert r["eps_ttm"] == r["normalized_eps_ttm"] == 4.5
+    assert r["eps_ttm"] == r["current_share_eps_ttm"] == r["normalized_eps_ttm"] == 4.5
     assert r["NETPROFIT_ttm"] == r["FE_INTEREST_EXPENSE_ttm"] == 45
     assert r["roe_ttm"] == 45 / 12.5 and "TOTAL_PARENT_EQUITY_ttm" not in r
     data[0]["TOTAL_SHARE"] = 20
@@ -225,6 +225,7 @@ def test_forward_pe_priority():
     models, _, _ = evaluate(company, data, health, CFG["valuation_models"], at)
     assert models["forward_pe"]["cases"]["BASE_CASE"]["forward_eps"] == 1.5
     assert "机构" in models["forward_pe"]["basis"]
+    assert len({case["forward_eps"] for case in models["forward_pe"]["cases"].values()}) == 3
     # 2. Missing forecast -> TTM extrapolation
     health["earnings_forecasts"]["status"] = "MISSING"
     models, _, _ = evaluate(company, data, health, CFG["valuation_models"], at)

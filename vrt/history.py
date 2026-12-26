@@ -39,6 +39,7 @@ def classify(row, key, limit):
 def summarize(records, quote, policy):
     result = dict(
         provider="baostock",
+        usage="RELATIVE_EVIDENCE_ONLY",
         windows=[],
         excluded=[],
         formula="(less + ties / 2) / valid",

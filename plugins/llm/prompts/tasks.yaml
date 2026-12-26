@@ -4,3 +4,9 @@ Bear Case Analysis: 优先寻找推翻基准假设的证据，形成压力测试
 Dividend Sustainability Analysis: 核实母公司分红能力及子公司现金传递，区分预案和实施。
 Daily Research Update: 比较前次快照，区分价格、经营与估值假设变化。
 Custom Research: 根据附加问题研究，同时遵守数据审计要求。
+Impairment Audit: 核查减值附注、税收和权益归属，列出页码和证据缺口。
+Normalization Review: 分别检查一次性收益与损失。建议使用事件字段并标记 PENDING_REVIEW。
+Attribution Review: 解释利润与现金流异常、未对账残差和现金归属。
+Parameter Audit: 核查行业样本、参数优先级、样本外误差及不确定性。
+Structural Change: 研究收入、费用刚性与销售恢复路径，说明结构变化假说的反证。
+Segment Audit: 核查分部权益、少数权益、母公司负债和上划分红，排除资产重复计入。

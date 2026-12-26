@@ -1,1 +1,3 @@
 Read PROGRESS.md and KNOWN_ISSUES.md first. Preserve user edits. Keep changes focused, test targeted paths only, and never publish without authorization. Keep real data out of fixtures and secrets out of snapshots. Update progress per phase.
+
+Phase 3 financial changes must preserve raw revisions and publication dates. Use signed attributable events and verify source hashes, taxes, minority interests and duplicate recognition before approval. Model suggestions remain PENDING_REVIEW. Never silently impute absent line items, sum balance-sheet stocks or train against future filings. Keep structural breaks and uncalibrated assumptions visible. See docs/PHASE3.md for the case evidence and targeted checks.
