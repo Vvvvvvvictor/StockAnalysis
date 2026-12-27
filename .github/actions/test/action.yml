@@ -1,0 +1,17 @@
+name: VRT tests
+description: Run the locked Python suite and smoke-test the generated site in Chromium
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@v7
+      with:
+        python-version: '3.11'
+    - shell: bash
+      run: |
+        uv sync --locked --extra llm
+        uv run --locked --extra llm python -m pytest -q
+        uv run vrt init
+        uv run vrt valuate
+        uv run vrt build
+        uv run playwright install chromium --only-shell
+        uv run python tests/browser.py site

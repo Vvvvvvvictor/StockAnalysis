@@ -41,7 +41,7 @@ def document(a, code, org):
     )
 
 
-def index(db, s, org, http):
+def index(db, s, org, http, deadline=None):
     code = s.split(":")[1]
     at = now()
     old = rows(db, s, "report_index", at)
@@ -56,6 +56,8 @@ def index(db, s, org, http):
     start = cursor.get("start", start)
     seen = set(cursor.get("seen", []))
     while True:
+        if deadline is not None and time.monotonic() >= deadline:
+            return False
         time.sleep(0.8)
         r = http.post(
             HOST + "hisAnnouncement/query",
@@ -81,7 +83,7 @@ def index(db, s, org, http):
         payload = r.json()
         batch = payload["announcements"] or []
         if not batch and not payload["totalAnnouncement"] and old:
-            return
+            return True
         if not batch:
             raise ValueError("空页")
         changed = set()
@@ -133,11 +135,12 @@ def index(db, s, org, http):
                 now(),
             )
         if done:
-            return
+            return True
         page += 1
 
 
 def main():
+    deadline = time.monotonic() + int(sys.argv[2]) if len(sys.argv) > 2 else None
     cfg = configure(ROOT / "config")
     db = connect(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data", cfg)
     with requests.Session() as http:
@@ -157,7 +160,9 @@ def main():
             ):
                 continue
             try:
-                index(db, s, orgs[s.split(":")[1]], http)
+                if not index(db, s, orgs[s.split(":")[1]], http, deadline):
+                    print("财报索引达到时间预算，下次从已提交页续抓", flush=True)
+                    break
                 print(s, "已核对目录", flush=True)
             except (requests.RequestException, KeyError, ValueError, TypeError) as e:
                 print(s, "目录抓取不完整", str(e)[:140], flush=True)

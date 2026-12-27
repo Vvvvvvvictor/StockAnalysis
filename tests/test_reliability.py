@@ -221,6 +221,9 @@ def test_archive(cfg, tmp_path, monkeypatch):
     with db:
         db.execute("insert into pipeline_runs values('c','{}')")
     archive(db, folder, False)
+    before = {p.name: p.read_bytes() for p in folder.iterdir()}
+    archive(db, folder, False)
+    assert {p.name: p.read_bytes() for p in folder.iterdir()} == before
     removed = cfg["stocks"].pop("SSE:600036")
     for tag, cp in [("delta", 1), ("bad", 0)]:
         target = connect(tmp_path / tag, cfg)

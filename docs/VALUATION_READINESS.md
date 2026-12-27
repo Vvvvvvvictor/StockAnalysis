@@ -59,4 +59,4 @@ python scripts/filing_candidates.py site/stocks/SZSE-300760/research.json 2026-0
 
 ## 后续复核
 
-本文前述结果保留为 3.0 历史基线。3.1 的实际部署输入、业务适配、结构信号、股本公告和逐股逐模型变化见 [MULTI_MODEL.md](MULTI_MODEL.md)。发布流程对同一提交复用 Linux 与 macOS CI，检查 40 家的模型、默认、页面与覆盖。上次成功站点的 coverage.json 用于检测模型消失，首次无该文件时采用 docs/deployment.json。发现损失先阻止发布并输出原因，需复核证据。数据缺口、未复核和结构阻断可同时命中，不能相加作为公司数。
+本文前述结果保留为 3.0 历史基线。3.1 的实际部署输入、业务适配、结构信号、股本公告和逐股逐模型变化见 [MULTI_MODEL.md](MULTI_MODEL.md)。发布流程要求同一提交的 Ubuntu CI 通过，macOS 单独报告兼容性，检查 40 家的模型、默认、页面与覆盖。上次成功站点的 coverage.json 用于检测模型消失，首次无该文件时采用 docs/deployment.json。发现损失先阻止发布并输出原因，需复核证据。数据缺口、未复核和结构阻断可同时命中，不能相加作为公司数。

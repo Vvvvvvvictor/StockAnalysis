@@ -61,7 +61,8 @@ def test_incremental_pages_checkpoint_and_versions(tmp_path):
         )
 
 
-def test_official_resume_and_identity(tmp_path, monkeypatch):
+@pytest.mark.parametrize("budget", [False, True])
+def test_official_resume_and_identity(tmp_path, monkeypatch, budget):
     monkeypatch.setattr("scripts.report_index.time.sleep", lambda _: None)
 
     def doc(i):
@@ -88,7 +89,7 @@ def test_official_resume_and_identity(tmp_path, monkeypatch):
     def post(url, data, timeout):
         page = data["pageNum"]
         attempts.append(page)
-        if attempts == [1, 2]:
+        if not budget and attempts == [1, 2]:
             raise TimeoutError
         batch = [doc(i) for i in range(30)] if page == 1 else [doc(30)]
         return SimpleNamespace(
@@ -98,10 +99,18 @@ def test_official_resume_and_identity(tmp_path, monkeypatch):
 
     db = connect(tmp_path, configure(ROOT / "config"))
     http = SimpleNamespace(post=post)
-    with pytest.raises(TimeoutError):
-        index(db, "SZSE:000001", "test", http)
+    if budget:
+        clock = iter([0, 2])
+        monkeypatch.setattr(
+            "scripts.report_index.time",
+            SimpleNamespace(sleep=lambda _: None, monotonic=lambda: next(clock)),
+        )
+        assert not index(db, "SZSE:000001", "test", http, deadline=1)
+    else:
+        with pytest.raises(TimeoutError):
+            index(db, "SZSE:000001", "test", http)
     index(db, "SZSE:000001", "test", http)
-    assert attempts == [1, 2, 2]
+    assert attempts == ([1, 2] if budget else [1, 2, 2])
     result = rows(db, "SZSE:000001", "report_index", now())
     assert len(result[0]["events"]) == 31 and result[0]["indexed"]
 

@@ -30,3 +30,27 @@ def test_daily_pages(start, day, publish):
 
 def test_manual_pages():
     assert publish_decision(datetime.fromisoformat("2026-12-26T10:00:00Z"), "")[0]
+
+
+def test_ubuntu_only_deployment_chain():
+    workflows = ROOT / ".github/workflows"
+    jobs = workflow["jobs"]
+    assert jobs["deploy"]["needs"] == "build"
+    assert jobs["build"]["needs"] == "verify"
+    assert jobs["verify"]["uses"] == "./.github/workflows/ci.yml"
+    ci = yaml.load((workflows / "ci.yml").read_text(), Loader=yaml.BaseLoader)
+    assert set(ci["jobs"]) == {"core"}
+    core = ci["jobs"]["core"]
+    assert core["runs-on"] == "ubuntu-latest"
+    mac = yaml.load((workflows / "macos.yml").read_text(), Loader=yaml.BaseLoader)
+    compatibility = mac["jobs"]["compatibility"]
+    assert compatibility["runs-on"] == "macos-latest"
+    assert core["steps"][-1]["uses"] == compatibility["steps"][-1]["uses"]
+    for job in (core, *jobs.values()):
+        assert "continue-on-error" not in job
+        assert all("continue-on-error" not in step for step in job.get("steps", []))
+    steps = jobs["build"]["steps"]
+    gate = next(i for i, step in enumerate(steps) if step.get("id") == "checks")
+    assert "scripts/gate.py" in steps[gate]["run"]
+    assert "tests/browser.py" in steps[gate]["run"]
+    assert steps[-1]["uses"].startswith("actions/upload-pages-artifact@")

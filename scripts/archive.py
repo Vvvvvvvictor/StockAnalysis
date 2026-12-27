@@ -249,7 +249,7 @@ def archive(db, folder, restore, every=30, size=64 << 20):
                     )
                 elif path.exists():
                     raise ValueError("empty archive")
-            else:
+            elif not known or hashes != known or state(db) != expected:
                 append(
                     db, folder, files, hashes, cp, Path(scratch), every, size, expected
                 )

@@ -21,10 +21,13 @@ concurrency:
   cancel-in-progress: false
 jobs:
   verify:
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/ci.yml
   build:
     needs: verify
-    timeout-minutes: ${{ fromJSON(vars.VRT_BUILD_MINUTES || '65') }}
+    timeout-minutes: ${{ fromJSON(vars.VRT_BUILD_MINUTES || '90') }}
     if: github.ref_name == github.event.repository.default_branch && vars.VRT_PUBLISH == 'yes' && vars.VRT_DATA_RIGHTS == 'confirmed'
     runs-on: ${{ vars.VRT_RUNNER || 'ubuntu-latest' }}
     outputs:
@@ -69,11 +72,14 @@ jobs:
           uv run vrt init
           uv run python scripts/archive.py restore data/vrt.sqlite history
           uv run python -m vrt.audit
-      - name: Resume disclosure indexes
+      - name: Resume notice index
+        timeout-minutes: 6
         if: steps.calendar.outputs.publish == 'true' && !inputs.local && !inputs.symbol
-        run: |
-          uv run python -m scripts.notice_index --sync data 240
-          uv run python -m scripts.report_index data
+        run: uv run python -m scripts.notice_index --sync data 240
+      - name: Resume report index
+        timeout-minutes: 4
+        if: steps.calendar.outputs.publish == 'true' && !inputs.local && !inputs.symbol
+        run: uv run python -m scripts.report_index data 180
       - name: Fetch and build
         timeout-minutes: ${{ fromJSON(vars.VRT_FETCH_MINUTES || '35') }}
         if: steps.calendar.outputs.publish == 'true' && !inputs.local
@@ -102,8 +108,12 @@ jobs:
           if compgen -G 'history/checkpoint-*.sqlite.gz' > /dev/null; then
             git -C history add 'checkpoint-*.sqlite.gz'
           fi
+          if git -C history diff --cached --quiet; then
+            echo 'No new private history'
+            exit 0
+          fi
           git -C history commit -m "VRT $GITHUB_RUN_ID"
-          time git -C history push
+          time git -C history push || { sleep 10; time git -C history push; }
       - uses: actions/checkout@v6
         if: steps.calendar.outputs.publish == 'true' && inputs.local
         with:
