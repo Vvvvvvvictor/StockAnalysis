@@ -237,41 +237,77 @@ def test_forward_pe_priority():
     assert "年度 EPS 外推" in models["forward_pe"]["basis"]
 
 
-def test_revision_announcement_marks_stale(tmp_path):
+def test_revision_announcement_scopes_model_blockers(tmp_path):
     db = connect(tmp_path, CFG)
     s = "SZSE:000915"
+    at = "2026-11-12T16:00:00+08:00"
+    period = "2026-09-30"
+    row = dict(
+        period=period,
+        published="2026-10-30",
+        updated="2026-10-30",
+        TOTAL_SHARE=100,
+        currency="CNY",
+    )
     with db:
-        save(
-            db,
-            s,
-            "financial_ratios",
-            "datacenter",
-            [dict(period="2026-09-30", published="2026-10-30", updated="2026-10-30")],
-            "2026-11-01T16:00:00+08:00",
+        save(db, s, "financial_ratios", "datacenter", [row], "2026-11-01")
+    company = dict(
+        symbol=s,
+        name="Test",
+        industry="测试",
+        type="growth",
+        valuation_models=["forward_pe"],
+    )
+    data = dict(
+        daily_prices=[dict(period="2026-11-12", price=20, shares=100, currency="CNY")],
+        financial_ratios=[row],
+        metrics=[
+            dict(period=period, published=row["published"], normalized_eps_ttm=1.2)
+        ],
+    )
+    for hour, (title, affected, blocked) in enumerate(
+        [
+            ("2000年度报告净利润更正", "2000-12-31", False),
+            ("2026年第三季度报告文字更正", None, False),
+            ("2026年第三季度报告净利润更正", period, True),
+        ],
+        start=10,
+    ):
+        day = "2026-11-10"
+        notice = dict(
+            kind="REVISION",
+            report_period=affected or period,
+            notice_date=day,
+            title=title,
         )
-        save(
-            db,
-            s,
-            "announcements",
-            "notices",
-            [
-                dict(
-                    period="2026-11-10",
-                    published="2026-11-10",
-                    events=[
-                        dict(
-                            kind="REVISION",
-                            report_period="2026-09-30",
-                            notice_date="2026-11-10",
-                            title="2026年第三季度报告（更正版）",
-                        )
-                    ],
-                )
-            ],
-            "2026-11-11T16:00:00+08:00",
+        with db:
+            save(
+                db,
+                s,
+                "announcements",
+                "notices",
+                [dict(period=day, published=day, events=[notice])],
+                f"{day}T{hour}:00:00+08:00",
+            )
+        q = quality(db, s, "financial_ratios", at, POLICY)
+        assert q["status"] == q["freshness"] == "FRESH"
+        reviews = q["revision_reviews"]
+        if affected:
+            (issue,) = reviews
+            assert issue["period"] == affected and issue["notice"] == day
+            assert "PARENTNETPROFIT" in issue["fields"]
+        else:
+            assert not reviews
+        health = dict(
+            daily_prices=dict(status="FRESH"),
+            financial_ratios=q,
+            earnings_forecasts=dict(status="MISSING"),
         )
-    q = quality(db, s, "financial_ratios", "2026-11-12T16:00:00+08:00", POLICY)
-    assert q["status"] == "STALE" and "修订公告" in q["error"]
+        model = evaluate(company, data, health, CFG["valuation_models"], at)[0][
+            "forward_pe"
+        ]
+        assert bool(model["readiness"]["revision_blockers"]) is blocked
+        assert bool(model["cases"]) is not blocked, model["reason"]
 
 
 def test_prefetch_failure_falls_back(monkeypatch):

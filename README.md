@@ -58,6 +58,8 @@ update 只采集，valuate 只生成新时点，build 使用已保存的自选�
 
 ## 验证
 
+所有 Coding Agent 必须遵守 [AGENTS.md 中的开发、验证与发布流程](AGENTS.md#mandatory-development-and-release-workflow)。下列命令仅供日常检查，提交和推送前的完整验证及真实数据验收要求见该流程。
+
 ```bash
 uv sync --locked --extra llm
 uv run --locked --extra llm python -m pytest -q

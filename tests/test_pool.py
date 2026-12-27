@@ -6,7 +6,7 @@ import pytest
 import requests
 
 from vrt.cli import main
-from vrt.pipeline import plan
+from vrt.pipeline import plan, refresh_dates
 from vrt.providers import PRICE, Provider
 from vrt.snapshot import create, create_many
 from vrt.store import ROOT, configure, connect, rows, save
@@ -135,28 +135,60 @@ def test_financial_schedule(tmp_path, monkeypatch):
     assert plan(db, cfg, s, "financial_ratios", True, False) is False
     assert plan(db, cfg, s, "income_details", True, False) is None
     assert plan(db, cfg, s, "income_details", True, True) is True
+
+    k = "income_details"
+    today = "2026-11-10T16:00:00+08:00"
+    prior = dict(period="2025-09-30", published="2025-10-20", updated=None)
     with db:
-        save(
-            db,
-            s,
-            "announcements",
-            "mock",
-            [
-                dict(
-                    period="2026-11-10",
-                    published="2026-11-10",
-                    events=[
-                        dict(
-                            kind="REVISION",
-                            report_period="2026-09-30",
-                            notice_date="2026-11-10",
-                        )
-                    ],
-                )
-            ],
-            "2026-11-10",
-        )
-    assert plan(db, cfg, s, "income_details", True, False) is True
+        save(db, s, k, "mock", [prior], at)
+
+    def announce(day, titles, hour=10):
+        events = [
+            dict(kind="REVISION", report_period="2025-09-30", notice_date=day, title=t)
+            for t in titles
+        ]
+        with db:
+            save(
+                db,
+                s,
+                "announcements",
+                "mock",
+                [dict(period=day, published=day, events=events)],
+                f"{day}T{hour}:00:00+08:00",
+            )
+
+    announce(
+        "2026-11-10",
+        [
+            "2025年第三季度报告文字更正",
+            "2025年第三季度报告存货更正",
+            "2000年度报告净利润更正",
+        ],
+    )
+    assert plan(db, cfg, s, k, True, False) is None
+    announce("2026-11-10", ["2025年第三季度报告净利润更正"], 11)
+    assert plan(db, cfg, s, k, True, False) is True
+    monkeypatch.setattr("vrt.providers.now", lambda: "2026-11-10T12:00:00+08:00")
+    assert p.update(db, s, k, targets={"2026-09-30": None}) == "SUCCESS"
+    assert plan(db, cfg, s, k, True, False) is True
+    targets = refresh_dates(db, s, k, rows(db, s, k, today), today, "growth")
+    assert targets == {"2025-09-30": None}
+    monkeypatch.setattr("vrt.providers.now", lambda: today)
+    monkeypatch.setattr(p, "fetch", lambda *args: [prior])
+    assert p.update(db, s, k, targets=targets) == "SUCCESS"
+    assert plan(db, cfg, s, k, True, False) is None
+    announce("2026-11-11", ["2025年第三季度报告净利润再次更正"])
+    monkeypatch.setattr("vrt.pipeline.now", lambda: "2026-11-12T16:00:00+08:00")
+    assert plan(db, cfg, s, k, True, False) is True
+    with db:
+        save(db, s, k, "mock", [dict(prior, updated="2026-11-11")], "2026-11-12")
+    assert plan(db, cfg, s, k, True, False) is None
+    announce("2026-11-12", ["2026年第三季度报告（更正版）"])
+    assert plan(db, cfg, s, k, True, False) is True
+    tomorrow = "2026-11-12T16:00:00+08:00"
+    assert refresh_dates(db, s, k, rows(db, s, k, tomorrow), tomorrow, "growth") == {
+        "2026-09-30": None
+    }
 
 
 def test_removed_forecast_keeps_first_release(tmp_path):

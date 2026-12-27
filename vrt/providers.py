@@ -656,7 +656,7 @@ class Provider:
         return out
 
     def update(self, db, s, k, full=False, targets=None):
-        return commit(db, self.collect(*prepare(db, s, k, full, targets)))
+        return commit(db, self.collect(*prepare(db, s, k, full, targets)), targets)
 
     def collect(self, s, k, full, targets, old, last, income, anchors):
         self.targets = targets or {}
@@ -883,13 +883,37 @@ def prepare(db, s, k, full, targets=None):
     return s, k, full, targets, old, dict(last) if last else None, income, anchors
 
 
-def commit(db, result):
+def commit(db, result, targets=None):
     status, attempt, items = result
     if attempt:
         s, k, at, source = attempt[:4]
         with db:
             if items:
                 save(db, s, k, source, items, at)
+            if (
+                targets
+                and k in STATEMENTS
+                and status in ("SUCCESS", "PARTIAL", "MISSING")
+            ):
+                # Unchanged responses do not create a new raw revision. Keep the
+                # period-level retry history separate from publication evidence.
+                revised = {
+                    e["report_period"]
+                    for e in report_events(db, s, at)
+                    if e["kind"] == "REVISION" and e["report_period"] in targets
+                }
+                if revised:
+                    save(
+                        db,
+                        s,
+                        "refresh_" + k,
+                        source,
+                        [
+                            dict(period=d, published=at[:10], checked=at, status=status)
+                            for d in sorted(revised)
+                        ],
+                        at,
+                    )
             db.execute("insert into attempts values(?,?,?,?,?,?,?,?)", attempt)
     return status
 
@@ -919,6 +943,16 @@ def report_events(db, s, at, days=None):
             if e.get("kind") in ("FORMAL", "REVISION"):
                 events.append(e)
     return events
+
+
+def revision_reviews(notices, indexed, k, kind, at):
+    fields = statement_fields(k, kind)
+    return [
+        issue
+        for e in notices
+        if e["kind"] == "REVISION"
+        and (issue := review(e, indexed.get(e["report_period"], {}), fields, at))
+    ]
 
 
 def quality(db, s, k, at, policy, data=None, kind=None, listed="", notices=None):
@@ -954,19 +988,7 @@ def quality(db, s, k, at, policy, data=None, kind=None, listed="", notices=None)
         if notices is None:
             notices = report_events(db, s, at)
         required = max([due(at), *(e["report_period"] for e in notices)])
-        info["revision_reviews"] = [
-            issue
-            for e in notices
-            if e["kind"] == "REVISION"
-            and (
-                issue := review(
-                    e,
-                    indexed.get(e["report_period"], {}),
-                    statement_fields(k, kind),
-                    at,
-                )
-            )
-        ]
+        info["revision_reviews"] = revision_reviews(notices, indexed, k, kind, at)
         if r.get("period", "") < required:
             info["error"] = "缺少正式报告 " + required
             if data:

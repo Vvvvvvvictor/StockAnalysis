@@ -16,10 +16,9 @@ from .providers import (
     prepare,
     quality,
     report_events,
-    statement_fields,
+    revision_reviews,
     signature,
 )
-from .revisions import review
 from .snapshot import create_many
 from .store import atomic, dump, now, rows, timed
 from .web import build
@@ -62,11 +61,17 @@ def plan(db, cfg, s, k, scheduled, full):
     ):
         return full
     at = now()
+    data = rows(db, s, k, at)
     info = quality(
-        db, s, k, at, cfg["data_quality"], kind=cfg["providers"]["types"].get(s)
+        db, s, k, at, cfg["data_quality"], data, kind=cfg["providers"]["types"].get(s)
     )
+    if k in STATEMENTS and data and info["revision_reviews"]:
+        end = max(info["required_period"], info["period"])
+        indexed = {r["period"]: r for r in data}
+        if revision_dates(db, s, k, indexed, at, end, info["revision_reviews"]):
+            return True
     if cfg["providers"]["types"].get(s) == "bank" and k in BANK_FIELDS:
-        if bank_upgrade(k, rows(db, s, k, at)):
+        if bank_upgrade(k, data):
             return False
     success = info.get("success_at")
     if k == "industry_metrics":
@@ -139,7 +144,7 @@ def tasks(db, cfg, a, symbols, keys, name, p, summary):
                 result = (
                     p.collect(*job) if name == "reviewed" else (yield p.collect, job)
                 )
-                status = commit(db, result)
+                status = commit(db, result, job[3])
                 stats["done"] += 1
                 stats["cached"] += int(status == "SKIPPED")
                 summary["datasets_updated"] += int(status == "SUCCESS")
@@ -205,34 +210,34 @@ def bank_upgrade(k, old):
     return {r["period"] for r in old[:40] if fields - r.keys()}
 
 
+def revision_dates(db, s, k, indexed, at, end, reviews):
+    recent = set(window(end)[:25])
+    pending = [
+        (r["period"], r["notice"])
+        for r in reviews
+        if r["period"] in recent
+        and r["period"] in indexed
+        and indexed[r["period"]].get("retrieved", "")[:10] < r["notice"]
+    ]
+    if not pending:
+        return set()
+    checked = {r["period"]: r["checked"][:10] for r in rows(db, s, "refresh_" + k, at)}
+    return {d for d, notice in pending if checked.get(d, "") < notice}
+
+
 def refresh_dates(db, s, k, old, at, kind):
     indexed = {r["period"]: r for r in old}
     latest = old[0]["period"]
     dates = bank_upgrade(k, old) if kind == "bank" else set()
     notices = report_events(db, s, at)
     dates.update(e["report_period"] for e in notices if e["report_period"] > latest)
-    end = max(due(at), latest)
+    end = max([due(at), latest, *dates])
     if k != "financial_ratios":
         end = max(
             end, next(iter(rows(db, s, "financial_ratios", at)), {}).get("period", "")
         )
-    # A fetch timestamp only bounds retries. It cannot clear a review.
-    recent = set(window(end)[:25])
-    for e in notices:
-        d = e["report_period"]
-        if e["kind"] != "REVISION" or d not in recent or d not in indexed:
-            continue
-        r = indexed[d]
-        issue = review(e, r, statement_fields(k, kind), at)
-        if not issue or (not issue["updated"] and "updated" in r):
-            continue
-        if r.get("retrieved", "")[:10] >= e["notice_date"]:
-            continue
-        if not db.execute(
-            "select 1 from attempts where symbol=? and dataset=? and at>=? and at<=? and status in ('SUCCESS','PARTIAL','FIELD_MISSING') limit 1",
-            (s, k, e["notice_date"], at),
-        ).fetchone():
-            dates.add(d)
+    reviews = revision_reviews(notices, indexed, k, kind, at)
+    dates.update(revision_dates(db, s, k, indexed, at, end, reviews))
     if end.endswith("03-31"):
         annual = f"{int(end[:4]) - 1}-12-31"
         if annual not in indexed:
