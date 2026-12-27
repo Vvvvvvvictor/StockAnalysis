@@ -1,0 +1,40 @@
+<article id="operating">
+<small>{{op_config.version}}　/　独立研究 · 未校准 · 不参与正式排名</small>
+<h1>纯经营价值与企业质量分析</h1>
+<script type="application/json" id="op-pool">{{op_list|tojson}}</script>
+{% if op %}
+<script type="application/json" id="op-data">{{op|tojson}}</script>
+<script type="application/json" id="op-names">{{field_names|tojson}}</script>
+<p>{{op.latest.period}} {{op.latest.kind}}　{{op.industry}} · {{'金融专用' if op.bank else '重资产' if op.heavy else '一般企业'}}　<a href="../../operating/{{op.symbol|slug}}.json">明细与版本 ↗</a></p>
+<section><div class="kpis">
+{% for label,key in [('综合','total'),('经营质量','quality'),('估值吸引力','price'),('旧筛选','old')] %}<div>{{label}}<b>{{op[key]|f}}</b></div>{% endfor %}</div>
+<p>{{op.grade or '不评级'}} · {{op.category or '暂不能判断价格与质量是否匹配'}} · 可信度{{op.confidence}} · {{op.details|length}} 项有效 · 权重覆盖 {{op.coverage|f(true)}}</p>
+{% for k,v in op.scores.items() %}<p>{{k}}　<progress value="{{v.score or 0}}" max="100"></progress>　{{v.score|f}}　<small>权重 {{op_config.weights[k]}}% · 覆盖 {{v.coverage|f(true)}}</small></p>{% endfor %}
+<small>维度覆盖低于 {{op_config.minimum|f(true)}} 不计分。任一维度不足不出总分。触发风险时综合分上限 {{op_config.risk_cap }}。</small>
+<div id="op-report"></div>
+<details><summary>指标得分、权重与缺口</summary><div class="scroll" id="op-grades"></div></details>
+</section>
+{% if op.bank %}
+<p>金融专用分组以成本收入比衡量服务效率，现金维度为历史派息估计，分红持续性待核。累计收益率仅比较同期。沿用原金融估值。</p>
+{% else %}
+<details open><summary>合并报表计算公式与审核要求</summary>
+<p>标准 EBIT（息税前利润）＝合并净利润＋所得税＋当期费用化利息＝利润总额＋费用化利息。归母与少数损益只作核对。资本化利息不加回，融资租赁利息已含时只加一次。</p>
+<p>标准 EBITDA（息税折旧摊销前利润）＝ EBIT ＋ 已入损益的折旧摊销。固定资产、无形资产、长期待摊和使用权资产逐项查重，排除资本化和未售存货。减值不加回。</p>
+<p>Core EBIT（核心息税前利润）＝ EBIT − 非经营损益 − 独立核定的一次性经营损益，收益为正，损失为负。重构＝收入−营业成本−销售、管理、研发费用−税金及附加−其他经营成本（含正常减值、汇兑及手续费）＋经常经营收益。差额＝桥接−重构。</p>
+<p>Core EBITDA ＝ Core EBIT ＋ 留在核心业务损益内的折旧摊销。Operating EV（经营性企业价值）＝普通股市值＋含租赁有息债＋少数权益价值＋优先资本−超额现金−其他非经营资产。剥离资产及其损益须匹配。短租与低价值租金留在成本。</p>
+<p>核心税后经营利润 NOPAT＝核心息税前利润×（1−正常税率）。核心 ROIC＝核心税后经营利润÷平均投入资本。收益率＝对应核心利润或正常企业自由现金流÷经营性企业价值，倍数取倒数。简单自由现金流 FCF＝经营净现金−购建长期资产付现。</p>
+<p>经营净营运资本 NWC＝经营性流动资产−无息经营流动负债。现金转换周期 CCC＝应收天数＋库存天数−应付天数。负占用需结合付款逾期和现金流判断。</p>
+<p>东方财富合并口径，单位元。单季用累计差，滚动十二个月 TTM＝本年累计＋上年全年−上年同期。历史为当前修订回看。VERIFIED 已核实 · ESTIMATED 估算 · PARTIAL 待核 · UNAVAILABLE 无法计算。缺项保留空缺。</p></details>
+{% endif %}
+<section><h2>历史与桥接</h2>
+<select id="op-period" aria-label="期间">{% for r in op.rows %}<option value="{{loop.index0}}">{{r.period}} · {{r.kind}}</option>{% endfor %}</select>
+<select id="op-series" aria-label="趋势指标"></select>
+<div id="op-chart"></div><div id="op-bridge"></div></section>
+{% endif %}
+<section><h2>{{'同行对照' if op else '全池经营指标'}}</h2>
+<p>选择列名排序，缺失值排在末尾。收益率和覆盖率用小数筛选。</p>
+<div id="op-options"></div><select aria-label="筛选指标" id="op-filter"></select>
+<input type="number" step="any" id="op-min" placeholder="下限"><input type="number" step="any" id="op-max" placeholder="上限">
+<div class="scroll" id="op-table"></div></section>
+</article>
+<script defer src="{{prefix}}operating.js"></script>

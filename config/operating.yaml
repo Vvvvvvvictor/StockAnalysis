@@ -1,0 +1,67 @@
+version: OP1
+minimum: 0.6
+grades: {90: A+, 80: A, 70: B+, 60: B, 50: C, 0: D}
+heavy: [电力, 公用事业, 交通运输, 物流, 房地产, 周期性制造业]
+weights: {价值: 25, 效率: 25, 现金: 20, 产业链: 10, 安全: 10, 成长: 10}
+# 负权重表示越小越好，按绝对值分配
+metrics:
+  价值: {ebit_yield: 3, ebitda_yield: 2, nopat_yield: 2, fcff_yield: 3}
+  效率: {roic: 4, incremental: 1, core_margin: 2, core_da_margin: 1, turnover: 2}
+  现金: {fcf_margin: 3, owner_margin: 1, conversion: 3, burden: -3}
+  产业链: {nwc_ratio: -1, ccc: -2, ar_ratio: -2, contract_ratio: 1}
+  安全: {liquidity: 2, interest_cover: 2, leverage: -2, net_ratio: 1}
+  成长: {sales_growth: 2, core_growth: 3, fcf_growth: 2, volatility: -2}
+heavy_metrics:
+  价值: {ebit_yield: 4, ebitda_yield: 1, nopat_yield: 4, fcff_yield: 5}
+  效率: {roic: 6, incremental: 1, core_margin: 1, core_da_margin: 1, turnover: 1}
+bank:
+  价值: {pe_ttm: -1, pb: -1, rim_upside: 1}
+  效率: {ordinary_roe: 2, roa_pct: 1, nim_pct: 1}
+  现金: {payout: 1}
+  产业链: {cost_income_pct: -1}
+  安全: {capital_pct: 2, npl_pct: -2, coverage_pct: 2, credit_cost_pct: -1}
+  成长: {profit_growth: 2, sales_growth: 3}
+reviews: {}
+# 线性研究区间，单位为比率，银行原始 pct 字段为百分点
+ranges:
+  ebit_yield: [0, 0.12]
+  ebitda_yield: [0, 0.16]
+  nopat_yield: [0, 0.10]
+  fcff_yield: [0, 0.10]
+  roic: [0, 0.25]
+  incremental: [0, 0.3]
+  core_margin: [0, 0.3]
+  core_da_margin: [0, 0.4]
+  turnover: [0, 3]
+  fcf_margin: [0, 0.25]
+  owner_margin: [0, 0.25]
+  conversion: [0, 1.2]
+  burden: [0, 1]
+  nwc_ratio: [0, 0.5]
+  ccc: [0, 180]
+  ar_ratio: [0, 0.5]
+  contract_ratio: [0, 0.3]
+  liquidity: [0.5, 3]
+  interest_cover: [0, 12]
+  leverage: [0, 6]
+  net_ratio: [-0.5, 0.5]
+  sales_growth: [-0.15, 0.25]
+  core_growth: [-0.2, 0.3]
+  fcf_growth: [-0.2, 0.3]
+  volatility: [0, 0.2]
+  pe_ttm: [3, 20]
+  pb: [0.3, 2]
+  rim_upside: [-0.5, 0.5]
+  ordinary_roe: [0, 0.2]
+  roa_pct: [0, 1.5]
+  nim_pct: [0, 3]
+  payout: [0, 0.5]
+  cost_income_pct: [20, 60]
+  capital_pct: [8, 20]
+  npl_pct: [0, 3]
+  coverage_pct: [100, 400]
+  credit_cost_pct: [0, 2]
+  profit_growth: [-0.1, 0.15]
+heavy_ranges: {roic: [0, 0.15], turnover: [0, 1.5], ebitda_yield: [0, 0.22]}
+evidence: {absolute: 4, industry: 3, history: 2, trend: 1}
+risk_cap: 49

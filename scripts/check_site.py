@@ -43,6 +43,14 @@ def smoke(site):
         stocks = sorted((site / "stocks").iterdir())
         assert page.locator(".stock").count() == len(stocks) > 0
         assert page.locator(".overview tbody tr:visible").count() == len(stocks)
+        page.click('nav a[href="#operating"]')
+        assert page.locator("#op-table tr").count() == len(stocks) + 1
+        page.select_option("#op-filter", "coverage")
+        page.fill("#op-min", "2")
+        assert page.locator("#op-table tr").count() == 1
+        page.fill("#op-min", "")
+        page.locator("#op-table button").first.click()
+        page.click('nav a[href="#value"]')
         ranked = 0
         for folder in stocks:
             x = json.loads((folder / "research.json").read_text())
@@ -206,6 +214,15 @@ def smoke(site):
             if snapshot.get("latest_quarter"):
                 page.click('nav a[href="#value"]')
                 assert page.locator("#latest").count() == 1
+            page.click('nav a[href="#operating"]')
+            if page.locator("#op-period option").count():
+                page.select_option("#op-period", index=0)
+                assert page.locator("#op-bridge tr").count() > 1
+                if snapshot["company"]["type"] in {"bank", "broker", "insurance", "financial"}:
+                    assert "金融专用指标" in page.inner_text("#op-bridge")
+                    assert "Core EBITDA" not in page.inner_text("#op-bridge")
+                else:
+                    assert "Core EBITDA" in page.inner_text("#op-bridge")
             for tab in ["finance", "quality", "dividend", "history", "health", "ai"]:
                 page.click('nav a[href="#' + tab + '"]')
                 page.locator("#" + tab).wait_for()

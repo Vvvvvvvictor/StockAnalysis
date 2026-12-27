@@ -20,7 +20,7 @@
 {% macro archives() %}<div class="archive-links"><a href="filings.html">查看全部财报 ↗</a>　<a href="announcements.html">查看全部公告 ↗</a></div>{% endmacro %}
 {% macro table(rows,keys) %}<div class="scroll"><table><thead><tr>{% for k,n in keys %}<th>{{n}}</th>{% endfor %}</tr></thead><tbody>{% for r in rows %}<tr>{% for k,n in keys %}<td>{% if r.period is defined and (r[k] is undefined or r[k] is none) and k in field_names %}<a href="fields.html#{{k}}">{{gap(r,k)}}</a>{% else %}{{r[k]|zh if r[k] is boolean else (r[k]|f)|zh}}{% endif %}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{keys|length}}">本期没有可展示记录，请查阅数据健康中的接口和时效。</td></tr>{% endfor %}</tbody></table></div>{% endmacro %}
 {% if not x %}
-<nav><a href="#value">全部股票</a><a href="#screen">质量筛选</a><a href="#industries">行业总览</a></nav>
+<nav><a href="#value">全部股票</a><a href="#screen">质量筛选</a><a href="#industries">行业总览</a><a href="#operating">经营价值</a></nav>
 <article id="value"><h1>研究总览 <small id="stock-hits">{{stocks|length}} 家</small></h1>
 <p>自选 {{watchlist|length}} 家 · 其余为候选企业，缺失数据保留显示 · 优先展示原指定模型 · C 级为未验证参考，D 级无可用估值 · 严格排名仅含已验证的 A / B 级</p>
 <section class="scroll overview"><table><thead><tr>{% for n in ['公司','收盘价','基准','安全边际','模型','滚动市盈率','市净率','报告期','营收（累计）','归母净利润（累计）','净资产收益率 %','股息率','行情','悲观','乐观','基准变化','预测市盈率'] %}<th>{{n}}</th>{% endfor %}</tr></thead>
@@ -32,7 +32,7 @@
 {% set h=x.valuation_history[-1] %}{% set q=x.market_price %}
 <small>研究档案　 /　 {{x.company.symbol}}　 /　 {{x.company.industry}}</small>
 {{archives()}}<h1>{{x.company.name}}　<span>¥ {{q.price|f}}</span> <small>{{(q.change_pct|f ~ '%') if q.change_pct!=none and q.change_pct is defined else '涨幅缺失'}}　 {{q.period or '无有效行情'}}　{{(x.data_quality.daily_prices.status)|zh}}</small></h1>
-<nav>{% for id,title in [('value','估值'),('finance','财报'),('analysis','盈利与预测'),('quality','盈利质量'),('dividend','分红'),('history','实算历史'),('health','数据健康'),('ai','智能研究')] %}<a href="#{{id}}">{{title}}</a>{% if id=='history' and charts %}<a href="#multiples">历史估值</a>{% endif %}{% endfor %}</nav>
+<nav>{% for id,title in [('value','估值'),('finance','财报'), ('operating','经营价值'),('analysis','盈利与预测'),('quality','盈利质量'),('dividend','分红'),('history','实算历史'),('health','数据健康'),('ai','智能研究')] %}<a href="#{{id}}">{{title}}</a>{% if id=='history' and charts %}<a href="#multiples">历史估值</a>{% endif %}{% endfor %}</nav>
 <article id="value"><section><h2>选择模型 <select id="model">{% if not (x.primary or x.preferred_model) %}<option value="" selected>请选择模型</option>{% endif %}{% for m in x.valuation_models %}<option value="{{m}}" {{'selected' if m==(x.primary or x.preferred_model)}}>{{m|zh}}</option>{% endfor %}</select></h2>
 <p>未经校准的参考情景 · 首页默认 {{x.primary|zh if x.primary else '无可用结果'}} · 切换仅影响本页</p><a href="#history">查看所选模型实算历史 ↗</a>
 <div class="kpis" id="selected-values">{% for n,k in [('悲观','bear_value'),('基准','base_value'),('乐观','bull_value'),('安全边际','margin_of_safety')] %}<div><small>{{n}}</small><strong>{{h[k]|f(loop.last)}}</strong></div>{% endfor %}</div>
@@ -111,6 +111,7 @@
 <h3>API 分析</h3>
 {% if api %}<input type="password" autocomplete="off" id="token" placeholder="私人服务访问令牌（禁止填写模型密钥）"><button id="request">发送给已配置模型（可能计费）</button><button id="previous">对比历史报告</button><pre id="answer"></pre>{% else %}<p id="disabled">API 模式未启用，仍可复制或下载研究资料。</p>{% endif %}{% for ext in ['html','md','json'] %}<a download href="research.{{ext}}">{{ext|upper}} ↓　</a>{% endfor %}</article>
 {% endif %}
+{% include "operating.html" %}
 <footer>VRT　 /　个人研究用途　 ·　 参考情景不构成投资建议</footer></main>
 <aside class="right">{% include "terms.html" %}{% if x %}<h3>关键指标</h3><p>总股数（股）<b>{{q.shares|f}}</b></p><p>总市值（元，派生）<b>{{x.market_cap|f}}</b></p><small>收盘价 × 同日总股数 · 腾讯财经</small>{% for label,v in [('滚动市盈率',q.pe_ttm),('市净率',q.pb),('股息率',q.yield|f(true)),('净资产收益率 % · 本期',x.financial_metrics[0].ROEJQ if x.financial_metrics),('每股收益 · 本期',x.financial_metrics[0].EPSJB if x.financial_metrics)] %}<p>{{label}}<b>{{v|f}}</b></p>{% endfor %}
 <h3>估值依据</h3><p>{{x.valuation_parameters.source}}</p><h3>更新与来源</h3><small>{{x.generated_at[:19]}} CST</small><p>财报公告　{{x.data_quality.financial_ratios.published|f}}</p>

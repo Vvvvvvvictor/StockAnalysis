@@ -85,3 +85,11 @@ header:has(+main.archive){flex-wrap:wrap}
 .archive-filters label,.archive-filters input{max-width:100%}
 tr:target,th:target{background:var(--tint);color:var(--a)}
 #documents section{padding:12px;margin:8px 0}
+#operating{overflow-wrap:anywhere}
+#operating progress{accent-color:var(--a);width:25%;margin:0 10px}
+#operating label{display:inline-block;margin:5px 0}
+#operating input[type=checkbox]{width:auto}
+.op-bars{display:flex;height:120px;gap:2px;margin:18px 0 4px}
+.op-bars button{position:relative;min-width:0;flex:1;padding:0;background:var(--bg);border:0}
+.op-bars button:hover{outline:1px solid var(--a)}
+.op-bars span{position:absolute;left:10%;right:10%}

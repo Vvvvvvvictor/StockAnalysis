@@ -15,6 +15,7 @@ from .bank import TABLES
 from .disclosures import archive
 from .fields import FIELD_NAMES, SCREEN, field_page, gap
 from .history import monthly
+from .operating import analyze
 from .screen import overview, universe
 from .snapshot import check, history, load, snapshot
 from .store import ROOT, dump, rows
@@ -233,6 +234,14 @@ def build(db, cfg, site: Path, current=None):
                     flush=True,
                 )
     candidates = universe(db, cfg)
+    operating = analyze(stocks, cfg["operating"])
+    summary_keys = (
+        "symbol", "name", "industry", "old", "total", "quality", "price", "coverage", "grade"
+    )
+    summaries = [
+        {**item["latest"], **{k: item[k] for k in summary_keys}}
+        for item in operating.values()
+    ]
     industries, points = overview(
         candidates, stocks, cfg.get("approved_composites", {})
     )
@@ -256,13 +265,17 @@ def build(db, cfg, site: Path, current=None):
     with tempfile.TemporaryDirectory(dir=site.parent) as tmp:
         stage = Path(tmp) / "new"
         stage.mkdir()
-        for f in ["app.js", "archive.js", "style.css"]:
+        for f in ["app.js", "archive.js", "style.css", "operating.js"]:
             shutil.copy(ROOT / "frontend" / f, stage / f)
+
+        (stage / "operating").mkdir()
+        (stage / "operating.json").write_text(dump(summaries))
 
         def render(folder, x=None):
             recent = []
             if x:
                 symbol = x["company"]["symbol"]
+                (stage / "operating" / (slug(symbol) + ".json")).write_text(dump(operating[symbol]))
                 announcements, filings = archive(db, symbol, x["generated_at"])
                 recent = announcements[:4]
                 for name, title, entries in [
@@ -282,6 +295,9 @@ def build(db, cfg, site: Path, current=None):
                 field_page(env, folder, x)
 
             text = env.get_template("index.html").render(
+                op=operating[x["company"]["symbol"]] if x else None,
+                op_list=summaries,
+                op_config=cfg["operating"],
                 charts=monthly(
                     rows(
                         db,

@@ -129,3 +129,18 @@ uv run python -m vrt.audit --symbol SSE:600566 --dataset cash_details --budget 1
 [逐股验收与字段覆盖](docs/field_audit/README.md) 包含补采范围、缺失原因、原文抽查、测试及独立副本重放方法。个股页可切换参考模型并查看公式、敏感性与实算历史。逐期字段、财报和公告分别位于每个股票目录的 fields.html、filings.html 和 announcements.html。
 
 日常工作流使用 `python -m scripts.notice_index --sync data 240` 续取历史公告，时间参数限制当轮补采时长。再用 `python -m scripts.report_index data` 更新巨潮定期披露，日常行情流程按披露日增量刷新公告。抓取进度保存在数据库，发布仍为静态文件。
+
+## 纯经营价值与企业质量分析
+
+在首页或个股选择「经营价值」。OP1 随 `vrt build` 离线重算，使用快照时点可见的东方财富合并报表，输出 `operating.json` 和 `operating/<市场-代码>.json`。不改默认模型、原筛选分、估值快照及发布门槛。原筛选器的年度杠杆分母保留为旧算法，仅用于旧分。
+
+|独立指标|口径|
+|---|---|
+|标准 EBIT|合并净利润＋所得税费用＋当期损益利息费用，等于利润总额＋该利息。归母、营业利润和财务费用合计不能代入。|
+|标准 EBITDA|标准 EBIT＋经核实已入损益且互斥的折旧摊销。现金流量表补充资料只作核对。|
+|Core EBIT|标准 EBIT－带符号非经营损益－独立核准的一次性经营损益。收入减成本、销管研、税金附加和其他正常成本后，加经常性经营收益交叉验证。|
+|Core EBITDA|Core EBIT＋保留在核心经营损益内的折旧摊销。已剥离业务的折旧同步剥离。|
+
+资本化租赁负债计入经营性企业价值，费用化租赁利息只加回一次，已入损益的使用权折旧单列核对，短租和低价值租金留在费用。标准利润不参与新评分。缺失值不补零。年度取年报，单季取累计差，TTM 取本年累计加上年全年减上年同期。历史修订回看不作为当时可交易的回测结果。
+
+[财务指标字典与实库验收](docs/operating/README.md) · [逐股结果](docs/operating/companies.csv) · [评分配置](config/operating.yaml)
