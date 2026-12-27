@@ -8,7 +8,8 @@ from datetime import datetime
 from pathlib import Path
 
 from .completeness import CORE, missing, requirements, window
-from .providers import Provider, due, statement_fields
+from .providers import Provider, due, report_events, statement_fields
+from .revisions import review
 from .store import ROOT, atomic, configure, connect, dump, now, rows
 
 
@@ -47,12 +48,7 @@ def inspect(db, cfg, at, archive=None):
     for s, c in (cfg["candidates"] | cfg["stocks"]).items():
         kind = cfg["providers"]["types"][s]
         listed = cfg["candidates"].get(s, {}).get("listed", "")
-        events = [
-            e
-            for a in rows(db, s, "announcements", at)
-            for e in a["events"]
-            if e["kind"] in ("FORMAL", "REVISION") and e["notice_date"] <= at[:10]
-        ]
+        events = report_events(db, s, at)
         data = {k: {r["period"]: r for r in rows(db, s, k, at)} for k in CORE}
         required = max(
             [
@@ -124,13 +120,14 @@ def inspect(db, cfg, at, archive=None):
                     if f in r and r[f] is None and f not in r.get("absent_fields", [])
                 )
                 gaps = missing(r, need)
-                stale = any(
-                    e["kind"] == "REVISION"
-                    and e["report_period"] == p
-                    and (r.get("updated") or r.get("published", ""))[:10]
-                    < e["notice_date"]
+                reviews = [
+                    issue
                     for e in events
-                )
+                    if e["kind"] == "REVISION"
+                    and e["report_period"] == p
+                    and (issue := review(e, r, fields, at))
+                ]
+                stale = any(item["updated"] for item in reviews)
                 status = (
                     "STALE"
                     if stale or (p == required and table and not r)
@@ -140,10 +137,13 @@ def inspect(db, cfg, at, archive=None):
                     if not r
                     else "FIELD_MISSING"
                     if gaps or absent
+                    else "PENDING_REVIEW"
+                    if reviews
                     else "COMPLETE"
                 )
                 history[p] = dict(
                     status=status,
+                    revision_reviews=reviews,
                     source_absent=r.get("absent_fields", []),
                     missing_core=gaps,
                     absent=absent,
@@ -153,7 +153,7 @@ def inspect(db, cfg, at, archive=None):
                     published=r.get("published"),
                     updated=r.get("updated"),
                 )
-                if status != "COMPLETE":
+                if status not in ("COMPLETE", "PENDING_REVIEW"):
                     targets[p] = (
                         sorted(set(absent + gaps)) if not stale else sorted(fields)
                     )
@@ -172,7 +172,12 @@ def inspect(db, cfg, at, archive=None):
                 excluded_periods=sum(
                     x["status"] == "NOT_APPLICABLE" for x in history.values()
                 ),
-                complete=int(not targets),
+                complete=int(
+                    not targets
+                    and not any(
+                        h["status"] == "PENDING_REVIEW" for h in history.values()
+                    )
+                ),
                 applicable=sum(
                     len(requirements(k, kind, p)[0])
                     for p in periods

@@ -190,3 +190,41 @@ def test_model_preference_independent_of_recommendations():
     assert not models["pe_ttm"]["recommended"]
     assert models["forward_pe"]["cases"] and models["pe_ttm"]["cases"]
     assert selection(c, models)["primary"] == "pe_ttm"
+
+
+def test_pe_independent_inputs_and_revision_boundaries():
+    from vrt.revisions import review
+
+    cfg, c, row, quote, health, data = setup()
+    health["balance_sheets"]["status"] = "MISSING"
+    health["earnings_forecasts"]["status"] = "FAILED"
+    health["balance_details"] = dict(status="FRESH", period=row["period"])
+
+    def run():
+        return evaluate(c, data, health, cfg, "2026-03-12")[0]["pe_ttm"]
+
+    assert run()["cases"]
+    event = dict(
+        title="2025年度报告净利润重述",
+        report_period=row["period"],
+        notice_date="2026-03-10",
+    )
+    issue = review(
+        event,
+        dict(row, updated=None, retrieved="2026-03-12"),
+        ["PARENTNETPROFIT"],
+        "2026-03-12",
+    )
+    assert issue and not issue["updated"]
+    health["financial_ratios"]["revision_reviews"] = [issue]
+    assert "修订待核" in run()["reason"]
+    issue["period"] = "2001-12-31"
+    assert run()["cases"]
+    row["source_discrepancy"] = True
+    assert not run()["cases"]
+    row.pop("source_discrepancy")
+    row["reported_earnings_ttm"] = -1
+    assert not run()["cases"]
+    row["reported_earnings_ttm"] = 20
+    quote["shares"] = 12
+    assert not run()["cases"]

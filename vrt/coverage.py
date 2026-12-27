@@ -21,10 +21,29 @@ def ledger(snapshots):
     )
     successful = {}
     displayed = {}
+    preferred = {}
+    reasons = {}
+    counts.update(
+        dict.fromkeys(
+            "真实字段缺失 API获取失败 历史财报修订待核 数据过期 经营结构变化 模型参数缺失 修订阻断模型".split(),
+            0,
+        )
+    )
     core = required = 0
     for x in snapshots:
         s = x["company"]["symbol"]
         q = x["data_quality"]
+        preferred[s] = x["preferred_model"]
+        reasons[s] = {}
+        counts["真实字段缺失"] += any(q[k].get("missing_fields") for k in CORE)
+        counts["API获取失败"] += any(
+            v.get("network_status") == "FAILED" for v in q.values()
+        )
+        counts["历史财报修订待核"] += any(v.get("revision_reviews") for v in q.values())
+        counts["数据过期"] += any(q[k].get("freshness") == "STALE" for k in CORE)
+        counts["经营结构变化"] += (
+            x["analysis"]["regime"]["status"] == "STRUCTURAL_CHANGE"
+        )
         a, b = [
             sum(q[k][key] for k in CORE) for key in ("core_available", "core_required")
         ]
@@ -48,6 +67,16 @@ def ledger(snapshots):
                 counts["成功"] += 1
             else:
                 reason = v.get("reason", "")
+                reasons[s][m] = reason
+                ready = v["readiness"]
+                counts["修订阻断模型"] += bool(ready.get("revision_blockers"))
+                counts["模型参数缺失"] += (
+                    any(
+                        f.startswith("scenarios.")
+                        for f in ready["missing_required_fields"]
+                    )
+                    or "参数缺失" in reason
+                )
                 counts["配置错误"] += v["status"] == "CONFIG_ERROR"
                 counts["股本冲突"] += "股本变动待复核" in reason
                 counts["结构阻断"] += "结构变化" in reason
@@ -63,6 +92,8 @@ def ledger(snapshots):
         required=required,
         successful=successful,
         displayed=displayed,
+        preferred=preferred,
+        reasons=reasons,
     )
 
 
@@ -199,13 +230,32 @@ def check_coverage(report, prior):
         report["successful"]
     ):
         raise ValueError("incomplete core financial data")
-    missing = prior.get("displayed", {}).keys() - report["displayed"].keys()
-    if (
-        missing
-        or counts["默认成功"] != counts["至少一个成功"]
-        or any(
-            counts[key] < prior["counts"].get(key, 0)
-            for key in ("默认成功", "默认可算", "至少一个成功")
+    previous = prior["counts"]
+    old = prior.get("successful", {})
+    displayed = prior.get("displayed")
+    if displayed is None:
+        displayed = {s: None for s, models in old.items() if models}
+    missing = displayed.keys() - report["displayed"].keys()
+    regressions = [
+        f"{key} {previous[key]} → {counts[key]}"
+        for key in ("默认成功", "默认可算", "至少一个成功")
+        if counts[key] < previous.get(key, 0)
+    ]
+    if counts["默认成功"] != counts["至少一个成功"]:
+        regressions.append(
+            f"展示 {counts['默认成功']} 与可算 {counts['至少一个成功']} 不符"
         )
-    ):
-        raise ValueError(f"default valuation coverage regression: {sorted(missing)}")
+    affected = []
+    for s in sorted(missing | old.keys()):
+        lost = set(old.get(s, [])) - set(report["successful"].get(s, []))
+        preferred = report.get("preferred", {}).get(s)
+        if s not in missing and preferred not in lost:
+            continue
+        reasons = report.get("reasons", {}).get(s, {})
+        detail = "、".join(f"{m} {reasons.get(m, '模型缺失')}" for m in sorted(lost))
+        affected.append(f"{s} {detail or '展示缺失'}")
+    if missing or regressions:
+        raise ValueError(
+            "default valuation coverage regression: "
+            + "；".join(regressions + affected)
+        )

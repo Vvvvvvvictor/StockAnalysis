@@ -267,7 +267,7 @@ def test_audit_resume_and_revision(cfg, tmp_path, monkeypatch):
     db = connect(tmp_path, cfg)
     p = Provider(cfg["providers"])
     at = "2026-11-15T16:00:00+08:00"
-    monkeypatch.setattr("vrt.providers.now", lambda: at)
+    monkeypatch.setattr("vrt.providers.now", lambda: "2026-11-13T16:00:00+08:00")
     dates = window("2026-09-30")
     report, plan = inspect(db, cfg, at)
     assert report["details"][0]["history"][dates[0]]["status"] == "NEVER_FETCHED"
@@ -308,7 +308,9 @@ def test_audit_resume_and_revision(cfg, tmp_path, monkeypatch):
         dates[8]
     }
     after, _ = inspect(db, cfg, at)
-    assert after["details"][0]["history"][dates[8]]["status"] == "STALE"
+    item = after["details"][0]["history"][dates[8]]
+    assert item["status"] == "PENDING_REVIEW"
+    assert item["revision_reviews"][0]["updated"] is None
 
 
 def test_sina_quarantine(cfg, tmp_path, monkeypatch):

@@ -3,6 +3,8 @@
 from datetime import date
 from math import isfinite
 
+from .revisions import blockers, ttm
+
 
 def current(info):
     return (
@@ -188,12 +190,7 @@ def dependencies(m, company, data, health, config, at, estimates):
             path = "ttm"
             need("metrics.current_share_eps_ttm", True)
             if period:
-                prior = str(int(period[:4]) - 1)
-                inputs = (
-                    [period]
-                    if period.endswith("12-31")
-                    else [period, prior + "-12-31", prior + period[4:]]
-                )
+                inputs = sorted(ttm(period), reverse=True)
                 periods["earnings"] = inputs
                 if any(
                     r.get("currency") not in (None, "CNY")
@@ -380,6 +377,19 @@ def dependencies(m, company, data, health, config, at, estimates):
     outlook = data.get("outlook", {})
     structural = data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE"
     tags = set(data.get("signal", {}).get("tags", []))
+    if m in ("pe_ttm", "historical_pe") and period:
+        periods["earnings"] = sorted(ttm(period), reverse=True)
+        if any(
+            a.get("currency") not in (None, "CNY")
+            for a in ratios
+            if a["period"] in periods["earnings"]
+        ):
+            conflicts.append("TTM 币种不一致")
+        if (
+            row.get("reported_earnings_ttm") is not None
+            and row["reported_earnings_ttm"] <= 0
+        ):
+            reasons.append("TTM 归母亏损或零盈利")
     if bank_eps and m in ("pe_ttm", "historical_pe"):
         path = m
         if m == "historical_pe":
@@ -423,9 +433,19 @@ def dependencies(m, company, data, health, config, at, estimates):
         elif outlook.get("reason"):
             reasons.append(outlook["reason"])
     if not bank_eps and path in ("internal", "pe_ttm", "historical_pe"):
-        for dataset in ("income_statements", "cash_flow_statements", "balance_sheets"):
+        # PE uses profit, operating cash and ordinary-share rights. The aggregate
+        # balance sheet supplies no inputs to this path.
+        inputs = ["income_statements", "cash_flow_statements"]
+        if path == "pe_ttm":
+            if "balance_details" in health:
+                inputs.append("balance_details")
+        else:
+            inputs.append("balance_sheets")
+        for dataset in inputs:
             info = health.get(dataset, {})
             need(dataset + " 同期有效", current(info) and info.get("period") == period)
+            if "SOURCE_CONFLICT" in (info.get("error") or ""):
+                conflicts.append(dataset + " 来源冲突")
     if structural and m not in (
         "sotp",
         "pe_ttm",
@@ -456,6 +476,8 @@ def dependencies(m, company, data, health, config, at, estimates):
             ),
         )
     datasets = {"daily_prices", "financial_ratios"}
+    if not bank_eps and path in ("internal", "pe_ttm", "historical_pe"):
+        datasets.update(inputs)
     if path in ("reviewed_annual", "unreviewed_annual"):
         datasets.update(
             (
@@ -500,6 +522,9 @@ def dependencies(m, company, data, health, config, at, estimates):
                 period=info.get("period"),
                 retained=info.get("retained", False),
             )
+    revisions = blockers(m, path, periods, health)
+    if revisions:
+        reasons.append("财报修订待核 " + "、".join(revisions))
     if m == "ddm" and "scenarios.parent_verified" in missing:
         reasons.append("母公司支付能力未核实")
     reason = " · ".join(
@@ -513,6 +538,7 @@ def dependencies(m, company, data, health, config, at, estimates):
         missing_required_fields=missing,
         missing_optional_fields=optional,
         source_conflicts=conflicts,
+        revision_blockers=revisions,
         data_periods=periods,
         blocking_reason=reason,
         confidence="NONE",

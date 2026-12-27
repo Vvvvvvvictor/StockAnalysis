@@ -8,7 +8,7 @@ from .bank import enrich
 from .filings import assess, reconcile
 from .history import summarize
 from .models import VERSION, evaluate, metrics
-from .providers import PRICE, quality
+from .providers import PRICE, quality, report_events
 from .qualification import implied, qualify
 from .readiness import current
 from .registry import selection
@@ -198,6 +198,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
             c["preferred_model"] = candidate["preferred_model"]
     conf = cfg["valuation_models"]
     data = {k: rows(db, s, k, at) for k in cfg["providers"]["datasets"]}
+    notices = report_events(db, s, at, data["announcements"])
     q = {
         k: quality(
             db,
@@ -208,6 +209,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
             data[k],
             cfg["providers"]["types"].get(s),
             cfg["providers"]["listed"].get(s, ""),
+            notices,
         )
         for k in data
     }

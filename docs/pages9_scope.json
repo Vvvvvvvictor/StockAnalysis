@@ -1,0 +1,367 @@
+{
+  "SSE:600025": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:600036": [
+    "ddm",
+    "pb_roe",
+    "rim"
+  ],
+  "SSE:600276": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:600406": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:600566": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:600570": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:600690": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:600750": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:600763": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:600887": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:600900": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:601985": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:603195": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:603259": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:603288": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:603444": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:603605": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:605499": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SSE:688111": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:000333": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:000538": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:000682": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:000915": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm",
+    "sotp"
+  ],
+  "SZSE:000963": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:000999": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:002027": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:002028": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:002223": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:002555": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:002558": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:002967": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:300012": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:300015": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:300033": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:300059": [
+    "forward_pe",
+    "normalized_pe",
+    "pb_roe"
+  ],
+  "SZSE:300124": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:300529": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:300760": [
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:300832": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ],
+  "SZSE:300896": [
+    "ddm",
+    "dividend_reference",
+    "fcfe",
+    "fcff",
+    "forward_pe",
+    "historical_pe",
+    "normalized_pe",
+    "pe_ttm"
+  ]
+}

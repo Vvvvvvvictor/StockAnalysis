@@ -15,8 +15,11 @@ from .providers import (
     due,
     prepare,
     quality,
+    report_events,
+    statement_fields,
     signature,
 )
+from .revisions import review
 from .snapshot import create_many
 from .store import atomic, dump, now, rows, timed
 from .web import build
@@ -206,22 +209,30 @@ def refresh_dates(db, s, k, old, at, kind):
     indexed = {r["period"]: r for r in old}
     latest = old[0]["period"]
     dates = bank_upgrade(k, old) if kind == "bank" else set()
-    for day in rows(db, s, "announcements", at):
-        for e in day["events"]:
-            if e["kind"] not in ("FORMAL", "REVISION") or e["notice_date"] > at[:10]:
-                continue
-            d = e["report_period"]
-            r = indexed.get(d, {})
-            if d > latest or (
-                e["kind"] == "REVISION"
-                and (r.get("updated") or r.get("published", ""))[:10] < e["notice_date"]
-            ):
-                dates.add(d)
+    notices = report_events(db, s, at)
+    dates.update(e["report_period"] for e in notices if e["report_period"] > latest)
     end = max(due(at), latest)
     if k != "financial_ratios":
         end = max(
             end, next(iter(rows(db, s, "financial_ratios", at)), {}).get("period", "")
         )
+    # A fetch timestamp only bounds retries. It cannot clear a review.
+    recent = set(window(end)[:25])
+    for e in notices:
+        d = e["report_period"]
+        if e["kind"] != "REVISION" or d not in recent or d not in indexed:
+            continue
+        r = indexed[d]
+        issue = review(e, r, statement_fields(k, kind), at)
+        if not issue or (not issue["updated"] and "updated" in r):
+            continue
+        if r.get("retrieved", "")[:10] >= e["notice_date"]:
+            continue
+        if not db.execute(
+            "select 1 from attempts where symbol=? and dataset=? and at>=? and at<=? and status in ('SUCCESS','PARTIAL','FIELD_MISSING') limit 1",
+            (s, k, e["notice_date"], at),
+        ).fetchone():
+            dates.add(d)
     if end.endswith("03-31"):
         annual = f"{int(end[:4]) - 1}-12-31"
         if annual not in indexed:

@@ -60,9 +60,35 @@ lines = [
     "|指标|本次|变化|",
     "|---|---:|---:|",
 ]
+legacy = prior["counts"].get("适用尝试") != report["counts"]["适用尝试"]
 for k, v in report["counts"].items():
     change = f"{v - prior['counts'][k]:+d}" if k in prior["counts"] else "—"
+    if legacy and k not in {
+        "核心齐全",
+        "默认可算",
+        "至少一个成功",
+        "模型槽位",
+        "C",
+        "D",
+    }:
+        change = "—"
     lines.append(f"|{k}|{v}|{change}|")
+if legacy:
+    scope = json.loads((ROOT / "docs/pages9_scope.json").read_text())
+    size = sum(map(len, scope.values()))
+    if (
+        size == prior["counts"].get("适用尝试")
+        and scope.keys() == prior["successful"].keys()
+    ):
+        matched = sum(
+            len(set(ms) & set(report["successful"][s])) for s, ms in scope.items()
+        )
+        baseline = sum(map(len, prior["successful"].values()))
+        lines.append(f"|原适用范围成功 / {size}|{matched}|{matched - baseline:+d}|")
+    lines.append("适用范围已变化，完整模型统计不与旧版直接相减。")
+lines.append(
+    "字段缺失、API、历史修订、过期、经营结构按公司计，参数缺失和修订阻断按模型计，可重叠。"
+)
 for s, m in loss:
     model = next(x for x in snapshots if x["company"]["symbol"] == s)[
         "valuation_models"

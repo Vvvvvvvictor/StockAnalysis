@@ -13,6 +13,7 @@ import requests
 import yaml
 
 from . import sina
+from .revisions import classify, review
 from .completeness import BANK_FIELDS, CORE, missing, requirements, window
 from .filings import normalize
 from .disclosures import notices
@@ -89,6 +90,10 @@ def event(title):
     if not match or any(
         x in title
         for x in [
+            "募集说明书",
+            "保荐书",
+            "公司章程",
+            "股东大会资料",
             "预约",
             "提示",
             "审议",
@@ -119,9 +124,13 @@ def event(title):
         "一季度": "03-31",
         "三季度": "09-30",
     }[match[2].lstrip("第")]
-    return ("REVISION" if re.search("更正|修订|更新|补充", title) else "FORMAL"), match[
-        1
-    ] + "-" + suffix
+    return (
+        "REVISION"
+        if re.search(
+            "更正|修订|更新|补充|重述|追溯调整|会计政策变更|会计政策调整", title
+        )
+        else "FORMAL"
+    ), match[1] + "-" + suffix
 
 
 def freshness(k, r, at, policy):
@@ -890,7 +899,29 @@ def signature(k, r, kind):
     return (set(FIELDS[k].split()) | need) - na <= r.keys()
 
 
-def quality(db, s, k, at, policy, data=None, kind=None, listed=""):
+def report_events(db, s, at, days=None):
+    events = []
+    for day in days if days is not None else rows(db, s, "announcements", at):
+        for e in day["events"]:
+            if e["notice_date"] > at[:10]:
+                continue
+            if e.get("title"):
+                kind, period = event(e["title"])
+                if (
+                    kind == "OTHER"
+                    and e.get("kind") == "REVISION"
+                    and e.get("report_period")
+                ):
+                    if classify(e)[0] == "普通公告":
+                        continue
+                else:
+                    e = dict(e, kind=kind, report_period=period)
+            if e.get("kind") in ("FORMAL", "REVISION"):
+                events.append(e)
+    return events
+
+
+def quality(db, s, k, at, policy, data=None, kind=None, listed="", notices=None):
     if data is None:
         data = rows(db, s, k, at)
     a = db.execute(
@@ -919,25 +950,23 @@ def quality(db, s, k, at, policy, data=None, kind=None, listed=""):
             info["missing_fields"] = missing(r, requirements(k, kind, r["period"])[0])
             if (info["schema_gap"] or info["missing_fields"]) and not info.get("error"):
                 info["error"] = "FIELD_MISSING"
-        required = due(at)
-        for day in rows(db, s, "announcements", at):
-            for ev in day["events"]:
-                if (
-                    ev.get("kind") in ("FORMAL", "REVISION")
-                    and ev["notice_date"] <= at[:10]
-                ):
-                    required = max(required, ev["report_period"])
-                    if ev["kind"] == "REVISION" and (
-                        not any(x["period"] == ev["report_period"] for x in data)
-                        or any(
-                            x["period"] == ev["report_period"]
-                            and (x.get("updated") or x["published"])[:10]
-                            < ev["notice_date"]
-                            for x in data
-                        )
-                    ):
-                        fresh = "STALE"
-                        info["error"] = "修订公告尚未反映到报表"
+        indexed = {v["period"]: v for v in data}
+        if notices is None:
+            notices = report_events(db, s, at)
+        required = max([due(at), *(e["report_period"] for e in notices)])
+        info["revision_reviews"] = [
+            issue
+            for e in notices
+            if e["kind"] == "REVISION"
+            and (
+                issue := review(
+                    e,
+                    indexed.get(e["report_period"], {}),
+                    statement_fields(k, kind),
+                    at,
+                )
+            )
+        ]
         if r.get("period", "") < required:
             info["error"] = "缺少正式报告 " + required
             if data:
@@ -947,7 +976,6 @@ def quality(db, s, k, at, policy, data=None, kind=None, listed=""):
             info["error"] = info["fetch_error"] + " · " + info["error"]
         end = max(required, r.get("period", ""))
         expected = [d for d in window(end) if d >= listed]
-        indexed = {v["period"]: v for v in data}
         gaps = {}
         total = available = 0
         for d in expected:
