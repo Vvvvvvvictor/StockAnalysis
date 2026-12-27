@@ -1,0 +1,440 @@
+﻿模块,字段,中文名,适用,修复前,修复后,前覆盖率,后覆盖率
+annual_filings,parent.cash,母公司现金,370,3,3,0.811%,0.811%
+annual_filings,parent.investment_receipts,母公司投资收益收现,370,3,3,0.811%,0.811%
+annual_filings,parent.ordinary_dividends_paid,母公司普通股分红付现,370,1,1,0.270%,0.270%
+annual_filings,parent.retained,母公司未分配利润,370,3,3,0.811%,0.811%
+balance_details,ACCOUNTS_PAYABLE,应付账款,1453,1389,1389,95.595%,95.595%
+balance_details,BOND_PAYABLE,应付债券,1493,360,360,24.113%,24.113%
+balance_details,CONTRACT_LIAB,合同负债,1453,1035,1035,71.232%,71.232%
+balance_details,DEPOSIT_INTERBANK,存放同业及其他金融机构,40,40,40,100.000%,100.000%
+balance_details,DEVELOP_EXPENSE,开发支出,1493,436,436,29.203%,29.203%
+balance_details,DIVIDEND_PAYABLE,应付股利,1493,672,672,45.010%,45.010%
+balance_details,FIXED_ASSET,固定资产,1493,1493,1493,100.000%,100.000%
+balance_details,GOODWILL,商誉,1493,1231,1231,82.451%,82.451%
+balance_details,IOFI_DEPOSIT,同业及其他金融机构存放,40,40,40,100.000%,100.000%
+balance_details,LEASE_LIAB,租赁负债,1493,884,884,59.210%,59.210%
+balance_details,LOAN_ADVANCE,贷款及垫款净额,1493,92,92,6.162%,6.162%
+balance_details,LOAN_PBC,央行借款,40,40,40,100.000%,100.000%
+balance_details,LONG_EQUITY_INVEST,长期股权投资,1493,1243,1243,83.255%,83.255%
+balance_details,LONG_LOAN,长期借款,1453,753,753,51.824%,51.824%
+balance_details,MINORITY_EQUITY,少数股东权益,1493,1353,1353,90.623%,90.623%
+balance_details,NONCURRENT_LIAB_1YEAR,一年内到期非流动负债,1493,1108,1108,74.213%,74.213%
+balance_details,NOTE_ACCOUNTS_RECE,应收票据及账款,1493,1452,1452,97.254%,97.254%
+balance_details,NOTE_RECE,应收票据,1493,898,898,60.147%,60.147%
+balance_details,OTHER_EQUITY_TOOL,其他权益工具,1493,211,211,14.133%,14.133%
+balance_details,OTHER_PAYABLE,其他应付款,1493,237,237,15.874%,15.874%
+balance_details,PERPETUAL_BOND,永续债,1493,92,92,6.162%,6.162%
+balance_details,PREFERRED_SHARES,优先股,1493,46,46,3.081%,3.081%
+balance_details,PREPAYMENT,预付款项,1453,1434,1434,98.692%,98.692%
+balance_details,SHARE_CAPITAL,实收资本或股本,1493,1493,1493,100.000%,100.000%
+balance_details,SHORT_LOAN,短期借款,1453,1006,1006,69.236%,69.236%
+balance_details,TOTAL_CURRENT_ASSETS,流动资产合计,1453,1453,1453,100.000%,100.000%
+balance_details,TOTAL_CURRENT_LIAB,流动负债合计,1453,1453,1453,100.000%,100.000%
+balance_details,TOTAL_OTHER_PAYABLE,其他应付款合计,1493,1453,1453,97.321%,97.321%
+balance_details,TOTAL_PARENT_EQUITY,归母权益,1493,1493,1493,100.000%,100.000%
+balance_details,TRADE_FINASSET,交易性金融资产,1493,0,0,0.000%,0.000%
+balance_details,TRADE_FINASSET_NOTFVTPL,金融资产（东财另列，口径待核）,1493,0,914,0.000%,61.219%
+balance_details,USERIGHT_ASSET,使用权资产,1493,894,894,59.879%,59.879%
+balance_sheets,ACCOUNTS_RECE,应收账款,1453,1449,1449,99.725%,99.725%
+balance_sheets,INVENTORY,存货,1453,1293,1293,88.988%,88.988%
+balance_sheets,MONETARYFUNDS,货币资金,1493,1493,1493,100.000%,100.000%
+balance_sheets,TOTAL_ASSETS,总资产,1493,1493,1493,100.000%,100.000%
+balance_sheets,TOTAL_EQUITY,权益合计,1493,1493,1493,100.000%,100.000%
+balance_sheets,TOTAL_LIABILITIES,负债合计,1493,1493,1493,100.000%,100.000%
+bank,assets,总资产,40,40,40,100.000%,100.000%
+bank,attributable,归母净利润,40,40,40,100.000%,100.000%
+bank,capital_pct,总资本充足率,40,40,40,100.000%,100.000%
+bank,central_bank,央行借款,40,40,40,100.000%,100.000%
+bank,cet1_pct,核心一级资本充足率,40,40,40,100.000%,100.000%
+bank,cost_income_pct,成本收入比,40,40,40,100.000%,100.000%
+bank,coverage_pct,拨备覆盖率,40,40,40,100.000%,100.000%
+bank,credit_cost_pct,信用成本（年化）,40,2,2,5.000%,5.000%
+bank,deposits,客户存款,40,40,40,100.000%,100.000%
+bank,eps,普通股 EPS,40,40,40,100.000%,100.000%
+bank,expense,业务及管理费,40,40,40,100.000%,100.000%
+bank,fees,手续费及佣金净收入,40,40,40,100.000%,100.000%
+bank,impairment,信用减值损失,40,38,38,95.000%,95.000%
+bank,interbank_assets,存放同业及其他金融机构,40,40,40,100.000%,100.000%
+bank,interbank_liabilities,同业及其他金融机构存放,40,40,40,100.000%,100.000%
+bank,interest,利息净收入,40,40,40,100.000%,100.000%
+bank,investments,金融投资（不含应计利息）,40,1,1,2.500%,2.500%
+bank,lcr_pct,流动性覆盖率 LCR（期末）,40,3,3,7.500%,7.500%
+bank,leverage_pct,杠杆率,40,3,3,7.500%,7.500%
+bank,loans,贷款及垫款总额,40,39,39,97.500%,97.500%
+bank,nim_pct,净息差 NIM,40,39,39,97.500%,97.500%
+bank,non_interest,非息收入,40,40,40,100.000%,100.000%
+bank,npl_amount,不良贷款余额,40,40,40,100.000%,100.000%
+bank,npl_pct,不良贷款率,40,40,40,100.000%,100.000%
+bank,nsfr_pct,净稳定资金比例 NSFR,40,2,2,5.000%,5.000%
+bank,ordinary_bvps,普通股 BVPS,40,40,40,100.000%,100.000%
+bank,ordinary_equity,普通股股东权益,40,36,36,90.000%,90.000%
+bank,ordinary_profit,普通股股东利润,40,2,2,5.000%,5.000%
+bank,perpetual,永续债,40,25,25,62.500%,62.500%
+bank,preferred,优先股,40,33,33,82.500%,82.500%
+bank,revenue,营业收入,40,40,40,100.000%,100.000%
+bank,roa_pct,ROA（累计）,40,40,40,100.000%,100.000%
+bank,roe_pct,ROE（累计）,40,40,40,100.000%,100.000%
+bank,rwa,风险加权资产,40,2,2,5.000%,5.000%
+bank,spread_pct,净利差,40,40,40,100.000%,100.000%
+bank,tier1_pct,一级资本充足率,40,40,40,100.000%,100.000%
+cash_details,ASSET_IMPAIRMENT,资产减值准备,1493,667,667,44.675%,44.675%
+cash_details,ASSIGN_DIVIDEND_PORFIT,分红及利息付现,1493,1435,1435,96.115%,96.115%
+cash_details,BEGIN_CCE,期初现金及等价物,1493,1493,1493,100.000%,100.000%
+cash_details,BUY_SERVICES,采购付现,1453,1453,1453,100.000%,100.000%
+cash_details,CCE_ADD,现金及等价物净增加,1493,1493,1493,100.000%,100.000%
+cash_details,DISPOSAL_LONGASSET_LOSS,处置长期资产损失,1493,682,682,45.680%,45.680%
+cash_details,DT_ASSET_REDUCE,递延所得税资产减少,1493,723,723,48.426%,48.426%
+cash_details,DT_LIAB_ADD,递延所得税负债增加,1493,629,629,42.130%,42.130%
+cash_details,END_CCE,期末现金及等价物,1493,1493,1493,100.000%,100.000%
+cash_details,FAIRVALUE_CHANGE_LOSS,公允价值变动损失,1493,537,537,35.968%,35.968%
+cash_details,FA_IR_DEPR,固定资产折旧,1493,745,745,49.900%,49.900%
+cash_details,IA_AMORTIZE,无形资产摊销,1493,723,723,48.426%,48.426%
+cash_details,INVENTORY_REDUCE,存货减少,1493,651,651,43.603%,43.603%
+cash_details,INVEST_LOSS,投资损失,1493,741,741,49.632%,49.632%
+cash_details,LPE_AMORTIZE,长期待摊摊销,1493,706,706,47.287%,47.287%
+cash_details,OPERATE_PAYABLE_ADD,经营应付增加,1493,745,745,49.900%,49.900%
+cash_details,OPERATE_RECE_REDUCE,经营应收减少,1493,745,745,49.900%,49.900%
+cash_details,OTHER,其他调节项,1493,426,426,28.533%,28.533%
+cash_details,PAY_ALL_TAX,税费付现,1493,1493,1493,100.000%,100.000%
+cash_details,PAY_DEBT_CASH,偿债付现,1453,1101,1101,75.774%,75.774%
+cash_details,PAY_OTHER_FINANCE,其他筹资付现,1493,1194,1194,79.973%,79.973%
+cash_details,PAY_OTHER_OPERATE,其他经营付现,1493,1493,1493,100.000%,100.000%
+cash_details,PAY_STAFF_CASH,职工付现,1493,1493,1493,100.000%,100.000%
+cash_details,RATE_CHANGE_EFFECT,汇率影响,1493,1312,1312,87.877%,87.877%
+cash_details,RECEIVE_INVEST_INCOME,投资收益收现,1493,1392,1392,93.235%,93.235%
+cash_details,RECEIVE_LOAN_CASH,借款收现,1453,1022,1022,70.337%,70.337%
+cash_details,RECEIVE_OTHER_OPERATE,其他经营收现,1493,1493,1493,100.000%,100.000%
+cash_details,RECEIVE_TAX_REFUND,税费返还,1493,1121,1121,75.084%,75.084%
+cash_details,SALES_SERVICES,销售收现,1453,1453,1453,100.000%,100.000%
+cash_details,SUBSIDIARY_PAY_DIVIDEND,子公司向少数股东分红,1493,713,713,47.756%,47.756%
+cash_details,USERIGHT_ASSET_AMORTIZE,使用权资产摊销,1493,416,416,27.863%,27.863%
+cash_flow_statements,CONSTRUCT_LONG_ASSET,购建长期资产付现,1453,1453,1453,100.000%,100.000%
+cash_flow_statements,NETCASH_FINANCE,筹资现金流净额,1493,1476,1476,98.861%,98.861%
+cash_flow_statements,NETCASH_INVEST,投资现金流净额,1493,1493,1493,100.000%,100.000%
+cash_flow_statements,NETCASH_OPERATE,经营现金流净额,1493,1493,1493,100.000%,100.000%
+daily_prices,change_pct,涨跌幅,40,40,40,100.000%,100.000%
+daily_prices,market_cap,总市值,40,0,40,0.000%,100.000%
+daily_prices,pb,市净率,40,40,40,100.000%,100.000%
+daily_prices,pe_ttm,滚动市盈率,40,40,40,100.000%,100.000%
+daily_prices,price,收盘价,40,40,40,100.000%,100.000%
+daily_prices,shares,总股数,40,40,40,100.000%,100.000%
+daily_prices,yield_pct,近一年股息率,40,9,40,22.500%,100.000%
+derived,KCFJCXSYJLR_quarter,扣非归母净利润单季,1493,1464,1464,98.058%,98.058%
+derived,KCFJCXSYJLR_ttm,扣非归母净利润滚动,1493,1400,1400,93.771%,93.771%
+derived,NETCASH_OPERATE_quarter,经营现金流净额单季,1493,1464,1464,98.058%,98.058%
+derived,NETCASH_OPERATE_ttm,经营现金流净额滚动,1493,1403,1403,93.972%,93.972%
+derived,PARENTNETPROFIT_cagr3,归母净利润三年复合增速,1493,1063,1063,71.199%,71.199%
+derived,PARENTNETPROFIT_cagr5,归母净利润五年复合增速,1493,762,762,51.038%,51.038%
+derived,PARENTNETPROFIT_quarter,归母净利润单季,1493,1464,1464,98.058%,98.058%
+derived,PARENTNETPROFIT_ttm,归母净利润滚动,1493,1403,1403,93.972%,93.972%
+derived,TOTALOPERATEREVE_cagr3,营业收入三年复合增速,1493,1087,1087,72.806%,72.806%
+derived,TOTALOPERATEREVE_cagr5,营业收入五年复合增速,1493,778,778,52.110%,52.110%
+derived,TOTALOPERATEREVE_quarter,营业收入单季,1493,1464,1464,98.058%,98.058%
+derived,TOTALOPERATEREVE_ttm,营业收入滚动,1493,1403,1403,93.972%,93.972%
+derived,adjusted_earnings_ttm,滚动调整后利润,1493,1403,1403,93.972%,93.972%
+derived,capital,投入资本,1493,156,156,10.449%,10.449%
+derived,cash_conversion,现金转化率,1493,1493,1493,100.000%,100.000%
+derived,core_margin_ttm,滚动经营贡献率,1493,1276,1276,85.466%,85.466%
+derived,current_ratio,流动比率,1493,1453,1453,97.321%,97.321%
+derived,current_share_eps_ttm,当前股本滚动每股收益,1493,1207,1207,80.844%,80.844%
+derived,eps_ttm,滚动每股收益,1493,1389,1389,93.034%,93.034%
+derived,fcf,自由现金流,1493,1493,1493,100.000%,100.000%
+derived,fcf_quarter,单季自由现金流,1493,1464,1464,98.058%,98.058%
+derived,fcf_ttm,滚动自由现金流,1493,1403,1403,93.972%,93.972%
+derived,fcfe_ttm,滚动股权自由现金流,1493,0,0,0.000%,0.000%
+derived,fcff_ttm,滚动企业自由现金流,1493,0,0,0.000%,0.000%
+derived,interest_coverage,利息保障倍数,1493,1255,1255,84.059%,84.059%
+derived,net_borrowing_cash,借款净流入,1493,979,979,65.573%,65.573%
+derived,net_debt,净债务,1493,156,156,10.449%,10.449%
+derived,nonrecurring,非经常损益,1493,1493,1493,100.000%,100.000%
+derived,nopat,税后经营利润,1493,104,1122,6.966%,75.151%
+derived,normalized_operating_earnings_ttm,滚动正常化利润,1493,1403,1403,93.972%,93.972%
+derived,operating_margin,营业利润率,1493,1493,1493,100.000%,100.000%
+derived,reported_earnings_ttm,滚动归母利润,1493,1403,1403,93.972%,93.972%
+derived,roe_ttm,滚动净资产收益率,1493,1367,1367,91.561%,91.561%
+derived,roic_ttm,滚动投入资本回报率,1493,104,104,6.966%,6.966%
+derived,statutory_adjusted_earnings_ttm,滚动扣非归母,1493,1400,1400,93.771%,93.771%
+dividends,ASSIGN_PROGRESS,分配进度,745,179,745,24.027%,100.000%
+dividends,EX_DIVIDEND_DATE,除息日,745,176,742,23.624%,99.597%
+dividends,PRETAX_BONUS_RMB,每十股税前派息,745,176,725,23.624%,97.315%
+dividends,TOTAL_SHARES,分红股本,745,179,745,24.027%,100.000%
+dividends,dps,每股股息,745,176,725,23.624%,97.315%
+dividends,fcf_coverage,自由现金流覆盖倍数,360,75,349,20.833%,96.944%
+dividends,payout,支付率,370,85,359,22.973%,97.027%
+dividends,total,分红总额估算,745,176,725,23.624%,97.315%
+financial_ratios,BLDKBBL,拨备覆盖率,40,39,39,97.500%,97.500%
+financial_ratios,BPS,普通股 BVPS,1493,1493,1493,100.000%,100.000%
+financial_ratios,EPSJB,普通股 EPS,1493,1493,1493,100.000%,100.000%
+financial_ratios,EPSKCJB,扣非每股收益,1493,762,762,51.038%,51.038%
+financial_ratios,FIRST_ADEQUACY_RATIO,一级资本充足率,40,40,40,100.000%,100.000%
+financial_ratios,GROSSLOANS,贷款总额,40,38,38,95.000%,95.000%
+financial_ratios,HXYJBCZL,核心一级资本充足率,40,39,39,97.500%,97.500%
+financial_ratios,INTEREST_COVERAGE_RATIO,利息保障倍数,1453,664,664,45.699%,45.699%
+financial_ratios,KCFJCXSYJLR,扣非归母净利润,1493,1493,1493,100.000%,100.000%
+financial_ratios,LD,流动比率,1453,1453,1453,100.000%,100.000%
+financial_ratios,MLR,毛利,1453,1453,1453,100.000%,100.000%
+financial_ratios,NET_INTEREST_MARGIN,净息差,40,39,39,97.500%,97.500%
+financial_ratios,NET_INTEREST_SPREAD,净利差,40,40,40,100.000%,100.000%
+financial_ratios,NEWCAPITALADER,资本充足率,40,39,39,97.500%,97.500%
+financial_ratios,NONPERLOAN,不良贷款率,40,39,39,97.500%,97.500%
+financial_ratios,NON_PERFORMING_LOAN,不良贷款余额,40,39,39,97.500%,97.500%
+financial_ratios,PARENTNETPROFIT,归母净利润,1493,1493,1493,100.000%,100.000%
+financial_ratios,REVENUE_RATIO,成本收入比,40,39,39,97.500%,97.500%
+financial_ratios,ROEJQ,ROE（累计）,1493,1493,1493,100.000%,100.000%
+financial_ratios,ROIC,投入资本回报率,1453,1453,1453,100.000%,100.000%
+financial_ratios,TOTALDEPOSITS,客户存款,40,40,40,100.000%,100.000%
+financial_ratios,TOTALOPERATEREVE,营业收入,1493,1493,1493,100.000%,100.000%
+financial_ratios,TOTAL_SHARE,总股数,1493,1493,1493,100.000%,100.000%
+financial_ratios,XSJLL,销售净利率,1493,1493,1493,100.000%,100.000%
+financial_ratios,XSMLL,销售毛利率,1453,1453,1453,100.000%,100.000%
+financial_ratios,ZCFZL,资产负债率,1493,1493,1493,100.000%,100.000%
+financial_ratios,ZZCJLL,ROA（累计）,1493,1493,1493,100.000%,100.000%
+forecast_candidates,next_eps,次年每股收益候选,294,57,286,19.388%,97.279%
+historical_valuation,pbMRQ,最近季度市净率,90446,20546,90446,22.716%,100.000%
+historical_valuation,pcfNcfTTM,现金净增加额市现率,90446,20546,90446,22.716%,100.000%
+historical_valuation,peTTM,滚动市盈率,90446,20546,90446,22.716%,100.000%
+historical_valuation,psTTM,滚动市销率,90446,20546,90446,22.716%,100.000%
+history_window,pbMRQ.10Y,最近季度市净率10Y分位,29,7,29,24.138%,100.000%
+history_window,pbMRQ.1Y,最近季度市净率1Y分位,40,9,40,22.500%,100.000%
+history_window,pbMRQ.3Y,最近季度市净率3Y分位,40,9,40,22.500%,100.000%
+history_window,pbMRQ.5Y,最近季度市净率5Y分位,40,9,40,22.500%,100.000%
+history_window,pbMRQ.IPO,最近季度市净率IPO分位,11,2,11,18.182%,100.000%
+history_window,pcfNcfTTM.10Y,现金净增加额市现率10Y分位,29,0,2,0.000%,6.897%
+history_window,pcfNcfTTM.1Y,现金净增加额市现率1Y分位,40,2,10,5.000%,25.000%
+history_window,pcfNcfTTM.3Y,现金净增加额市现率3Y分位,40,0,5,0.000%,12.500%
+history_window,pcfNcfTTM.5Y,现金净增加额市现率5Y分位,40,0,3,0.000%,7.500%
+history_window,pcfNcfTTM.IPO,现金净增加额市现率IPO分位,11,0,0,0.000%,0.000%
+history_window,peTTM.10Y,滚动市盈率10Y分位,29,7,29,24.138%,100.000%
+history_window,peTTM.1Y,滚动市盈率1Y分位,40,9,40,22.500%,100.000%
+history_window,peTTM.3Y,滚动市盈率3Y分位,40,9,40,22.500%,100.000%
+history_window,peTTM.5Y,滚动市盈率5Y分位,40,9,40,22.500%,100.000%
+history_window,peTTM.IPO,滚动市盈率IPO分位,11,2,11,18.182%,100.000%
+history_window,psTTM.10Y,滚动市销率10Y分位,29,7,29,24.138%,100.000%
+history_window,psTTM.1Y,滚动市销率1Y分位,40,9,40,22.500%,100.000%
+history_window,psTTM.3Y,滚动市销率3Y分位,40,9,40,22.500%,100.000%
+history_window,psTTM.5Y,滚动市销率5Y分位,40,9,40,22.500%,100.000%
+history_window,psTTM.IPO,滚动市销率IPO分位,11,2,11,18.182%,100.000%
+income_details,ASSET_DISPOSAL_INCOME,资产处置收益,1493,1251,1251,83.791%,83.791%
+income_details,ASSET_IMPAIRMENT_INCOME,资产减值收益,1493,888,888,59.478%,59.478%
+income_details,ASSET_IMPAIRMENT_LOSS,资产减值损失,1493,172,172,11.520%,11.520%
+income_details,BUSINESS_MANAGE_EXPENSE,业务及管理费,40,40,40,100.000%,100.000%
+income_details,CREDIT_IMPAIRMENT_INCOME,信用减值收益,1493,1169,1169,78.299%,78.299%
+income_details,CREDIT_IMPAIRMENT_LOSS,信用减值损失,1493,43,43,2.880%,2.880%
+income_details,FAIRVALUE_CHANGE_INCOME,公允价值变动收益,1493,1040,1040,69.658%,69.658%
+income_details,FEE_COMMISSION_NI,手续费及佣金净收入,40,40,40,100.000%,100.000%
+income_details,FE_INTEREST_EXPENSE,利息费用,1493,1260,1260,84.394%,84.394%
+income_details,FE_INTEREST_INCOME,利息收入,1493,1367,1367,91.561%,91.561%
+income_details,FINANCE_EXPENSE,财务费用,1493,1453,1453,97.321%,97.321%
+income_details,INTEREST_NI,利息净收入,40,40,40,100.000%,100.000%
+income_details,INVEST_INCOME,投资收益,1493,1484,1484,99.397%,99.397%
+income_details,INVEST_JOINT_INCOME,联营合营投资收益,1493,1136,1136,76.088%,76.088%
+income_details,MANAGE_EXPENSE,管理费用,1453,1453,1453,100.000%,100.000%
+income_details,MINORITY_INTEREST,少数股东损益,1493,1365,1365,91.427%,91.427%
+income_details,NETPROFIT,净利润,1493,1493,1493,100.000%,100.000%
+income_details,NONBUSINESS_EXPENSE,营业外支出,1493,1483,1483,99.330%,99.330%
+income_details,NONBUSINESS_INCOME,营业外收入,1493,1482,1482,99.263%,99.263%
+income_details,OPERATE_COST,营业成本,1453,1453,1453,100.000%,100.000%
+income_details,OPERATE_TAX_ADD,税金及附加,1493,1493,1493,100.000%,100.000%
+income_details,OTHER_INCOME,其他收益,1493,1402,1402,93.905%,93.905%
+income_details,RESEARCH_EXPENSE,研发费用,1453,1368,1368,94.150%,94.150%
+income_details,SALE_EXPENSE,销售费用,1453,1453,1453,100.000%,100.000%
+income_statements,DEDUCT_PARENT_NETPROFIT,扣非归母净利润,1493,1493,1493,100.000%,100.000%
+income_statements,INCOME_TAX,所得税费用,1493,1493,1493,100.000%,100.000%
+income_statements,INDUSTRY_CODE,行业代码,1493,1493,1493,100.000%,100.000%
+income_statements,INDUSTRY_NAME,行业名称,1493,1493,1493,100.000%,100.000%
+income_statements,OPERATE_PROFIT,营业利润,1493,1493,1493,100.000%,100.000%
+income_statements,PARENT_NETPROFIT,归母净利润,1493,1493,1493,100.000%,100.000%
+income_statements,TOTAL_OPERATE_INCOME,营业总收入,1493,1493,1493,100.000%,100.000%
+income_statements,TOTAL_PROFIT,利润总额,1493,1493,1493,100.000%,100.000%
+model.ddm,bank.capital_pct,股利折现 · 银行.总资本充足率,1,1,1,100.000%,100.000%
+model.ddm,bank.cet1_pct,股利折现 · 银行.核心一级资本充足率,1,1,1,100.000%,100.000%
+model.ddm,bank.tier1_pct,股利折现 · 银行.一级资本充足率,1,1,1,100.000%,100.000%
+model.ddm,daily_prices.currency,股利折现 · 每日行情.货币,40,26,40,65.000%,100.000%
+model.ddm,daily_prices.price,股利折现 · 每日行情.价格,40,26,40,65.000%,100.000%
+model.ddm,daily_prices.shares,股利折现 · 每日行情.股数,40,26,40,65.000%,100.000%
+model.ddm,dividends.PRETAX_BONUS_RMB × 3年,股利折现 · 分红.每十股税前派息 × 3年,40,4,40,10.000%,100.000%
+model.ddm,financial_ratios.TOTAL_SHARE,股利折现 · 财务指标.总股数,40,26,40,65.000%,100.000%
+model.ddm,financial_ratios.currency,股利折现 · 财务指标.货币,40,26,40,65.000%,100.000%
+model.ddm,scenarios.ddm,股利折现 · 情景参数.股利折现,40,0,0,0.000%,0.000%
+model.ddm,scenarios.g,股利折现 · 情景参数.永续增长率,40,26,40,65.000%,100.000%
+model.ddm,scenarios.growth,股利折现 · 情景参数.增长率,40,26,40,65.000%,100.000%
+model.ddm,scenarios.ke,股利折现 · 情景参数.股权成本,40,26,40,65.000%,100.000%
+model.ddm,scenarios.parent_verified,股利折现 · 情景参数.母公司支付能力复核,40,0,0,0.000%,0.000%
+model.dividend_reference,bank.capital_pct,历史除息参考 · 银行.总资本充足率,1,0,1,0.000%,100.000%
+model.dividend_reference,bank.cet1_pct,历史除息参考 · 银行.核心一级资本充足率,1,0,1,0.000%,100.000%
+model.dividend_reference,bank.tier1_pct,历史除息参考 · 银行.一级资本充足率,1,0,1,0.000%,100.000%
+model.dividend_reference,daily_prices.currency,历史除息参考 · 每日行情.货币,40,25,40,62.500%,100.000%
+model.dividend_reference,daily_prices.price,历史除息参考 · 每日行情.价格,40,25,40,62.500%,100.000%
+model.dividend_reference,daily_prices.shares,历史除息参考 · 每日行情.股数,40,25,40,62.500%,100.000%
+model.dividend_reference,dividends.PRETAX_BONUS_RMB × 3年,历史除息参考 · 分红.每十股税前派息 × 3年,40,3,40,7.500%,100.000%
+model.dividend_reference,financial_ratios.TOTAL_SHARE,历史除息参考 · 财务指标.总股数,40,25,40,62.500%,100.000%
+model.dividend_reference,financial_ratios.currency,历史除息参考 · 财务指标.货币,40,25,40,62.500%,100.000%
+model.dividend_reference,scenarios.g,历史除息参考 · 情景参数.永续增长率,40,25,40,62.500%,100.000%
+model.dividend_reference,scenarios.growth,历史除息参考 · 情景参数.增长率,40,25,40,62.500%,100.000%
+model.dividend_reference,scenarios.ke,历史除息参考 · 情景参数.股权成本,40,25,40,62.500%,100.000%
+model.dividend_reference,近三年同股本且盈利覆盖的已除息 DPS,历史除息参考 · 近三年同股本且盈利覆盖的已除息 DPS,40,1,7,2.500%,17.500%
+model.fcfe,daily_prices.currency,股权自由现金流折现 · 每日行情.货币,40,38,40,95.000%,100.000%
+model.fcfe,daily_prices.price,股权自由现金流折现 · 每日行情.价格,40,38,40,95.000%,100.000%
+model.fcfe,daily_prices.shares,股权自由现金流折现 · 每日行情.股数,40,38,40,95.000%,100.000%
+model.fcfe,financial_ratios.TOTAL_SHARE,股权自由现金流折现 · 财务指标.总股数,40,38,40,95.000%,100.000%
+model.fcfe,financial_ratios.currency,股权自由现金流折现 · 财务指标.货币,40,38,40,95.000%,100.000%
+model.fcfe,scenarios.fcfe,股权自由现金流折现 · 情景参数.股权自由现金流折现,40,0,0,0.000%,0.000%
+model.fcfe,scenarios.g,股权自由现金流折现 · 情景参数.永续增长率,40,38,40,95.000%,100.000%
+model.fcfe,scenarios.growth,股权自由现金流折现 · 情景参数.增长率,40,38,40,95.000%,100.000%
+model.fcfe,scenarios.ke,股权自由现金流折现 · 情景参数.股权成本,40,38,40,95.000%,100.000%
+model.fcff,annual.TOTAL_SHARE,企业自由现金流折现 · 年度.总股数,40,38,40,95.000%,100.000%
+model.fcff,annual_filings,企业自由现金流折现 · 年报摘录,40,2,3,5.000%,7.500%
+model.fcff,annual_filings.capex,企业自由现金流折现 · 年报摘录.购建支出,40,2,2,5.000%,5.000%
+model.fcff,annual_filings.cash,企业自由现金流折现 · 年报摘录.现金,40,2,3,5.000%,7.500%
+model.fcff,annual_filings.cfo,企业自由现金流折现 · 年报摘录.经营现金流,40,2,3,5.000%,7.500%
+model.fcff,annual_filings.cfo_interest_received,企业自由现金流折现 · 年报摘录.经营活动利息收现,40,1,1,2.500%,2.500%
+model.fcff,annual_filings.debt,企业自由现金流折现 · 年报摘录.债务,40,2,2,5.000%,5.000%
+model.fcff,annual_filings.debt_investments,企业自由现金流折现 · 年报摘录.债权投资,40,1,1,2.500%,2.500%
+model.fcff,annual_filings.interest_expense,企业自由现金流折现 · 年报摘录.利息费用,40,1,1,2.500%,2.500%
+model.fcff,annual_filings.long_equity,企业自由现金流折现 · 年报摘录.长期股权投资,40,1,1,2.500%,2.500%
+model.fcff,annual_filings.minority,企业自由现金流折现 · 年报摘录.少数股东权益,40,2,3,5.000%,7.500%
+model.fcff,annual_filings.other_equity,企业自由现金流折现 · 年报摘录.其他权益投资,40,1,1,2.500%,2.500%
+model.fcff,annual_filings.other_financial,企业自由现金流折现 · 年报摘录.其他金融资产,40,1,1,2.500%,2.500%
+model.fcff,annual_filings.payable_dividends,企业自由现金流折现 · 年报摘录.应付股利,40,1,1,2.500%,2.500%
+model.fcff,annual_filings.pretax,企业自由现金流折现 · 年报摘录.税前利润,40,1,1,2.500%,2.500%
+model.fcff,annual_filings.tax,企业自由现金流折现 · 年报摘录.所得税,40,1,1,2.500%,2.500%
+model.fcff,bridge.dividends_payable,企业自由现金流折现 · 现金流桥接.应付股利,40,1,1,2.500%,2.500%
+model.fcff,bridge.fcff,企业自由现金流折现 · 现金流桥接.企业自由现金流折现,40,1,1,2.500%,2.500%
+model.fcff,bridge.minority,企业自由现金流折现 · 现金流桥接.少数股东权益,40,1,1,2.500%,2.500%
+model.fcff,bridge.net_debt,企业自由现金流折现 · 现金流桥接.净债务,40,1,1,2.500%,2.500%
+model.fcff,bridge.non_operating,企业自由现金流折现 · 现金流桥接.非经营资产,40,1,1,2.500%,2.500%
+model.fcff,daily_prices.currency,企业自由现金流折现 · 每日行情.货币,40,38,40,95.000%,100.000%
+model.fcff,daily_prices.price,企业自由现金流折现 · 每日行情.价格,40,38,40,95.000%,100.000%
+model.fcff,daily_prices.shares,企业自由现金流折现 · 每日行情.股数,40,38,40,95.000%,100.000%
+model.fcff,fcff_filings.approval,企业自由现金流折现 · 企业现金流年报.审批,40,1,1,2.500%,2.500%
+model.fcff,financial_ratios.TOTAL_SHARE,企业自由现金流折现 · 财务指标.总股数,40,38,40,95.000%,100.000%
+model.fcff,financial_ratios.currency,企业自由现金流折现 · 财务指标.货币,40,38,40,95.000%,100.000%
+model.fcff,scenarios.g,企业自由现金流折现 · 情景参数.永续增长率,40,38,40,95.000%,100.000%
+model.fcff,scenarios.growth,企业自由现金流折现 · 情景参数.增长率,40,38,40,95.000%,100.000%
+model.fcff,scenarios.wacc,企业自由现金流折现 · 情景参数.加权资本成本,40,38,40,95.000%,100.000%
+model.forward_pe,annual.EPSJB,预测市盈率 · 年度.普通股 EPS,4,4,4,100.000%,100.000%
+model.forward_pe,annual.TOTAL_SHARE,预测市盈率 · 年度.总股数,4,4,4,100.000%,100.000%
+model.forward_pe,balance_sheets 同期有效,预测市盈率 · 资产负债表 同期有效,4,4,4,100.000%,100.000%
+model.forward_pe,cash_flow_statements 同期有效,预测市盈率 · 现金流量表 同期有效,4,4,4,100.000%,100.000%
+model.forward_pe,daily_prices.currency,预测市盈率 · 每日行情.货币,40,39,40,97.500%,100.000%
+model.forward_pe,daily_prices.price,预测市盈率 · 每日行情.价格,40,39,40,97.500%,100.000%
+model.forward_pe,daily_prices.shares,预测市盈率 · 每日行情.股数,40,39,40,97.500%,100.000%
+model.forward_pe,earnings_forecasts.next_eps,预测市盈率 · 盈利预测.next_eps,8,7,8,87.500%,100.000%
+model.forward_pe,financial_ratios.TOTAL_SHARE,预测市盈率 · 财务指标.总股数,40,39,40,97.500%,100.000%
+model.forward_pe,financial_ratios.currency,预测市盈率 · 财务指标.货币,40,39,40,97.500%,100.000%
+model.forward_pe,income_statements 同期有效,预测市盈率 · 利润表 同期有效,4,4,4,100.000%,100.000%
+model.forward_pe,metrics.current_share_eps_ttm,预测市盈率 · 指标.当前股本滚动每股收益,28,28,28,100.000%,100.000%
+model.forward_pe,scenarios.growth,预测市盈率 · 情景参数.增长率,36,35,36,97.222%,100.000%
+model.forward_pe,scenarios.pe,预测市盈率 · 情景参数.市盈率,40,39,40,97.500%,100.000%
+model.historical_pe,balance_sheets 同期有效,历史市盈率分位 · 资产负债表 同期有效,39,38,39,97.436%,100.000%
+model.historical_pe,cash_flow_statements 同期有效,历史市盈率分位 · 现金流量表 同期有效,39,38,39,97.436%,100.000%
+model.historical_pe,daily_prices.currency,历史市盈率分位 · 每日行情.货币,40,38,40,95.000%,100.000%
+model.historical_pe,daily_prices.price,历史市盈率分位 · 每日行情.价格,40,38,40,95.000%,100.000%
+model.historical_pe,daily_prices.shares,历史市盈率分位 · 每日行情.股数,40,38,40,95.000%,100.000%
+model.historical_pe,financial_ratios.TOTAL_SHARE,历史市盈率分位 · 财务指标.总股数,40,38,40,95.000%,100.000%
+model.historical_pe,financial_ratios.currency,历史市盈率分位 · 财务指标.货币,40,38,40,95.000%,100.000%
+model.historical_pe,income_statements 同期有效,历史市盈率分位 · 利润表 同期有效,39,38,39,97.436%,100.000%
+model.historical_pe,metrics.NETCASH_OPERATE_ttm,历史市盈率分位 · 指标.经营现金流净额滚动,39,38,39,97.436%,100.000%
+model.historical_pe,metrics.adjusted_earnings_ttm,历史市盈率分位 · 指标.滚动调整后利润,39,38,39,97.436%,100.000%
+model.historical_pe,metrics.recurring_earnings_ttm,历史市盈率分位 · 指标.recurring_earnings_ttm,39,38,39,97.436%,100.000%
+model.historical_pe,历史 PE 三年覆盖及剔除当日分位,历史市盈率分位 · 历史 PE 三年覆盖及剔除当日分位,40,8,40,20.000%,100.000%
+model.historical_pe,普通股滚动每股收益与股本连续性,历史市盈率分位 · 普通股滚动每股收益与股本连续性,1,0,1,0.000%,100.000%
+model.normalized_pe,annual.period ≤ 490天,常态盈利市盈率 · 年度.period ≤ 490天,9,8,9,88.889%,100.000%
+model.normalized_pe,balance_sheets 同期有效,常态盈利市盈率 · 资产负债表 同期有效,31,31,31,100.000%,100.000%
+model.normalized_pe,cash_flow_statements 同期有效,常态盈利市盈率 · 现金流量表 同期有效,31,31,31,100.000%,100.000%
+model.normalized_pe,daily_prices.currency,常态盈利市盈率 · 每日行情.货币,40,39,40,97.500%,100.000%
+model.normalized_pe,daily_prices.price,常态盈利市盈率 · 每日行情.价格,40,39,40,97.500%,100.000%
+model.normalized_pe,daily_prices.shares,常态盈利市盈率 · 每日行情.股数,40,39,40,97.500%,100.000%
+model.normalized_pe,financial_ratios.TOTAL_SHARE,常态盈利市盈率 · 财务指标.总股数,40,39,40,97.500%,100.000%
+model.normalized_pe,financial_ratios.currency,常态盈利市盈率 · 财务指标.货币,40,39,40,97.500%,100.000%
+model.normalized_pe,income_statements 同期有效,常态盈利市盈率 · 利润表 同期有效,31,31,31,100.000%,100.000%
+model.normalized_pe,scenarios.cycle_eps,常态盈利市盈率 · 情景参数.基准每股收益,9,0,0,0.000%,0.000%
+model.normalized_pe,scenarios.pe,常态盈利市盈率 · 情景参数.市盈率,40,39,40,97.500%,100.000%
+model.pb_roe,bank.capital_pct,市净率与净资产收益率 · 银行.总资本充足率,1,1,1,100.000%,100.000%
+model.pb_roe,bank.cet1_pct,市净率与净资产收益率 · 银行.核心一级资本充足率,1,1,1,100.000%,100.000%
+model.pb_roe,bank.ordinary_bvps,市净率与净资产收益率 · 银行.普通股 BVPS,1,1,1,100.000%,100.000%
+model.pb_roe,bank.ordinary_equity,市净率与净资产收益率 · 银行.普通股股东权益,1,1,1,100.000%,100.000%
+model.pb_roe,bank.ordinary_profit,市净率与净资产收益率 · 银行.普通股股东利润,1,1,1,100.000%,100.000%
+model.pb_roe,bank.tier1_pct,市净率与净资产收益率 · 银行.一级资本充足率,1,1,1,100.000%,100.000%
+model.pb_roe,daily_prices.currency,市净率与净资产收益率 · 每日行情.货币,40,2,40,5.000%,100.000%
+model.pb_roe,daily_prices.price,市净率与净资产收益率 · 每日行情.价格,40,2,40,5.000%,100.000%
+model.pb_roe,daily_prices.shares,市净率与净资产收益率 · 每日行情.股数,40,2,40,5.000%,100.000%
+model.pb_roe,financial_ratios.BPS,市净率与净资产收益率 · 财务指标.普通股 BVPS,40,2,40,5.000%,100.000%
+model.pb_roe,financial_ratios.ROEJQ,市净率与净资产收益率 · 财务指标.加权净资产收益率,8,0,8,0.000%,100.000%
+model.pb_roe,financial_ratios.TOTAL_SHARE,市净率与净资产收益率 · 财务指标.总股数,40,2,40,5.000%,100.000%
+model.pb_roe,financial_ratios.currency,市净率与净资产收益率 · 财务指标.货币,40,2,40,5.000%,100.000%
+model.pb_roe,quarterly_filings.ordinary_bvps,市净率与净资产收益率 · 季报摘录.普通股 BVPS,1,1,1,100.000%,100.000%
+model.pb_roe,scenarios.g,市净率与净资产收益率 · 情景参数.永续增长率,40,2,40,5.000%,100.000%
+model.pb_roe,scenarios.ke,市净率与净资产收益率 · 情景参数.股权成本,40,2,40,5.000%,100.000%
+model.pe_ttm,balance_sheets 同期有效,滚动市盈率 · 资产负债表 同期有效,39,38,39,97.436%,100.000%
+model.pe_ttm,cash_flow_statements 同期有效,滚动市盈率 · 现金流量表 同期有效,39,38,39,97.436%,100.000%
+model.pe_ttm,daily_prices.currency,滚动市盈率 · 每日行情.货币,40,38,40,95.000%,100.000%
+model.pe_ttm,daily_prices.price,滚动市盈率 · 每日行情.价格,40,38,40,95.000%,100.000%
+model.pe_ttm,daily_prices.shares,滚动市盈率 · 每日行情.股数,40,38,40,95.000%,100.000%
+model.pe_ttm,financial_ratios.TOTAL_SHARE,滚动市盈率 · 财务指标.总股数,40,38,40,95.000%,100.000%
+model.pe_ttm,financial_ratios.currency,滚动市盈率 · 财务指标.货币,40,38,40,95.000%,100.000%
+model.pe_ttm,income_statements 同期有效,滚动市盈率 · 利润表 同期有效,39,38,39,97.436%,100.000%
+model.pe_ttm,metrics.NETCASH_OPERATE_ttm,滚动市盈率 · 指标.经营现金流净额滚动,39,38,39,97.436%,100.000%
+model.pe_ttm,metrics.adjusted_earnings_ttm,滚动市盈率 · 指标.滚动调整后利润,39,38,39,97.436%,100.000%
+model.pe_ttm,metrics.recurring_earnings_ttm,滚动市盈率 · 指标.recurring_earnings_ttm,39,38,39,97.436%,100.000%
+model.pe_ttm,scenarios.pe,滚动市盈率 · 情景参数.市盈率,40,38,40,95.000%,100.000%
+model.pe_ttm,普通股滚动每股收益与股本连续性,滚动市盈率 · 普通股滚动每股收益与股本连续性,1,0,1,0.000%,100.000%
+model.rim,annual_filings,剩余收益 · 年报摘录,40,1,3,2.500%,7.500%
+model.rim,bank.rim + capital_ddm,剩余收益 · 银行.剩余收益 + 资本约束股利折现,40,1,1,2.500%,2.500%
+model.rim,daily_prices.currency,剩余收益 · 每日行情.货币,40,1,40,2.500%,100.000%
+model.rim,daily_prices.price,剩余收益 · 每日行情.价格,40,1,40,2.500%,100.000%
+model.rim,daily_prices.shares,剩余收益 · 每日行情.股数,40,1,40,2.500%,100.000%
+model.rim,financial_ratios.TOTAL_SHARE,剩余收益 · 财务指标.总股数,40,1,40,2.500%,100.000%
+model.rim,financial_ratios.currency,剩余收益 · 财务指标.货币,40,1,40,2.500%,100.000%
+model.rim,quarterly_filings,剩余收益 · 季报摘录,40,1,3,2.500%,7.500%
+model.rim,scenarios.g,剩余收益 · 情景参数.永续增长率,40,1,40,2.500%,100.000%
+model.rim,scenarios.growth,剩余收益 · 情景参数.增长率,40,1,40,2.500%,100.000%
+model.rim,scenarios.ke,剩余收益 · 情景参数.股权成本,40,1,40,2.500%,100.000%
+model.sotp,daily_prices.currency,分部加总 · 每日行情.货币,40,1,40,2.500%,100.000%
+model.sotp,daily_prices.price,分部加总 · 每日行情.价格,40,1,40,2.500%,100.000%
+model.sotp,daily_prices.shares,分部加总 · 每日行情.股数,40,1,40,2.500%,100.000%
+model.sotp,financial_ratios.TOTAL_SHARE,分部加总 · 财务指标.总股数,40,1,40,2.500%,100.000%
+model.sotp,financial_ratios.currency,分部加总 · 财务指标.货币,40,1,40,2.500%,100.000%
+model.sotp,scenarios.assets,分部加总 · 情景参数.其他资产,40,0,0,0.000%,0.000%
+model.sotp,scenarios.debt,分部加总 · 情景参数.债务,40,0,0,0.000%,0.000%
+model.sotp,scenarios.discount,分部加总 · 情景参数.折价率,40,0,0,0.000%,0.000%
+model.sotp,scenarios.minority,分部加总 · 情景参数.少数股东权益,40,0,0,0.000%,0.000%
+model.sotp,scenarios.parts,分部加总 · 情景参数.分部权益,40,0,0,0.000%,0.000%
+models,ddm,股利折现,40,0,0,0.000%,0.000%
+models,dividend_reference,历史除息参考,40,1,7,2.500%,17.500%
+models,fcfe,股权自由现金流折现,40,0,0,0.000%,0.000%
+models,fcff,企业自由现金流折现,40,1,1,2.500%,2.500%
+models,forward_pe,预测市盈率,40,36,37,90.000%,92.500%
+models,historical_pe,历史市盈率分位,40,5,23,12.500%,57.500%
+models,normalized_pe,常态盈利市盈率,40,28,28,70.000%,70.000%
+models,pb_roe,市净率与净资产收益率,40,2,29,5.000%,72.500%
+models,pe_ttm,滚动市盈率,40,0,23,0.000%,57.500%
+models,rim,剩余收益,40,1,1,2.500%,2.500%
+models,sotp,分部加总,40,0,0,0.000%,0.000%
+quality_screen,capex_cfo,购建支出占经营现金流比,39,39,39,100.000%,100.000%
+quality_screen,capex_sales,购建支出占营收比,39,39,39,100.000%,100.000%
+quality_screen,capital,投入资本（元）,39,8,8,20.513%,20.513%
+quality_screen,cash,现金及等价物（元）,39,39,39,100.000%,100.000%
+quality_screen,cfo_volatility,现金转化率波动,39,39,39,100.000%,100.000%
+quality_screen,conversion,经营现金流与净利润比,39,39,39,100.000%,100.000%
+quality_screen,development_intensity,开发支出占比,39,18,18,46.154%,46.154%
+quality_screen,employee_intensity,职工付现占营收比,39,39,39,100.000%,100.000%
+quality_screen,fcf_years,自由现金流为正的年数,39,39,39,100.000%,100.000%
+quality_screen,fixed_intensity,固定资产占比,39,39,39,100.000%,100.000%
+quality_screen,goodwill,商誉与权益比,39,33,33,84.615%,84.615%
+quality_screen,goodwill_adjusted_roic,扣除商誉后投入资本回报率,39,6,6,15.385%,15.385%
+quality_screen,gross,毛利率中位数,39,39,39,100.000%,100.000%
+quality_screen,growth_volatility,营收增速波动,39,39,39,100.000%,100.000%
+quality_screen,incremental_roic,增量投入资本回报率,39,0,3,0.000%,7.692%
+quality_screen,leverage,净债务与息税折旧摊销前利润比,39,6,6,15.385%,15.385%
+quality_screen,maintenance_capex,维持性资本开支（元）,39,0,0,0.000%,0.000%
+quality_screen,margin_volatility,营业利润率波动,39,39,39,100.000%,100.000%
+quality_screen,net,净利率中位数,39,39,39,100.000%,100.000%
+quality_screen,positive_quarters,扣非盈利季度数,39,39,39,100.000%,100.000%
+quality_screen,profitable_years,归母盈利年数,39,39,39,100.000%,100.000%
+quality_screen,roe,净资产收益率中位数,39,39,39,100.000%,100.000%
+quality_screen,roic,投入资本回报率中位数,39,39,39,100.000%,100.000%
+quarterly_filings,parent.cash,母公司现金,1123,2,2,0.178%,0.178%
+quarterly_filings,parent.investment_receipts,母公司投资收益收现,1123,2,2,0.178%,0.178%
+quarterly_filings,parent.ordinary_dividends_paid,母公司普通股分红付现,1123,0,0,0.000%,0.000%
+quarterly_filings,parent.retained,母公司未分配利润,1123,2,2,0.178%,0.178%

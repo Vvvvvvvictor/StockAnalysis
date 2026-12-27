@@ -70,3 +70,18 @@ summary{color:var(--a);padding:10px 0}
 #analysis{overflow-wrap:anywhere}
 #analysis summary{padding:6px 0;cursor:pointer}
 [data-analysis] svg{width:100%;display:block}
+#terms{margin:0 0 1.2rem}
+#terms>summary{font-size:16px;font-weight:650}
+#definitions{max-height:45vh;overflow:auto;overscroll-behavior:contain;padding-right:6px}
+#definitions details{padding:.45rem 0;border-bottom:1px solid var(--edge)}
+#definitions small{color:var(--muted)}
+.equation{padding:.6rem;background:var(--tint);border-radius:6px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.archive-links{margin:.7rem 0}
+@media(max-width:1120px){#terms{position:fixed;right:12px;bottom:10px;margin:0;z-index:10;background:var(--panel);border:1px solid var(--edge);border-radius:10px;padding:10px;max-width:min(94vw,380px);box-shadow:0 6px 25px #0003}#terms>summary{font-size:14px}#definitions{max-height:55vh}}
+.archive{max-width:1100px;margin:auto;overflow-wrap:anywhere}
+.archive-filters{display:flex;gap:12px;flex-wrap:wrap}
+.archive-filters select{max-width:220px}
+header:has(+main.archive){flex-wrap:wrap}
+.archive-filters label,.archive-filters input{max-width:100%}
+tr:target,th:target{background:var(--tint);color:var(--a)}
+#documents section{padding:12px;margin:8px 0}

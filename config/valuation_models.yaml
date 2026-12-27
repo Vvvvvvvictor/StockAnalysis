@@ -13,12 +13,12 @@ business_classes:
   broker: securities
 additional_models:
   SZSE:000915: [sotp]  # independently sourced subsidiary equity required
-applicability:
+recommendations:
   industrial: [normalized_pe, historical_pe, pe_ttm, forward_pe, fcff, fcfe, ddm, dividend_reference]
   securities: [pb_roe, forward_pe, normalized_pe]
   growth: [normalized_pe, historical_pe, pe_ttm, fcff, fcfe, forward_pe]
   utility: [normalized_pe, historical_pe, pe_ttm, fcff, fcfe, forward_pe, ddm, dividend_reference]
-  bank: [pb_roe, ddm, rim]
+  bank: [pb_roe, ddm, rim, forward_pe, pe_ttm, historical_pe]
   cyclical: [normalized_pe]
   holding: [sotp]
   consumer: [normalized_pe, historical_pe, pe_ttm, forward_pe, fcff, fcfe, ddm, dividend_reference]

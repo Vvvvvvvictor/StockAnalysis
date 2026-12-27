@@ -69,6 +69,11 @@ jobs:
           uv run vrt init
           uv run python scripts/archive.py restore data/vrt.sqlite history
           uv run python -m vrt.audit
+      - name: Resume disclosure indexes
+        if: steps.calendar.outputs.publish == 'true' && !inputs.local && !inputs.symbol
+        run: |
+          uv run python -m scripts.notice_index --sync data 240
+          uv run python -m scripts.report_index data
       - name: Fetch and build
         timeout-minutes: ${{ fromJSON(vars.VRT_FETCH_MINUTES || '35') }}
         if: steps.calendar.outputs.publish == 'true' && !inputs.local

@@ -9,6 +9,9 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from vrt.web import fmt
+from vrt.terms import NAMES
+
 
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -40,6 +43,36 @@ def smoke(site):
         stocks = sorted((site / "stocks").iterdir())
         assert page.locator(".stock").count() == len(stocks) > 0
         assert page.locator(".overview tbody tr:visible").count() == len(stocks)
+        ranked = 0
+        for folder in stocks:
+            x = json.loads((folder / "research.json").read_text())
+            ranked += x["rank_eligible"]
+            row = page.locator(f'.overview tr[data-symbol="{x["company"]["symbol"]}"]')
+            cells = row.locator("td").all_inner_texts()
+            available = [m for m, v in x["valuation_models"].items() if v["cases"]]
+            if x["preferred_model"] in available:
+                assert x["primary"] == x["preferred_model"]
+            assert bool(x["primary"]) == bool(available)
+            if available:
+                cases = x["valuation_models"][x["primary"]]["cases"]
+                base = cases["BASE_CASE"]
+                assert cells[2:4] == [fmt(base["value"]), fmt(base["mos"], True)]
+                assert cells[13:15] == [
+                    fmt(cases[k]["value"]) for k in ("BEAR_CASE", "BULL_CASE")
+                ]
+                assert cells[4].startswith(f"{NAMES[x['primary']]} · {x['grade']}")
+                if x["grade"] == "C":
+                    assert "未验证" in cells[4] and not x["rank_eligible"]
+                if x["fallback_model"]:
+                    assert "替代" in cells[4] or "回退" in cells[4]
+            if "forward_pe" in available:
+                eps = x["valuation_models"]["forward_pe"]["cases"]["BASE_CASE"][
+                    "forward_eps"
+                ]
+                assert cells[16] == fmt(x["market_price"]["price"] / eps)
+        page.check("#strict")
+        assert page.locator(".overview tbody tr:visible").count() == ranked
+        page.uncheck("#strict")
         watch = page.locator('.stock[data-watch="1"]').count()
         page.select_option("#scope", "watch")
         assert page.locator(".overview tbody tr:visible").count() == watch
@@ -57,7 +90,10 @@ def smoke(site):
             assert page.locator("#pool tr:visible").count() <= total_cands
             page.uncheck("#passed")
             page.check("#special")
-            assert page.locator('#pool tr[data-status="SPECIAL_CATEGORY"]:visible').count() == 0
+            assert (
+                page.locator('#pool tr[data-status="SPECIAL_CATEGORY"]:visible').count()
+                == 0
+            )
             page.uncheck("#special")
             page.click('nav a[href="#industries"]')
             assert page.locator("#industries tbody tr").count() > 0
@@ -73,15 +109,39 @@ def smoke(site):
                 assert page.locator("#value svg").count()
             snapshot = json.loads((folder / "research.json").read_text())
             original = page.locator("#model").input_value()
-            assert original == (snapshot["preferred_model"] or "")
-            assert page.locator("[data-method]").count() == len(snapshot["valuation_models"])
+            assert original == (
+                snapshot["primary"] or snapshot["preferred_model"] or ""
+            )
+            assert page.locator("[data-method]").count() == len(
+                snapshot["valuation_models"]
+            )
             assert page.locator("#history-model").input_value() == original
+            assert page.locator("#terms [data-term]").count() >= 35
+            for key in snapshot["available_models"]:
+                page.select_option("#model", value=key)
+                assert page.locator("#history-model").input_value() == key
+                assert page.locator(".model:visible").get_attribute("data-id") == key
+                base = snapshot["valuation_models"][key]["cases"]["BASE_CASE"]
+                assert page.locator("#selected-values strong").nth(
+                    1
+                ).inner_text() == fmt(base["value"])
+                assert page.locator(".model:visible .equation").count() == 3
+                assert (
+                    page.locator(".model:visible .equation")
+                    .nth(1)
+                    .inner_text()
+                    .endswith(f"{base['value']:,.2f} 元/股")
+                )
+            page.select_option("#model", value=original)
             if snapshot.get("annual_filings"):
                 page.click('nav a[href="#finance"]')
                 page.locator(".filing").first.wait_for()
                 assert "母公司" in page.locator(".filing").first.inner_text()
                 assert page.locator('.filing a[href*="#page="]').count()
-                if snapshot["company"]["type"] == "bank" and snapshot["financial_metrics"]:
+                if (
+                    snapshot["company"]["type"] == "bank"
+                    and snapshot["financial_metrics"]
+                ):
                     assert "流动比率" not in page.inner_text("#finance")
                     page.select_option("#bank-series", "npl_pct")
                     ratios = [
@@ -113,7 +173,7 @@ def smoke(site):
                         )
                 page.click('nav a[href="#value"]')
             if "fcff" in snapshot["reverse_valuation"]:
-                page.select_option("#model", label="fcff")
+                page.select_option("#model", value="fcff")
                 grid = page.locator('.model[data-id="fcff"] .grid')
                 expected = snapshot["sensitivity_analysis"]["fcff"]["values"]
                 cells = grid.locator("td").all_inner_texts()
@@ -125,7 +185,10 @@ def smoke(site):
                 page.select_option("#model", value=original)
             if page.locator("#model option").count() > 1:
                 page.select_option("#model", index=1)
-                assert page.locator("#history-model").input_value() == page.locator("#model").input_value()
+                assert (
+                    page.locator("#history-model").input_value()
+                    == page.locator("#model").input_value()
+                )
                 page.select_option("#model", value=original)
             if page.locator(".grid input:visible").count():
                 grid = page.locator(".grid:visible").first
@@ -170,7 +233,11 @@ def smoke(site):
                 page.click('a[download][href="research.json"]')
             assert d.value.suggested_filename == "research.json"
             offline.goto(url + "stocks/" + folder.name + "/research.html")
+            details = offline.locator('details[data-key="financial_statements"]')
+            details.locator("summary").first.click()
             assert "financial_statements" in offline.inner_text("body")
+            details.locator("summary").first.click()
+            assert offline.locator("pre:visible").count() == 0
             if snapshot.get("quality_screen"):
                 assert "质量筛选" in offline.inner_text("body")
             page.set_viewport_size({"width": 390, "height": 850})

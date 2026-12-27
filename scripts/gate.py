@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from scripts.verify_pages import check
-from vrt.coverage import check_models, ledger
+from vrt.coverage import check_coverage, check_models, ledger
 from vrt.providers import session
 from vrt.readiness import current
 from vrt.store import ROOT, configure, now
@@ -74,6 +74,7 @@ if os.getenv("GITHUB_STEP_SUMMARY"):
     with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
         print(summary, file=out)
 check_models(site, cfg, snapshots, home)
+check_coverage(report, prior)
 if loss:
     raise ValueError(f"valuation regression requires evidence: {loss}")
 if good * 3 < len(symbols) * 2:

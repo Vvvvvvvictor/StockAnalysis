@@ -11,15 +11,15 @@ VERSION = "3.2"
 FORMULA = {
     "rim": "(普通股权益 + 五年剩余收益现值 + 终值现值) / 普通股股数 · 与资本约束 DDM 交叉验证",
     "dividend_reference": "近三年已除息 DPS 中位数按情景增长，折现五年股息及终值（支付能力未复核）",
-    "fcff": "(Σ PV(FCFF) + PV(TV) − net debt + non-operating assets − minority − 已确认应付股利调整) / shares",
-    "fcfe": "(Σ PV(FCFE) + PV(TV)) / shares",
-    "ddm": "Σ PV(DPS) + PV(TV)",
-    "pb_roe": "BVPS × (ROE − g) / (Ke − g)",
-    "forward_pe": "EPS forward × PE",
-    "normalized_pe": "EPS cycle × PE",
+    "fcff": "（企业自由现金流现值合计 + 终值现值 − 净债务 + 非经营资产 − 少数股东权益 − 应付股利调整）/ 股数",
+    "fcfe": "（股权自由现金流现值合计 + 终值现值）/ 股数",
+    "ddm": "每股股利现值合计 + 终值现值",
+    "pb_roe": "每股净资产 ×（长期净资产收益率 − 永续增长率）/（股权成本 − 永续增长率）",
+    "forward_pe": "预测每股收益 × 情景市盈率",
+    "normalized_pe": "常态每股收益 × 情景市盈率",
     "historical_pe": "TTM EPS × 历史 PE 分位",
-    "pe_ttm": "回退 · TTM EPS × 情景 PE",
-    "sotp": "(Σ ownership × equity + assets − debt − residual minority) × (1 − discount) / shares",
+    "pe_ttm": "滚动每股收益 × 情景市盈率",
+    "sotp": "（持股权益之和 + 资产 − 债务 − 剩余少数股东权益）×（1 − 折价率）/ 股数",
 }
 
 
@@ -240,7 +240,7 @@ def rolling(periods, bank):
                 eps_basis="stable shares · rounded EPS estimate",
             )
         if (
-            all((a.get("capital") or 0) > 0 for a in (r, prior))
+            not bank
             and (r.get("TOTAL_PROFIT_ttm") or 0) > 0
             and r.get("INCOME_TAX_ttm") is not None
             and r.get("FE_INTEREST_EXPENSE_ttm") is not None
@@ -250,7 +250,8 @@ def rolling(periods, bank):
                 r["nopat"] = (r["TOTAL_PROFIT_ttm"] + r["FE_INTEREST_EXPENSE_ttm"]) * (
                     1 - tax
                 )
-                r["roic_ttm"] = 2 * r["nopat"] / (r["capital"] + prior["capital"])
+                if all((a.get("capital") or 0) > 0 for a in (r, prior)):
+                    r["roic_ttm"] = 2 * r["nopat"] / (r["capital"] + prior["capital"])
         if r.get("weighted_shares_ttm") and r.get("ordinary_earnings_ttm") is not None:
             r.update(
                 eps_ttm=r["ordinary_earnings_ttm"] / positive(r["weighted_shares_ttm"]),
@@ -396,6 +397,17 @@ def metrics(data: dict) -> list:
                 {k: v for k, v in filing["consolidated"].items() if k.endswith("_ttm")}
             )
     rolling(periods, data.get("bank", False))
+    for r in periods.values():
+        for field, formula in {
+            "fcf": "经营现金流净额 − 购建长期资产付现",
+            "fcf_quarter": "单季经营现金流净额 − 单季购建长期资产付现",
+            "fcf_ttm": "滚动经营现金流净额 − 滚动购建长期资产付现",
+            "net_debt": "短期借款 + 长期借款 + 应付债券 + 租赁负债 + 一年内到期非流动负债 − 期末现金等价物及现金",
+            "roic_ttm": "滚动税后经营利润 / 同期两端平均投入资本",
+            "nopat": "（滚动利润总额 + 滚动利息费用）×（1 − 有效税率）",
+        }.items():
+            if r.get(field) is not None:
+                r.setdefault("derived", {})[field] = dict(formula=formula)
     return [periods[d] for d in sorted(periods, reverse=True)]
 
 
@@ -415,11 +427,10 @@ def evaluate(company, data, health, config, at):
     models = {}
     grids = {}
     rev = {}
-    group, eligible = classify(company, config)
+    group, recommended = classify(company, config)
     structural = data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE"
     latest = next(iter(ratios), {})
-    for m in sorted(FORMULA, key=lambda key: key == "pe_ttm"):
-        formula = FORMULA[m]
+    for m, formula in FORMULA.items():
         check = dict(
             status="BLOCKED",
             required_fields=[],
@@ -437,19 +448,10 @@ def evaluate(company, data, health, config, at):
             formula=formula,
             cases={},
             readiness=check,
-            applicable=m in eligible,
+            applicable=True,
+            recommended=m in recommended,
             valuation_class=group,
         )
-        if m not in eligible:
-            status = "NOT_APPLICABLE" if eligible else "CONFIG_ERROR"
-            reason = (
-                f"{company['type']} → {group} 不适用 {m}"
-                if eligible
-                else f"CONFIG_ERROR 未登记业务类型 {company['type']}"
-            )
-            result.update(status=status, reason=reason)
-            check.update(status=status, blocking_reason=reason, evidence=status)
-            continue
         try:
             estimates = forecasts(data, health, at) if m == "forward_pe" else {}
             if structural and estimates:
@@ -471,8 +473,6 @@ def evaluate(company, data, health, config, at):
             check = result["readiness"] = dependencies(
                 m, company, data, health, config, at, estimates
             )
-            if m == "pe_ttm" and any(v["cases"] for v in models.values()):
-                check["blocking_reason"] = "已有可计算方法，未触发回退"
             if check["blocking_reason"]:
                 result["reason"] = check["blocking_reason"]
                 continue
@@ -490,6 +490,7 @@ def evaluate(company, data, health, config, at):
                         inputs=dict(
                             config["scenarios"][case],
                             assumptions=bank["assumptions"],
+                            shares=latest["TOTAL_SHARE"],
                             roe=config["long_roe"],
                             payout=data["bank_payout"],
                         ),
@@ -508,9 +509,10 @@ def evaluate(company, data, health, config, at):
                 continue
             latest = ratios[0]
             shares = positive(quote["shares"])
-            if m in ("normalized_pe", "pb_roe", "fcff") and any(
-                a.get("currency") != quote["currency"]
-                for a in annual[: 10 if m == "pb_roe" else 1]
+            if (
+                m == "fcff"
+                and check["path"] in ("reviewed_annual", "unreviewed_annual")
+                and any(a.get("currency") != quote["currency"] for a in annual[:1])
             ):
                 raise ValueError("年度币种不一致")
             base = dict(shares=shares)
@@ -617,7 +619,9 @@ def evaluate(company, data, health, config, at):
                 )
             elif m in ("pe_ttm", "historical_pe"):
                 base.update(
-                    cycle_eps=row["adjusted_earnings_ttm"] / shares,
+                    cycle_eps=row["eps_ttm"]
+                    if data.get("bank")
+                    else row["adjusted_earnings_ttm"] / shares,
                     period=row["period"],
                 )
                 basis = (
@@ -625,16 +629,11 @@ def evaluate(company, data, health, config, at):
                     if row["adjustments_ttm"]
                     else "财报 TTM 归母，未作人工调整"
                 )
+                if data.get("bank"):
+                    basis = "稳定股本下披露的普通股滚动每股收益，受报表舍入影响"
                 if m == "pe_ttm":
-                    reason = " · ".join(
-                        dict.fromkeys(
-                            v["reason"]
-                            for k, v in models.items()
-                            if k != m and v["applicable"]
-                        )
-                    )
-                    result.update(fallback_reason=reason, earnings_basis=basis)
-                    result["basis"] = "回退 PE-TTM · 低可信 · " + basis + " · " + reason
+                    result["earnings_basis"] = basis
+                    result["basis"] = "独立 PE-TTM 参考 · 低可信 · " + basis
                 else:
                     result["basis"] = (
                         basis + " · BaoStock 近三年 PE TTM 第20、50、80百分位，剔除当日"
@@ -649,6 +648,9 @@ def evaluate(company, data, health, config, at):
                     result["basis"] = (
                         f"{int(at[:4]) + 1} 年盈利预测 · 悲观及乐观按增长率相对基准的差值调整 EPS · {len(estimates)} 家机构最近报告中位数，非全市场一致预期"
                     )
+                elif check["path"] == "ordinary_eps":
+                    base.update(eps=row["eps_ttm"], period=row["period"])
+                    result["basis"] = "普通股滚动每股收益按情景增速外推，非一致预期"
                 elif check["path"] == "ttm":
                     corrected = bool(row.get("adjustments_ttm"))
                     base.update(
@@ -661,7 +663,7 @@ def evaluate(company, data, health, config, at):
                         published=row["published"],
                     )
                     result["basis"] = (
-                        "TTM-based earnings extrapolation · 归母利润 / 期末股本 × (1 + 情景增速)，非一致预期"
+                        "滚动盈利外推 · 归母利润 / 期末股本 × (1 + 情景增速)，非一致预期"
                     )
                     if corrected:
                         base["adjustments"] = row["adjustments_ttm"]
@@ -693,23 +695,24 @@ def evaluate(company, data, health, config, at):
                 )
             if m == "pb_roe":
                 roes = [
-                    a["ROEJQ"] / 100 for a in annual[:10] if a.get("ROEJQ") is not None
+                    a["ROEJQ"] / 100
+                    for a in annual[:10]
+                    if a.get("ROEJQ") is not None
+                    and a.get("currency") == quote["currency"]
                 ]
-                if len(roes) < 8:
-                    raise ValueError("不足 8 期年度 ROE")
                 if config.get("long_roe") is not None and config["long_roe"] <= 0:
                     raise ValueError("长期 ROE 非正")
                 result["basis"] = (
-                    "最新年化 ROE 与近三年水平估计长期 ROE。十年中位数仅供对照。"
+                    "采用配置长期净资产收益率或本期加权收益率年化值，历史中位数仅供对照。"
                 )
                 base.update(
                     bps=latest["BPS"],
                     roe_ttm=next(iter(data.get("metrics", [])), {}).get("roe_ttm"),
                     roe=config.get("long_roe")
                     or latest["ROEJQ"] / 100 * 12 / int(latest["period"][5:7]),
-                    historical_roe=median(roes),
+                    historical_roe=median(roes) if roes else None,
                     roe_history=roes,
-                    roe_q25=_quantile(roes, 0.25),
+                    roe_q25=_quantile(roes, 0.25) if roes else None,
                 )
             if (
                 m == "forward_pe"
@@ -799,7 +802,13 @@ def evaluate(company, data, health, config, at):
             reviewed_path = check["path"] in ("reviewed_annual", "reviewed_quarter")
             simple = (
                 check["path"]
-                in ("ttm", "annual", "unreviewed_annual", "dividend_reference")
+                in (
+                    "ttm",
+                    "ordinary_eps",
+                    "annual",
+                    "unreviewed_annual",
+                    "dividend_reference",
+                )
                 or structural
                 or internal
                 or m in ("historical_pe", "pe_ttm")
@@ -819,4 +828,11 @@ def evaluate(company, data, health, config, at):
             check["blocking_reason"] = result["reason"]
             if isinstance(e, KeyError):
                 check["missing_required_fields"].append(str(e.args[0]))
+    if (
+        models["pe_ttm"]["cases"]
+        and sum(bool(v["cases"]) for v in models.values()) == 1
+    ):
+        models["pe_ttm"]["fallback_reason"] = " · ".join(
+            dict.fromkeys(v["reason"] for v in models.values() if v.get("reason"))
+        )
     return models, grids, rev

@@ -45,7 +45,8 @@ def test_mapping_and_default(cfg):
     assert models.keys() == FORMULA.keys()
     assert models["fcfe"]["status"] == "INSUFFICIENT_DATA"
     result = selection(c, models)
-    assert result["primary"] is None and result["fallback_model"] == "forward_pe"
+    assert result["primary"] == result["fallback_model"] == "forward_pe"
+    assert result["fallback_reason"] == models["fcff"]["reason"]
     assert result == selection(c, json.loads(dump(models)))
     c["preferred_model"] = "forward_pe"
     assert selection(c, models)["primary"] == "forward_pe"
@@ -53,9 +54,11 @@ def test_mapping_and_default(cfg):
     assert b["mos"] == 1 - 20 / b["value"] and b["upside"] == b["value"] / 20 - 1
     c["type"] = "broker"
     models = run()
-    assert not models["fcff"]["applicable"] and models["pb_roe"]["applicable"]
+    assert not models["fcff"]["recommended"] and models["pb_roe"]["recommended"]
+    assert "金融负债" in models["fcff"]["reason"]
     c["type"] = "unknown"
-    assert all(v["status"] == "CONFIG_ERROR" for v in run().values())
+    assert run()["forward_pe"]["cases"]
+    c["valuation_models"] = ["bad_model"]
     cfg["stocks"][c["symbol"]] = c
     with pytest.raises(ValueError, match="CONFIG_ERROR"):
         validate_pool(cfg, FORMULA)
@@ -182,3 +185,74 @@ def test_reference_dividends_do_not_approve_ddm(cfg):
     assert models["dividend_reference"]["cases"] and not models["ddm"]["cases"]
     data["dividends"][0]["TOTAL_SHARES"] = 9
     assert not run()["dividend_reference"]["cases"]
+
+
+def test_unvalidated_display_and_coverage(cfg):
+    from vrt.coverage import check_coverage
+    from vrt.qualification import qualify
+
+    c, _, run = sample(cfg)
+    models = run()
+    qualify(models, {}, "test", "2026-12-26", {})
+    c["preferred_model"] = "forward_pe"
+    choice = selection(c, models)
+    assert choice["grade"] == "C" and not choice["rank_eligible"]
+    assert choice["primary"] == "forward_pe" and not choice["fallback_model"]
+    base = models[choice["primary"]]["cases"]["BASE_CASE"]
+    assert base["value"] > 0 and base["mos"] == 1 - 20 / base["value"]
+    report = dict(
+        core=1,
+        required=1,
+        successful={"X": ["forward_pe"]},
+        displayed={"X": "forward_pe"},
+        counts={"核心齐全": 1, "默认成功": 1, "默认可算": 1, "至少一个成功": 1},
+    )
+    check_coverage(report, report)
+    with pytest.raises(ValueError, match="coverage regression"):
+        check_coverage(dict(report, displayed={}), report)
+    with pytest.raises(ValueError, match="coverage regression"):
+        check_coverage(report, {"counts": {"默认成功": 2}})
+    with pytest.raises(ValueError, match="incomplete"):
+        check_coverage(dict(report, core=0), report)
+
+
+def test_recover_only_frozen_results(cfg, tmp_path):
+    db = connect(tmp_path, cfg)
+    h = dict(
+        date="2026-01-01",
+        model=None,
+        model_version="3.2",
+        compact=True,
+        data_snapshot_id="frozen",
+        models={
+            "forward_pe": dict(
+                model_status="REFERENCE_ONLY",
+                grade="C",
+                base_value=10,
+                bear_value=8,
+                bull_value=12,
+                margin_of_safety=0.2,
+            )
+        },
+    )
+    db.execute(
+        "insert into candidate_history values(?,?,?,?)",
+        ("X", h["date"], "frozen", dump(h)),
+    )
+    (row,) = history(db, "X", h["date"])
+    assert row["repair_source"] == "frozen" and row["model"] == "forward_pe"
+    assert row["base_value"] == 10 and row["margin_of_safety"] == 0.2
+    assert db.execute("select summary from candidate_history").fetchone()[0] == dump(h)
+
+
+def test_tax_adjusted_profit_does_not_require_invested_capital():
+    from vrt.models import rolling
+
+    row = dict(
+        published="2026-04-01",
+        TOTAL_PROFIT_ttm=100,
+        INCOME_TAX_ttm=20,
+        FE_INTEREST_EXPENSE_ttm=5,
+    )
+    rolling({"2025-12-31": row}, False)
+    assert row["nopat"] == 84 and "roic_ttm" not in row

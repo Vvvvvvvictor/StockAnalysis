@@ -12,10 +12,25 @@ from plugins.llm.service import TASKS, prompt
 
 from .backtest import history as validation_history
 from .bank import TABLES
+from .disclosures import archive
+from .fields import FIELD_NAMES, SCREEN, field_page, gap
 from .history import monthly
 from .screen import overview, universe
 from .snapshot import check, history, load, snapshot
 from .store import ROOT, dump, rows
+from .terms import INPUT_UNITS, NAMES, TASK_NAMES, substitution
+
+
+def translate(text):
+    if text is True:
+        return "是"
+    if text is False:
+        return "否"
+    return re.sub(
+        r"(?<![A-Za-z0-9_])[a-zA-Z][a-zA-Z_0-9]*(?![a-zA-Z_0-9])",
+        lambda m: NAMES.get(m[0], FIELD_NAMES.get(m[0], SCREEN.get(m[0],(m[0],))[0])),
+        str(text),
+    )
 
 
 def fmt(v, percent=False):
@@ -94,6 +109,9 @@ def validate_site(site, stocks):
         for f in [
             "index.html",
             "research.html",
+            "filings.html",
+            "announcements.html",
+            "fields.html",
             "research.json",
             "research.md",
             "prompt.txt",
@@ -184,7 +202,15 @@ def waterfall(bridge):
 def build(db, cfg, site: Path, current=None):
     env = Environment(loader=FileSystemLoader(ROOT / "frontend"), autoescape=True)
     env.policies["json.dumps_kwargs"] = {"ensure_ascii": False, "allow_nan": False}
-    env.filters.update(f=fmt, slug=slug)
+    env.filters.update(f=fmt, slug=slug, zh=translate)
+    env.globals.update(
+        screen_labels=SCREEN,task_names=TASK_NAMES,
+        input_units=INPUT_UNITS,
+        gap=gap,
+        terms=cfg["terms"],
+        names=NAMES,
+        substitution=substitution,
+    )
     app = cfg["app"]
     api = app.get("api_url") if app["llm"]["enabled"] else None
     if api and not re.fullmatch(
@@ -230,10 +256,31 @@ def build(db, cfg, site: Path, current=None):
     with tempfile.TemporaryDirectory(dir=site.parent) as tmp:
         stage = Path(tmp) / "new"
         stage.mkdir()
-        for f in ["app.js", "style.css"]:
+        for f in ["app.js", "archive.js", "style.css"]:
             shutil.copy(ROOT / "frontend" / f, stage / f)
 
         def render(folder, x=None):
+            recent = []
+            if x:
+                symbol = x["company"]["symbol"]
+                announcements, filings = archive(db, symbol, x["generated_at"])
+                recent = announcements[:4]
+                for name, title, entries in [
+                    ("announcements", "公司公告", announcements),
+                    ("filings", "财务报告", filings),
+                ]:
+                    (folder / (name + ".html")).write_text(
+                        env.get_template("archive.html").render(
+                            x=x,
+                            title=title,
+                            entries=entries,
+                            filings=name == "filings",
+                            listed=cfg["providers"]["listed"].get(symbol)
+                            or x["historical_valuation"].get("listed"),
+                        )
+                    )
+                field_page(env, folder, x)
+
             text = env.get_template("index.html").render(
                 charts=monthly(
                     rows(
@@ -247,6 +294,9 @@ def build(db, cfg, site: Path, current=None):
                 )
                 if x and x.get("historical_valuation", {}).get("windows")
                 else {},
+                recent=recent,
+                field_names=FIELD_NAMES,
+                gap=gap,
                 stocks=stocks,
                 watchlist=cfg["stocks"],
                 annual_profits=annual_profits,

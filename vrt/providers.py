@@ -15,12 +15,13 @@ import yaml
 from . import sina
 from .completeness import BANK_FIELDS, CORE, missing, requirements, window
 from .filings import normalize
+from .disclosures import notices
 from .network import CircuitOpen, Transport, group
 from .store import CN, ROOT, dump, now, rows, save, timed
 
 PRICE = "daily_prices"
 FIELDS = {
-    "balance_details": "FIXED_ASSET DEVELOP_EXPENSE OTHER_EQUITY_TOOL DIVIDEND_PAYABLE GOODWILL MINORITY_EQUITY TOTAL_PARENT_EQUITY TOTAL_CURRENT_ASSETS TOTAL_CURRENT_LIAB SHORT_LOAN LONG_LOAN BOND_PAYABLE LEASE_LIAB NONCURRENT_LIAB_1YEAR NOTE_RECE NOTE_ACCOUNTS_RECE PREPAYMENT CONTRACT_LIAB ACCOUNTS_PAYABLE OTHER_PAYABLE TOTAL_OTHER_PAYABLE TRADE_FINASSET LONG_EQUITY_INVEST USERIGHT_ASSET PREFERRED_SHARES PERPETUAL_BOND SHARE_CAPITAL LOAN_ADVANCE",
+    "balance_details": "FIXED_ASSET DEVELOP_EXPENSE OTHER_EQUITY_TOOL DIVIDEND_PAYABLE GOODWILL MINORITY_EQUITY TOTAL_PARENT_EQUITY TOTAL_CURRENT_ASSETS TOTAL_CURRENT_LIAB SHORT_LOAN LONG_LOAN BOND_PAYABLE LEASE_LIAB NONCURRENT_LIAB_1YEAR NOTE_RECE NOTE_ACCOUNTS_RECE PREPAYMENT CONTRACT_LIAB ACCOUNTS_PAYABLE OTHER_PAYABLE TOTAL_OTHER_PAYABLE TRADE_FINASSET TRADE_FINASSET_NOTFVTPL LONG_EQUITY_INVEST USERIGHT_ASSET PREFERRED_SHARES PERPETUAL_BOND SHARE_CAPITAL LOAN_ADVANCE",
     "income_details": "NETPROFIT MINORITY_INTEREST FE_INTEREST_EXPENSE FE_INTEREST_INCOME RESEARCH_EXPENSE OPERATE_COST SALE_EXPENSE MANAGE_EXPENSE FINANCE_EXPENSE OPERATE_TAX_ADD CREDIT_IMPAIRMENT_INCOME ASSET_IMPAIRMENT_INCOME CREDIT_IMPAIRMENT_LOSS ASSET_IMPAIRMENT_LOSS INVEST_INCOME INVEST_JOINT_INCOME FAIRVALUE_CHANGE_INCOME ASSET_DISPOSAL_INCOME OTHER_INCOME NONBUSINESS_INCOME NONBUSINESS_EXPENSE",
     "cash_details": "FA_IR_DEPR IA_AMORTIZE LPE_AMORTIZE USERIGHT_ASSET_AMORTIZE PAY_STAFF_CASH END_CCE BEGIN_CCE RECEIVE_LOAN_CASH PAY_DEBT_CASH SUBSIDIARY_PAY_DIVIDEND RECEIVE_INVEST_INCOME SALES_SERVICES BUY_SERVICES PAY_ALL_TAX RECEIVE_OTHER_OPERATE PAY_OTHER_OPERATE RECEIVE_TAX_REFUND ASSET_IMPAIRMENT INVENTORY_REDUCE OPERATE_RECE_REDUCE OPERATE_PAYABLE_ADD INVEST_LOSS FAIRVALUE_CHANGE_LOSS DISPOSAL_LONGASSET_LOSS DT_ASSET_REDUCE DT_LIAB_ADD OTHER ASSIGN_DIVIDEND_PORFIT PAY_OTHER_FINANCE RATE_CHANGE_EFFECT CCE_ADD",
     "financial_ratios": "ROIC EPSJB EPSKCJB BPS TOTALOPERATEREVE MLR PARENTNETPROFIT KCFJCXSYJLR ROEJQ ZZCJLL XSJLL XSMLL LD ZCFZL TOTAL_SHARE INTEREST_COVERAGE_RATIO NON_PERFORMING_LOAN",
@@ -78,14 +79,46 @@ def event(title):
         return "FLASH", None
     if "业绩预告" in title:
         return "GUIDANCE", None
-    match = re.search(r"(20[0-9]{2})年(度|半年度|第?一季度|第?三季度)报告", title)
+    name = re.sub(r"\s", "", title)
+    name = re.sub(r"(?<=年)度?中期报告", "半年度报告", name)
+    name = re.sub(r"(?<=年)(?:A股)?半年报(?!告)", "半年度报告", name)
+    name = re.sub(r"(?<=年)(?:A股)?年报(?!告)", "年度报告", name)
+    match = re.search(
+        r"((?:19|20)[0-9]{2})年年?(度?|半年度?|第?[一1]季度|第?[三3]季度)报告", name
+    )
     if not match or any(
-        x in title for x in ["预约", "提示", "审议", "意见", "英文", "披露时间", "延期"]
+        x in title
+        for x in [
+            "预约",
+            "提示",
+            "审议",
+            "意见",
+            "英文",
+            "披露时间",
+            "延期",
+            "问询",
+            "说明会",
+            "督导",
+            "监管函",
+            "关注函",
+            "回复",
+            "审计委员会",
+            "风险提示",
+            "业绩发布会",
+        ]
     ):
         return "OTHER", None
-    suffix = {"度": "12-31", "半年度": "06-30", "一季度": "03-31", "三季度": "09-30"}[
-        match[2].lstrip("第")
-    ]
+    suffix = {
+        "": "12-31",
+        "度": "12-31",
+        "半年度": "06-30",
+        "半年": "06-30",
+        "中期": "06-30",
+        "1季度": "03-31",
+        "3季度": "09-30",
+        "一季度": "03-31",
+        "三季度": "09-30",
+    }[match[2].lstrip("第")]
     return ("REVISION" if re.search("更正|修订|更新|补充", title) else "FORMAL"), match[
         1
     ] + "-" + suffix
@@ -378,29 +411,17 @@ class Provider:
                 )
             ]
         if k == "announcements" and p == "notices":
-            raw = self.get(
-                url, stock_list=code, page_size=100, page_index=1, ann_type="A"
-            ).json()["data"]["list"]
+            since = old[0]["period"] if old and not full else ""
             groups = {}
-            for a in raw:
-                if not any(
-                    c["stock_code"] == code for c in a["codes"]
-                ) or not re.fullmatch("AN[0-9]+", a["art_code"]):
-                    raise SchemaError("security code or currency mismatch")
-                day = (a["display_time"] or a["notice_date"])[:10]
-                kind, period = event(a["title"])
-                groups.setdefault(day, []).append(
-                    dict(
-                        kind=kind,
-                        report_period=period,
-                        notice_date=a["notice_date"][:10],
-                        display_time=a["display_time"],
-                        title=a["title"],
-                        url=f"https://data.eastmoney.com/notices/detail/{code}/{a['art_code']}.html",
-                    )
-                )
+            for _, items, _, _ in notices(self.get, url, code, event, since=since):
+                for day, item in items:
+                    groups.setdefault(day, {})[item["url"]] = item
+            for row in old:
+                if row["period"] in groups:
+                    for item in row["events"]:
+                        groups[row["period"]].setdefault(item["url"], item)
             return [
-                dict(period=d, published=d, events=groups[d])
+                dict(period=d, published=d, events=list(groups[d].values()))
                 for d in sorted(groups, reverse=True)
             ]
         if k == "earnings_forecasts" and p == "reports":
@@ -533,7 +554,7 @@ class Provider:
                         else []
                     )
                 )
-        if s in self.batch and k in STATEMENTS:
+        if s in self.batch and (k in STATEMENTS or k == "dividends"):
             raw = self.batch.pop(s)
             if raw is None:
                 raise SchemaError("batch unavailable")

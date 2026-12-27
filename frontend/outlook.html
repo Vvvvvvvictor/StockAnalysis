@@ -1,24 +1,24 @@
 {% set a=x.analysis %}{% set o=a.outlook %}{% set s=a.signal %}{% set r=x.latest_quarter %}
-<section><h2>盈利基础与可信度 <small>{{x.grade}} · {{'已入榜' if x.primary else '未入榜'}}</small></h2>
-<p>A 已验证　B 调整后已验证　C 条件情景　D 依据不足。只有验证通过的原指定模型可入榜。</p>
-{% set fb=x.valuation_models.pe_ttm %}{% if fb.cases %}<p class="warn">{{fb.basis}} · {{fb.grade}} · 不替换默认模型</p>{% endif %}
-{% if s %}<h3>{{s.tags|join(' · ')}}</h3>
+<section><h2>盈利基础与可信度 <small>{{x.grade}} · {{'已入榜' if x.rank_eligible else '未入榜'}}</small></h2>
+<p>A 已验证　B 调整后已验证　C 条件情景　D 依据不足。只有验证通过的展示模型可入榜。</p>
+{% set fb=x.valuation_models.pe_ttm %}{% if fb.cases %}<p class="warn">{{(fb.basis)|zh}} · {{fb.grade}} · 低可信参考，非经验证公允价值。盈利波动和倍数假设可能放大偏差，不参加严格排名。</p>{% endif %}
+{% if s %}<h3>{{(s.tags|join(' · '))|zh}}</h3>
 <p>收入扣营业成本、税金及附加、销售、管理和研发费用，得到减值前经营贡献。未含投资、公允价值或融资损益，不能直接充当 EBIT。</p>
 <p>TTM 贡献率 {{r.core_margin_ttm|f(true)}}　同比 {{s.margin_change_pp|f}} pp　相对 {{s.relative|f(true)}}　历史典型变动 {{s.typical_change|f(true)}}　收入同比 {{s.sales_growth|f(true)}}　贡献同比 {{s.core_growth|f(true)}}　按现收入计算的利润率影响 {{s.profit_impact|f}}</p>
 <details><summary>单季同比变点信号 · 旧 TTM 预警见盈利与预测</summary><pre>{{s.seasonal|tojson(indent=2)}}</pre></details>{% endif %}
-{% if a.evidence %}<p>{{a.evidence.note}} <a href="{{a.evidence.q3.url}}">三季报 ↗</a>　<a href="{{a.evidence.h1.url}}">半年报 ↗</a></p>
+{% if a.evidence %}<p>{{(a.evidence.note)|zh}} <a href="{{a.evidence.q3.url}}">三季报 ↗</a>　<a href="{{a.evidence.h1.url}}">半年报 ↗</a></p>
 <details><summary>原始页码、金额及文档校验值</summary><pre>{{a.evidence|tojson(indent=2)}}</pre></details>{% endif %}
 <p>TTM 归母 {{r.reported_earnings_ttm|f}}　扣非 {{r.recurring_earnings_ttm|f}}　仅计已批调整 {{r.adjusted_earnings_ttm|f}}　可持续代理 {{o.sustainable_earnings|f}}　未来十二月 {{o.forward_earnings|f}}</p>
-{% if o.cases %}<p>{{o.method}} · 本公司单季同比增速、经营贡献率及扣非归母率取样本低位、中位、高位。首年后增速每年减半，利润率向情景水平收敛，假设半衰期 {{o.half_life}} 年。现金转化与购建强度按历史区间压力测试，税率仅供核对。未经校准。</p>
-<p>{{o.periods|join(' · ')}}　扣非率中位 {{o.median_margin|f(true)}}　EWMA {{o.ewma_margin|f(true)}}</p>
-{% for k,rows in o.cases.items() %}<details><summary>{{k}} · 五年内部情景</summary>{{table(rows,[('year','年'),('revenue','收入'),('costs','成本费用'),('margin','经营贡献率'),('earnings','扣非归母代理'),('tax_rate','税率'),('wc','营运资本'),('cfo','经营现金'),('capex','购建'),('fcf','现金差额')])}}</details>{% endfor %}
-{% else %}<p class="warn">{{o.reason}}</p>{% endif %}
-<h3>现金流质量</h3><p>{{a.cash.assessment}}</p>
+{% if o.cases %}<p>{{(o.method)|zh}} · 本公司单季同比增速、经营贡献率及扣非归母率取样本低位、中位、高位。首年后增速每年减半，利润率向情景水平收敛，假设半衰期 {{o.half_life}} 年。现金转化与购建强度按历史区间压力测试，税率仅供核对。未经校准。</p>
+<p>{{(o.periods|join(' · '))|zh}}　扣非率中位 {{o.median_margin|f(true)}}　指数加权均值 {{o.ewma_margin|f(true)}}</p>
+{% for k,rows in o.cases.items() %}<details><summary>{{(k)|zh}} · 五年内部情景</summary>{{table(rows,[('year','年'),('revenue','收入'),('costs','成本费用'),('margin','经营贡献率'),('earnings','扣非归母代理'),('tax_rate','税率'),('wc','营运资本'),('cfo','经营现金'),('capex','购建'),('fcf','现金差额')])}}</details>{% endfor %}
+{% else %}<p class="warn">{{(o.reason)|zh}}</p>{% endif %}
+<h3>现金流质量</h3><p>{{(a.cash.assessment)|zh}}</p>
 {% if a.cash.conversion is defined %}{{table([a.cash],[('conversion_3y','三年现金 / 合并利润'),('conversion','TTM'),('conversion_change','同比差'),('fcf_conversion','FCF / 利润'),('receivable_gap','应收增速差'),('inventory_gap','存货增速差'),('contract_change','合同负债变动'),('wc_change','周转占用变动'),('roic','ROIC %'),('roic_change_pp','变化 pp'),('capex','总购建支出')])}}{% endif %}
 {% if a.segment.cases %}<p>独立分部权益 {{a.segment.independent_sotp|f}} · 母公司费用现值与其他资产负债须单独核实。账面法及现金上划见盈利与预测。</p>{% endif %}
-<p>{{a.enterprise.basis}} {{a.enterprise.reason}}</p>
-{% if a.enterprise.cases %}{% for k,v in a.enterprise.cases.items() %}<p>{{k}}　WACC {{v.wacc|f(true)}}　{% for y in v.flows %}{{y|f}}　{% endfor %}五年现值 {{v.pv5|f}}</p>{% endfor %}{% endif %}
+<p>{{(a.enterprise.basis)|zh}} {{(a.enterprise.reason)|zh}}</p>
+{% if a.enterprise.cases %}{% for k,v in a.enterprise.cases.items() %}<p>{{(k)|zh}}　WACC {{v.wacc|f(true)}}　{% for y in v.flows %}{{y|f}}　{% endfor %}五年现值 {{v.pv5|f}}</p>{% endfor %}{% endif %}
 <h3>市场隐含要求 <small>不计入公允价值或排名</small></h3>
-<p>Reverse PE 按情景倍数反求每股盈利。Reverse DCF 按前五年等速增长、其后永续增长反求基期每股 FCFE，银行与券商不套用工业现金流。</p>
-{% if a.implied.reason %}{{a.implied.reason}}{% else %}{% for k,v in a.implied.items() %}<p>{{k}}　PE {{v.pe|f}}　EPS {{v.eps|f}}　Ke {{v.ke|f(true)}}　增长 {{v.growth|f(true)}} → {{v.g|f(true)}}　FCFE {{v.fcfe_per_share|f}} {{v.reason}}</p>{% endfor %}{% endif %}
+<p>反向市盈率 按情景倍数反求每股盈利。反向现金流折现 按前五年等速增长、其后永续增长反求基期每股 FCFE，银行与券商不套用工业现金流。</p>
+{% if a.implied.reason %}{{(a.implied.reason)|zh}}{% else %}{% for k,v in a.implied.items() %}<p>{{(k)|zh}}　PE {{v.pe|f}}　EPS {{v.eps|f}}　Ke {{v.ke|f(true)}}　增长 {{v.growth|f(true)}} → {{v.g|f(true)}}　FCFE {{v.fcfe_per_share|f}} {{(v.reason)|zh}}</p>{% endfor %}{% endif %}
 </section>

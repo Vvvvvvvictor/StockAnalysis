@@ -145,7 +145,11 @@ def dependencies(m, company, data, health, config, at, estimates):
         and quarterly.get("revision")
         and config.get("quarterly_approval", {}).get(s) == quarterly["revision"]
     )
-    if m in ("pb_roe", "normalized_pe"):
+    if (
+        m == "normalized_pe"
+        and not data.get("outlook", {}).get("cases")
+        and not override
+    ):
         periods["annual"] = fy.get("period")
         need(
             "annual.period ≤ 490天",
@@ -153,6 +157,20 @@ def dependencies(m, company, data, health, config, at, estimates):
             and (date.fromisoformat(at[:10]) - date.fromisoformat(fy["period"])).days
             <= 490,
         )
+    bank_eps = (
+        data.get("bank")
+        and m in ("forward_pe", "pe_ttm", "historical_pe")
+        and not estimates
+    )
+    if bank_eps:
+        need(
+            "普通股滚动每股收益与股本连续性",
+            (row.get("eps_ttm") or 0) > 0 and bool(row.get("eps_basis")),
+        )
+        if row.get("bank_evidence", {}).get("differences") or row.get(
+            "adjustments_ttm"
+        ):
+            conflicts.append("普通股每股收益需复核调整及股东归属")
     if m == "forward_pe":
         optional = [key for key in ("BPS", "ROEJQ", "EPSJB") if latest.get(key) is None]
         if estimates:
@@ -162,6 +180,8 @@ def dependencies(m, company, data, health, config, at, estimates):
                 forecast_dates=sorted({a["published"] for a in estimates.values()}),
             )
             need("earnings_forecasts.next_eps", True)
+        elif bank_eps:
+            path = "ordinary_eps"
         elif (
             row.get("current_share_eps_ttm", row.get("normalized_eps_ttm")) is not None
         ):
@@ -214,7 +234,8 @@ def dependencies(m, company, data, health, config, at, estimates):
         periods["roe"] = [
             a["period"] for a in annual[:10] if a.get("ROEJQ") is not None
         ]
-        need("annual.ROEJQ × 8", len(periods["roe"]) >= 8)
+        if len(periods["roe"]) < 8:
+            optional.append("annual.ROEJQ × 8")
         if company["type"] == "bank":
             b = row.get("bank", {})
             fields(
@@ -231,6 +252,10 @@ def dependencies(m, company, data, health, config, at, estimates):
             if row.get("bank_evidence", {}).get("differences"):
                 conflicts.append("普通股或监管指标冲突")
     elif m in ("fcff", "fcfe"):
+        if company["type"] in ("bank", "broker", "insurance") and not approved:
+            reasons.append(
+                "金融负债涉及经营资金，缺少经复核的经营与融资拆分及资本约束现金流桥接"
+            )
         if approved:
             path = "reviewed_quarter"
             periods["reviewed"] = quarterly["period"]
@@ -355,7 +380,11 @@ def dependencies(m, company, data, health, config, at, estimates):
     outlook = data.get("outlook", {})
     structural = data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE"
     tags = set(data.get("signal", {}).get("tags", []))
-    if m in ("pe_ttm", "historical_pe"):
+    if bank_eps and m in ("pe_ttm", "historical_pe"):
+        path = m
+        if m == "historical_pe":
+            need("历史 PE 三年覆盖及剔除当日分位", bool(data.get("historic_pe")))
+    elif m in ("pe_ttm", "historical_pe"):
         path = m
         fields(
             "metrics",
@@ -375,7 +404,6 @@ def dependencies(m, company, data, health, config, at, estimates):
             - {"STABLE", "STATISTICAL_SHIFT", "POSITIVE_SHIFT"}
             - ({"ACCOUNTING_DISTORTION"} if row.get("adjustments_ttm") else set())
             or not tags
-            or (m == "pe_ttm" and not outlook)
             or (row.get("NETCASH_OPERATE_ttm") or 0) <= 0
             or any(
                 row.get(k)
@@ -394,7 +422,7 @@ def dependencies(m, company, data, health, config, at, estimates):
             periods["sample"] = outlook["periods"]
         elif outlook.get("reason"):
             reasons.append(outlook["reason"])
-    if path in ("internal", "pe_ttm", "historical_pe"):
+    if not bank_eps and path in ("internal", "pe_ttm", "historical_pe"):
         for dataset in ("income_statements", "cash_flow_statements", "balance_sheets"):
             info = health.get(dataset, {})
             need(dataset + " 同期有效", current(info) and info.get("period") == period)

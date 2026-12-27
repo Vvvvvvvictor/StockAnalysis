@@ -68,7 +68,8 @@ def test_fallback_safety_and_preference():
     )
     assert fallback["earnings_basis"] and fallback["readiness"]["confidence"] == "LOW"
     qualify(m, {}, "v", "2026-03-12", {})
-    assert fallback["grade"] == "C" and not selection(c, m)["primary"]
+    assert fallback["grade"] == "C" and selection(c, m)["primary"] == "pe_ttm"
+    assert not selection(c, m)["rank_eligible"]
     r.update(adjusted_earnings_ttm=19, adjustments_ttm=["approved"])
     assert run()["pe_ttm"]["cases"]["BASE_CASE"]["value"] == 30.4
     r["recurring_earnings_ttm"] = 3
@@ -78,7 +79,8 @@ def test_fallback_safety_and_preference():
     assert not run()["pe_ttm"]["cases"]
     data["signal"]["tags"] = ["STABLE"]
     data["regime"]["status"] = "NORMAL"
-    assert run()["forward_pe"]["cases"] and not run()["pe_ttm"]["cases"]
+    assert run()["forward_pe"]["cases"] and run()["pe_ttm"]["cases"]
+    assert selection(c, run())["primary"] == "forward_pe"
     data["regime"]["status"] = "STRUCTURAL_CHANGE"
     h["cash_flow_statements"]["status"] = "FAILED"
     assert not run()["pe_ttm"]["cases"]
@@ -177,3 +179,14 @@ def test_seasonal_change_uses_distinct_quarters():
     assert not project(fin, classify(fin, dict(status="NORMAL"), [], True), [])["cases"]
     del fin[1]
     assert not project(fin, signal, [])["cases"]
+
+
+def test_model_preference_independent_of_recommendations():
+    cfg, c, row, q, h, data = setup()
+    data["regime"]["status"] = "NORMAL"
+    c["type"] = "unclassified"
+    c["preferred_model"] = "pe_ttm"
+    models = evaluate(c, data, h, cfg, "2026-03-12")[0]
+    assert not models["pe_ttm"]["recommended"]
+    assert models["forward_pe"]["cases"] and models["pe_ttm"]["cases"]
+    assert selection(c, models)["primary"] == "pe_ttm"

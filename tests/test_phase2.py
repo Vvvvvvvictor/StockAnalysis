@@ -229,7 +229,7 @@ def test_forward_pe_priority():
     # 2. Missing forecast -> TTM extrapolation
     health["earnings_forecasts"]["status"] = "MISSING"
     models, _, _ = evaluate(company, data, health, CFG["valuation_models"], at)
-    assert "TTM-based earnings extrapolation" in models["forward_pe"]["basis"]
+    assert "滚动盈利外推" in models["forward_pe"]["basis"]
     assert abs(models["forward_pe"]["cases"]["BASE_CASE"]["forward_eps"] - 1.2 * 1.03) < 1e-9
     # 3. Missing TTM -> annual EPS fallback
     data["metrics"] = [dict(period="2026-09-30", published="2026-10-30")]

@@ -1,4 +1,18 @@
 const $=s=>document.querySelector(s), all=s=>[...document.querySelectorAll(s)]
+const names=JSON.parse(document.body.dataset.names)
+const zh=k=>names[k]??k
+function terms(){
+ const box=$('#definitions')
+ if(!box)return
+ const topics={finance:'TTM EPS FCF ROIC NOPAT ROE ROA NIM NPL CET1 CAR LCR NSFR',quality:'ROIC ROE FCF CAGR',dividend:'DPS DDM',analysis:'CAGR TTM NOPAT WACC Ke Kd',multiples:'PE-TTM PB PS PCF',screen:'ROIC FCF ROE',industries:'ROIC CAGR',health:'TTM FCF EPS'}
+ const methods={forward_pe:'Forward_PE EPS PE',normalized_pe:'PE EPS',historical_pe:'PE-TTM PE EPS',pe_ttm:'PE-TTM EPS',pb_roe:'PB ROE Ke g',ddm:'DDM DPS Ke TV',dividend_reference:'DPS DDM',fcff:'FCFF FCF DCF WACC Kd TV g',fcfe:'FCFE DCF Ke TV g',rim:'RIM CET1 RWA Ke TV',sotp:'SOTP'}
+ const focus=(topics[location.hash.slice(1)]||methods[$('#model')?.value]||'PE PE-TTM PB Forward_PE')+' MOS'
+ const order=focus.split(' ').map(k=>k.replace('_',' '))
+ const entries=all('[data-term]')
+ entries.forEach(e=>{e.open=e.dataset.term===order[0]})
+ box.append(...entries.sort((a,b)=>(order.indexOf(a.dataset.term)+1||100)-(order.indexOf(b.dataset.term)+1||100)))
+}
+if(matchMedia('(max-width: 1120px)').matches)$('#terms').open=false
 function theme(light){document.body.classList.toggle('light',light)}
 theme(localStorage.theme==='light')
 $('#theme').onclick=()=>{theme(!document.body.classList.contains('light'));localStorage.theme=document.body.className}
@@ -8,7 +22,7 @@ function filter(){
   const rank=a=>key&&Number.isFinite(parseFloat(a.dataset[key]))?Number(a.dataset[key]):-Infinity
   const items=[...box.children]
   items.forEach((a,i)=>{a.dataset.order??=i;let d=a.dataset
-   a.hidden=($('#scope').value==='watch'&&d.watch!=='1')||!(d.symbol+d.name).toLowerCase().includes($('#search').value.trim().toLowerCase())||!d.symbol.startsWith($('#market').value)||!!$('#industry').value&&$('#industry').value!==d.industry})
+   a.hidden=($('#strict').checked&&d.rank!=='1')||($('#scope').value==='watch'&&d.watch!=='1')||!(d.symbol+d.name).toLowerCase().includes($('#search').value.trim().toLowerCase())||!d.symbol.startsWith($('#market').value)||!!$('#industry').value&&$('#industry').value!==d.industry})
   box.append(...items.sort((a,b)=>rank(b)-rank(a)||a.dataset.order-b.dataset.order))
  }
  const count=all('.stock:not([hidden])').length+' 家'
@@ -79,13 +93,14 @@ function charts(){
   const end=Date.parse(rows.at(-1).date)
   $('#model-records').replaceChildren(...rows.slice().reverse().map(r=>{
    const p=document.createElement('p')
-   p.textContent=r.date.slice(0,19)+' · '+model+' · '+(r.model_status||'无记录')+' · 基准 '+(r.base_value?.toFixed(2)??'—')
+   p.textContent=r.date.slice(0,19)+' · '+zh(model)+' · '+zh(r.model_status||'无记录')+' · 基准 '+(r.base_value?.toFixed(2)??'当期未算出')
    return p
   }))
   plot(t,rows.filter(r=>range==='ALL'||end-Date.parse(r.date)<=parseInt(range)*(range.endsWith('M')?31:365)*86400000),['market_price','base_value','bear_value','bull_value'])
  }
 }
 function tab(){
+ terms()
  const hash=location.hash||'#value'
  all('article').forEach(a=>a.hidden='#'+a.id!==hash)
  all('nav a').forEach(a=>a.classList.toggle('on',a.hash===hash))
@@ -93,18 +108,27 @@ function tab(){
 }
 window.onhashchange=tab;window.onresize=charts
 if($('#model')){
- const pick=()=>all('.model').forEach(d=>d.hidden=d.dataset.id!==$('#model').value)
- $('#model').oninput=()=>{pick();$('#history-model').value=$('#model').value;charts()}
- $('#history-model').oninput=charts;pick()
+ function pick(event){
+  const key=event?.target.value??$('#model').value
+  $('#model').value=$('#history-model').value=key
+  all('.model').forEach(d=>{
+   d.hidden=d.dataset.id!==key
+   if(!d.hidden)all('#selected-values strong').forEach((e,i)=>e.textContent=JSON.parse(d.dataset.kpi)[i])
+  })
+  terms()
+  if(event)charts()
+ }
+ $('#model').oninput=$('#history-model').oninput=pick
+ pick()
  if($('#bank-series'))$('#bank-series').oninput=charts
  $('#frequency').oninput=$('#series').oninput=$('#range').oninput=charts
  for(const el of all('.grid')){
   let g=JSON.parse(el.dataset.grid),p=JSON.parse(el.dataset.params)
-  el.innerHTML=g.x+'<input type="number" step="any" value="'+g.xs[2]+'">'+g.y+'<input type="number" step="any" value="'+g.ys[2]+'"><div class="scroll"></div>'
+  el.innerHTML=zh(g.x)+'<input type="number" step="any" value="'+g.xs[2]+'">'+zh(g.y)+'<input type="number" step="any" value="'+g.ys[2]+'"><div class="scroll"></div>'
   function draw(){
    const [a,b]=[...el.querySelectorAll('input')].map(i=>i.valueAsNumber)
    const xs=g.x==='revenue_growth'?g.xs.map(i=>a+i):[.8,.9,1,1.1,1.2].map(i=>a*i)
-   let html='<table><tr><th>'+g.y+' ↓</th>'+xs.map(v=>'<th>'+v.toFixed(3)+'</th>').join('')+'</tr>'
+   let html='<table><tr><th>'+zh(g.y)+' ↓</th>'+xs.map(v=>'<th>'+v.toFixed(3)+'</th>').join('')+'</tr>'
    g.ys.forEach((_,j)=>{
     const y=b*(8+j)/10
     html+='<tr><th scope="row">'+y.toFixed(3)+'</th>'

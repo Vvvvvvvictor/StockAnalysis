@@ -6,11 +6,11 @@
 
 [3.2 盈利重建与估值资格](docs/OUTLOOK.md) · [40 家前后对比](docs/OUTLOOK_40.csv)
 
-首页和排名仅采用经验证的原指定模型。C 级条件估值、公开标注的 PE-TTM 回退与反向要求仅在个股页展示。D 级保留缺口。
+首页优先展示原指定模型，C 级标注未验证，D 级保留缺口。严格排名筛选仅含已验证的 A/B 级展示模型。个股页保留全部适用方法及反向要求。见[四版本实测与历史修复](docs/VALUATION_DISPLAY.md)。
 
 [3.1 逐股复核及输入边界](docs/MULTI_MODEL.md) · [40 家 × 9 个模型状态](docs/MODEL_ACCEPTANCE.csv)
 
-个股页对照收盘价和各模型的三情景区间。选择模型查看参数、公式、敏感性及独立实算历史。切换只影响当前页，默认不可用时首页留空。候选企业在构建时追加轻量历史，旧自选快照保留。升级后依次执行 `uv run vrt valuate`、`uv run vrt build`。发布检查使用 `uv run python scripts/gate.py site`，可用第二个位置参数指定上次成功站点的 coverage.json。空库只做构建和浏览器测试。
+个股页对照收盘价和各模型的三情景区间。选择模型查看参数、公式、敏感性及独立实算历史。切换只影响当前页。候选企业在构建时追加轻量历史，旧自选快照保留。升级后依次执行 `uv run vrt valuate`、`uv run vrt build`。发布检查使用 `uv run python scripts/gate.py site`，可用第二个位置参数指定上次成功站点的 coverage.json。空库只做构建和浏览器测试。
 
 ## Linux / macOS
 
@@ -32,7 +32,7 @@ uv run vrt serve
 
 ## 更新成本与历史保留
 
-单独运行 `vrt update --universe` 覆盖全部 39 家启用候选。紧接着运行自选流水线时，在候选命令加 `--exclude-watchlist`，避免重叠 8 家重复采集。按当前配置，两步合计 31 × 9 + 9 × 16 = 423 个逻辑任务，含本地复核数据、共享请求与可跳过的任务。单独运行 `vrt pipeline` 只采集自选股。
+单独运行 `vrt update --universe` 覆盖全部 39 家启用候选。紧接着运行自选流水线时，在候选命令加 `--exclude-watchlist`，避免重叠 8 家重复采集。按当前配置，两步合计 31 × 11 + 9 × 16 = 485 个逻辑任务，含本地复核数据、共享请求与可跳过的任务。单独运行 `vrt pipeline` 只采集自选股。
 
 日常默认增量。先检查公告，按修订期间或新增期间采集，每周复查近期窗口，周内财务指标通常只取最近两期。缺失、过期、正式披露或修订尚未反映时会重查。仅需强制重拉时使用 `--full`。停用时将对应名单的 `enabled` 改为 false，另一份名单仍启用的公司会保留。重建会整体替换托管站点，SQLite 和私有归档不清理，重新启用可继续读取已有记录。历史回测按当时冻结的样本计算。
 
@@ -54,7 +54,7 @@ uv run vrt pipeline --dry-run
 
 update 只采集，valuate 只生成新时点，build 使用已保存的自选快照，并根据本地记录生成其余候选企业的当前档案，export 重建整个静态目录以保留导航。pipeline 串联三步。--full 绕过短期缓存并重新拉取历史窗口，早期缺口优先用独立审计队列。--config 传入含完整 YAML 的目录，--data-dir 和 --site 分别指定数据库目录与专用输出目录。serve 支持 --port。不要将其他文件放入托管输出目录。
 
-在 config/watchlist.yaml 增删公司，enabled 设为 false 即停用。symbol 必须包含交易所。业务类型通过 valuation_models.yaml 的 business_classes 映射至 applicability。首页使用显式 preferred_model 或原 valuation_models 首项，不自动替换不可用的默认模型。银行使用最新年化 ROE 与近期年度水平，其他企业优先使用有效次年机构预测。结构变化会暂停历史外推。调整参数后重新 valuate 和 build。自选股、假设、公告和行情是静态站公开内容，切勿在配置内放入账户或私人笔记。
+在 config/watchlist.yaml 增删公司，enabled 设为 false 即停用。symbol 必须包含交易所。业务类型通过 valuation_models.yaml 的 business_classes 映射至 recommendations，行业只影响推荐及替代顺序。首页使用显式 preferred_model 或原 valuation_models 首项，不可用或未指定时按配置顺序、行业建议优先、同组按模型名顺序选用成功结果并标注替代。PE-TTM 独立计算，未明确指定时最后回退。银行使用最新年化 ROE 与近期年度水平，其他企业优先使用有效次年机构预测。结构变化会暂停历史外推。调整参数后重新 valuate 和 build。自选股、假设、公告和行情是静态站公开内容，切勿在配置内放入账户或私人笔记。
 
 ## 验证
 
@@ -121,3 +121,9 @@ uv run python -m vrt.audit --symbol SSE:600566 --dataset cash_details --budget 1
 最后一行在确有缺口且已到复查日期时会实际请求。先核对授权私有历史，使用同一条命令传入 `--archive-db` 可跳过远端有额外版本的模块。每次执行重读本地记录和尝试，无需从头重跑。预算包含 HTTP 重试。计划限定股票、模块和日期，记录按完整报表版本保存。原有 `vrt backfill` 仍用于历史估值。审计和队列保存在私有 data 目录，避免上传到公开仓库。
 
 `config/providers.yaml` 的 parallel_fetch 控制并行度，`vrt update --serial` 或 `vrt pipeline --serial` 可临时串行。详见[实测和逐股缺口](docs/RELIABILITY.md)、[来源限制](docs/DATA_SOURCES.md)、[恢复流程](docs/DEPLOYMENT.md)。
+
+## 独立估值与披露目录
+
+[逐股验收与字段覆盖](docs/field_audit/README.md) 包含补采范围、缺失原因、原文抽查、测试及独立副本重放方法。个股页可切换参考模型并查看公式、敏感性与实算历史。逐期字段、财报和公告分别位于每个股票目录的 fields.html、filings.html 和 announcements.html。
+
+日常工作流使用 `python -m scripts.notice_index --sync data 240` 续取历史公告，时间参数限制当轮补采时长。再用 `python -m scripts.report_index data` 更新巨潮定期披露，日常行情流程按披露日增量刷新公告。抓取进度保存在数据库，发布仍为静态文件。

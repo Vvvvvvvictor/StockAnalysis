@@ -38,11 +38,11 @@ def test_workflow_pool(monkeypatch, capsys):
         return {(s, k) for s in symbols for k in keys}
 
     all_candidates = tasks("update", "--universe")
-    assert len(all_candidates) == 39 * 9
+    assert len(all_candidates) == 39 * 11
     for flags in ([], ["--full"]):
         first = tasks("update", "--universe", "--exclude-watchlist", *flags)
         second = tasks("pipeline", *flags)
-        assert len(first) == 31 * 9
+        assert len(first) == 31 * 11
         assert first.isdisjoint(second)
         assert first | second == all_candidates | {
             (s, k) for s in watch for k in cfg["providers"]["datasets"]

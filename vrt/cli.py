@@ -16,7 +16,9 @@ def main():
     parser.add_argument("--site", type=Path, default=ROOT / "site")
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument("--verbose", action="store_true")
-    parser.add_argument("--serial", action="store_true", help="按供应商串行执行网络任务")
+    parser.add_argument(
+        "--serial", action="store_true", help="按供应商串行执行网络任务"
+    )
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--universe", action="store_true")
     parser.add_argument(
@@ -76,7 +78,9 @@ def main():
             not a.universe
             or a.dataset
             or a.valuation_history
-            or k in STATEMENTS | {PRICE, "announcements"}
+            or k
+            in STATEMENTS
+            | {PRICE, "announcements", "historical_valuation", "dividends"}
         )
         and (not a.quotes_only or k == PRICE)
         and (not a.financials or k != PRICE)

@@ -1,0 +1,5 @@
+<details id="terms" open><summary>术语与计算公式</summary>
+<small>当前主题优先，展开查看含义、公式及口径</small>
+<div id="definitions">{% for abbr,cn,en,meaning,formula,unit,basis in terms %}
+<details data-term="{{abbr}}"><summary>{{cn}}（{{abbr}}）</summary><small>{{en}}</small><p>{{meaning}}</p><div class="equation">{{formula}}</div><p>单位　{{unit}}<br>口径　{{basis}}</p></details>
+{% endfor %}</div></details>

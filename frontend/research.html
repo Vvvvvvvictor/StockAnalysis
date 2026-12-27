@@ -1,11 +1,12 @@
 <!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{{x.company.name}} · 研究报告</title><link rel="stylesheet" href="../../style.css">
-<main class="report"><a href="./">← VRT</a><h1>{{x.company.name}} · {{x.company.symbol}}</h1>
+<main class="report"><a href="./">← 个股研究</a>　<a href="filings.html">查看全部财报</a>　<a href="announcements.html">查看全部公告</a><h1>{{x.company.name}} · {{x.company.symbol}}</h1>
 <p>{{x.company.industry}} · 收盘 ¥ {{x.market_price.price|f}} · {{x.generated_at}}</p>
 {% for url in x.sources %}<p><a href="{{url}}">{{url}}</a></p>{% endfor %}
 {% from "quarter.html" import latest,multiples %}{{latest(x)}}{{multiples(x.historical_valuation)}}
-{% if x.quality_screen %}{% set grade=x.quality_screen %}<section><h2>质量筛选 · {{grade.status}}</h2>
-<p>版本 {{grade.version}} / {{grade.template}}{% if grade.template=='bank' %} · 银行阈值未校准{% else %} · 完整评分 {{grade.score|f}} · 已核实分 {{grade.points|f}}{% endif %} · 覆盖 {{grade.coverage|f(true)}}</p>
-<p>未通过：{{grade.failed|join(' · ') or '—'}} ｜ 未知：{{grade.unknown|join(' · ') or '—'}} ｜ 预警：{{grade.warnings|join(' · ') or '—'}}</p></section>{% endif %}
+{% if x.quality_screen %}{% set grade=x.quality_screen %}<section><h2>质量筛选 · {{grade.status|zh}}</h2>
+<p>版本 {{grade.version}} / {{grade.template|zh}}{% if grade.template=='bank' %} · 银行阈值未校准{% else %} · 完整评分 {{grade.score|f}} · 已核实分 {{grade.points|f}}{% endif %} · 覆盖 {{grade.coverage|f(true)}}</p>
+<p>未通过：{{grade.failed|join(' · ')|zh or '暂无'}} ｜ 未知：{{grade.unknown|join(' · ')|zh or '暂无'}} ｜ 预警：{{grade.warnings|join(' · ')|zh or '暂无'}}</p></section>{% endif %}
 {% from "filings.html" import annual,bridge %}{{annual(x)}}
 {% for f in x.annual_filings if f.bridge %}{{bridge(f.bridge)}}{% endfor %}
-{% for k,v in x.items() %}<h2>{{k}}</h2><pre>{{v|tojson(indent=2)}}</pre>{% endfor %}</main></html>
+{% for k,v in x.items() %}<details data-key="{{k}}"><summary>高级详情 · {{k|zh}}</summary><pre>{{k}}
+{{v|tojson(indent=2)}}</pre></details>{% endfor %}</main></html>

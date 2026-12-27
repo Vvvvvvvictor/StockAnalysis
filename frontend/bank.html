@@ -1,18 +1,18 @@
 {% macro history(x, groups) %}
-<p>集团口径 · 利润为年内累计，余额取期末。金额为元，大额折算为亿元。百分数按披露展示。空白用「—」表示，未按零计算。</p>
+<p>集团口径 · 利润为年内累计，余额取期末。金额为元，大额折算为亿元。百分数按披露展示。空白保留原因，未按零计算。</p>
 {% for title, fields in groups.items() %}
 <h2>{{title}}</h2>
 <div class="scroll"><table><thead><tr><th>报告期</th><th>指标公告日</th>
 {% for key,(label,source) in fields.items() %}<th>{{label}}{{' %' if key.endswith('_pct')}}</th>{% endfor %}
 </tr></thead><tbody>
 {% for r in x.financial_metrics %}
-<tr><td>{{r.period}}</td><td>{{r.notice|default('—')}}</td>
+<tr><td>{{r.period}}</td><td>{{r.notice|default('指标公告日待核')}}</td>
 {% for key,(label,source) in fields.items() %}
 {% set evidence=r.bank_evidence|default({}) %}
 {% if key in ('rwa','nsfr_pct') and evidence.pillar %}{% set evidence=evidence.pillar %}{% set page=evidence.pages.consolidated.get(key) %}{% else %}
 {% set page=evidence.get('pages',{}).get(key) %}{% endif %}
 {% set value=r.get('bank',{}).get(key) %}
-<td data-field="{{key}}" data-period="{{r.period}}" title="{{source or '见口径说明'}}">{% if page %}<a href="{{evidence.url}}#page={{page}}" title="{{evidence.published}} · 第 {{page}} 页">{{value|f}}</a>{% elif value!=none %}{{value|f}}{% else %}{{r.get('bank_na',{}).get(key,'—')}}{% endif %}</td>
+<td data-field="{{key}}" data-period="{{r.period}}" title="{{'东方财富财务指标或报表' if source else '监管及财报复核'}}">{% if page %}<a href="{{evidence.url}}#page={{page}}" title="{{evidence.published}} · 第 {{page}} 页">{{value|f}}</a>{% elif value!=none %}{{value|f}}{% else %}{{r.get('bank_na',{}).get(key,'东财该项为空' if source else '监管披露待核')}}{% endif %}</td>
 {% endfor %}</tr>
 {% endfor %}</tbody></table></div>
 {% endfor %}

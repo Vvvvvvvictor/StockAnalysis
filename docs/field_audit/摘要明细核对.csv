@@ -1,0 +1,17 @@
+﻿模块,字段,对照,次数
+balance_sheets,ACCOUNTS_RECE,相同,1521
+balance_sheets,INVENTORY,相同,1368
+balance_sheets,MONETARYFUNDS,相同,1529
+balance_sheets,TOTAL_ASSETS,相同,1572
+balance_sheets,TOTAL_EQUITY,相同,1569
+balance_sheets,TOTAL_LIABILITIES,相同,1572
+cash_flow_statements,CONSTRUCT_LONG_ASSET,相同,1579
+cash_flow_statements,NETCASH_FINANCE,相同,1552
+cash_flow_statements,NETCASH_INVEST,相同,1579
+cash_flow_statements,NETCASH_OPERATE,相同,1581
+income_statements,DEDUCT_PARENT_NETPROFIT,相同,1574
+income_statements,INCOME_TAX,相同,1579
+income_statements,OPERATE_PROFIT,相同,1581
+income_statements,PARENT_NETPROFIT,相同,1581
+income_statements,TOTAL_OPERATE_INCOME,相同,1541
+income_statements,TOTAL_PROFIT,相同,1581

@@ -1,0 +1,16 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{x.company.name}} · {{title}}</title><link rel="stylesheet" href="../../style.css"><script defer src="../../archive.js"></script></head>
+<body><header><a href="./">← {{x.company.name}}</a><a href="filings.html">财报目录</a><a href="announcements.html">公告目录</a><button id="theme">◐ 主题</button></header>
+<main class="archive"><small>{{x.company.symbol}} · {{x.company.industry}}</small><h1>{{title}}</h1>
+<p>已收录 {{entries|length}} 条{% if entries %}，披露日期 {{entries[-1].date[:10]}} 至 {{entries[0].date[:10]}}{% endif %}。{% if listed %}上市日 {{listed}}。{% endif %}仅代表已取得的索引，早期披露、来源更新或分页中断可能造成缺口。收录不代表完成财务复核。</p>
+<div class="archive-filters">
+<label>{{'报告年份' if filings else '披露年份'}} <select id="year"><option value="">全部年份</option></select></label>
+<label>类型 <select id="category"><option value="">所有类型</option></select></label>
+<label>披露自 <input type="date" id="from"></label><label>至 <input type="date" id="to"></label>
+<label>标题 <input type="search" id="query" placeholder="输入关键词"></label></div>
+<p><button id="prev">上一页</button>　<span id="count" aria-live="polite"></span>　<button id="next">下一页</button></p>
+<div id="documents" data-filings="{{1 if filings else 0}}">{% for a in entries %}
+<section data-year="{{((a.period if filings else none) or a.date)[:4]}}" data-date="{{a.date[:10]}}" data-category="{{a.category}}">
+<small>{{a.date}}　·　{{a.category}}　·　{{a.version}}　·　报告期 {{a.period or '标题未标明或不涉及'}}　·　{{a.source}}</small>
+<div><a href="{{a.official or a.url}}">{{a.title}} ↗</a>{% if a.official or a.extra %}　<a href="{{a.extra or a.url}}">东方财富详情</a>{% endif %}</div>
+</section>{% else %}<p>尚无可核实的链接，请检查采集记录。</p>{% endfor %}</div></main></body></html>

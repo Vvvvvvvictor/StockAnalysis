@@ -1,0 +1,363 @@
+"""Display names and formula substitutions. Machine keys stay in the snapshot."""
+
+NAMES = {
+    "forward_pe": "预测市盈率",
+    "normalized_pe": "常态盈利市盈率",
+    "historical_pe": "历史市盈率分位",
+    "pe_ttm": "滚动市盈率",
+    "pb_roe": "市净率与净资产收益率",
+    "ddm": "股利折现",
+    "dividend_reference": "历史除息参考",
+    "fcff": "企业自由现金流折现",
+    "fcfe": "股权自由现金流折现",
+    "sotp": "分部加总",
+    "rim": "剩余收益",
+    "REFERENCE_ONLY": "仅供参考",
+    "STRUCTURAL_CHANGE": "经营结构变化",
+    "FIELD_MISSING": "来源字段不全",
+    "INSUFFICIENT_DATA": "计算依据不足",
+    "PENDING_REVIEW": "待复核",
+    "FRESH": "时效正常",
+    "STALE": "已过期",
+    "VALID": "校验通过",
+    "INVALID": "校验异常",
+    "FAILED": "请求失败",
+    "SUCCESS": "成功",
+    "MISSING": "无记录",
+    "NOT_APPLICABLE": "不适用",
+    "NOT_REVIEWED": "尚未复核",
+    "UNVERIFIED": "未验证",
+    "VALIDATED": "已验证",
+    "LOW": "低",
+    "NONE": "无",
+    "UNCALIBRATED": "未校准",
+    "REFERENCE": "参考口径",
+    "SIMPLIFIED": "简化口径",
+    "INSUFFICIENT": "证据不足",
+    "CONFLICT": "口径冲突",
+    "FILING_VERIFIED": "财报已核实",
+    "PARTIAL_SUCCESS": "部分成功",
+    "BEAR_CASE": "悲观",
+    "BASE_CASE": "基准",
+    "BULL_CASE": "乐观",
+    "STABLE": "稳定",
+    "NEGATIVE_SHIFT": "负向变化",
+    "POSITIVE_SHIFT": "正向变化",
+    "STATISTICAL_SHIFT": "统计变化",
+    "ACCOUNTING_DISTORTION": "会计事项影响",
+    "NORMAL": "正常",
+    "SPECIAL_CATEGORY": "特殊行业",
+    "UNKNOWN": "待查",
+    "PASS": "通过",
+    "FAIL": "未通过",
+    "NOT_SUPPORTED": "来源暂不支持",
+    "NO_DATA": "未取得记录",
+    "NOT_ATTEMPTED": "未发起采集",
+    "NOT_FETCHED": "未采集",
+    "OK": "正常",
+    "DETECTED": "待核实",
+    "SOURCE_CONFLICT": "来源冲突",
+    "NOT_AVAILABLE": "暂无可用记录",
+    "balance_details": "资产负债明细",
+    "income_details": "利润明细",
+    "cash_details": "现金流明细",
+    "balance_sheets": "资产负债表",
+    "income_statements": "利润表",
+    "cash_flow_statements": "现金流量表",
+    "financial_ratios": "财务指标",
+    "announcements": "公告",
+    "daily_prices": "每日行情",
+    "earnings_forecasts": "盈利预测",
+    "annual_filings": "年报摘录",
+    "quarterly_filings": "季报摘录",
+    "historical_valuation": "历史估值",
+    "industry_metrics": "行业指标",
+    "macro_data": "宏观数据",
+    "dividends": "分红",
+    "datacenter": "东方财富数据中心",
+    "notices": "东方财富公告",
+    "reports": "东方财富研报",
+    "tencent": "腾讯财经",
+    "reviewed": "人工核验",
+    "baostock": "BaoStock",
+    "peTTM": "滚动市盈率",
+    "pbMRQ": "最近季度市净率",
+    "psTTM": "滚动市销率",
+    "pcfNcfTTM": "现金净增加额市现率",
+    "forward_eps": "预测每股收益",
+    "cycle_eps": "基准每股收益",
+    "pe": "市盈率",
+    "roe": "净资产收益率",
+    "ke": "股权成本",
+    "g": "永续增长率",
+    "wacc": "加权资本成本",
+    "growth": "增长率",
+    "revenue_growth": "收入增速",
+    "operating_margin": "营业利润率",
+    "margin": "利润率",
+    "parent_verified": "母公司支付能力复核",
+    "parts": "分部权益",
+    "assets": "其他资产",
+    "debt": "债务",
+    "minority": "少数股东权益",
+    "discount": "折价率",
+    "approval": "审批",
+    "scenarios": "情景参数",
+    "fcff_filings": "企业现金流年报",
+    "capital_ddm": "资本约束股利折现",
+    "bank": "银行",
+    "consumer": "消费",
+    "growth_business": "成长",
+    "utility": "公用事业",
+    "securities": "证券",
+    "industrial": "工业",
+    "holding": "控股",
+    "cyclical": "周期",
+}
+
+
+def substitution(model, case, ratios=()):
+    p = case["inputs"]
+
+    def n(x):
+        return f"{x:,.8f}".rstrip("0").rstrip(".")
+
+    if model in ("forward_pe", "historical_pe", "normalized_pe", "pe_ttm"):
+        eps = case["forward_eps" if model == "forward_pe" else "cycle_eps"]
+        expr = f"{n(eps)} 元/股 × {n(p['pe'])} 倍"
+    elif model == "pb_roe":
+        expr = f"{n(p['bps'])} × ({n(p['roe'])} − {n(p['g'])}) / ({n(p['ke'])} − {n(p['g'])})"
+    elif model == "rim":
+        rate = p["ke"]
+        pv = sum(r["residual"] / (1 + rate) ** r["year"] for r in case["schedule"])
+        terminal = (
+            case["schedule"][-1]["common_equity"]
+            * (p["roe"] - rate)
+            / (rate - p["g"])
+            / (1 + rate) ** 5
+        )
+        shares = p["shares"] if "shares" in p else ratios[0]["TOTAL_SHARE"]
+        expr = f"({n(case['opening_common_equity'])} + {n(pv)} + {n(terminal)}) / {n(shares)}"
+    elif model == "sotp":
+        expr = f"({n(case['parts_value'])} + {n(p['assets'])} − {n(p['debt'])} − {n(p['minority'])}) × (1 − {n(p['discount'])}) / {n(p['shares'])}"
+    else:
+        expr = f"{n(sum(r['pv'] for r in case['schedule']))} + {n(case['pv_terminal'])}"
+        if model == "fcff":
+            expr += (
+                f" + {n(p['non_operating'])} − {n(p['net_debt'])} − {n(p['minority'])}"
+            )
+            if "dividends_payable" in p:
+                expr += " − " + n(p["dividends_payable"])
+        if model in ("fcff", "fcfe"):
+            expr = f"({expr}) / {n(p['shares'])}"
+    return f"{expr} ≈ {case['value']:,.2f} 元/股"
+
+
+NAMES.update(
+    EX_DATE_PASSED_UNVERIFIED="已过除息日，到账待核",
+    NOT_VERIFIED="尚未验证",
+    VALIDATION_PENDING="等待验证",
+    annual="年度",
+    quarter="单季",
+    ttm="滚动十二个月",
+    ytd="年内累计",
+)
+
+NAMES.update(
+    RECEIVED="收到响应",
+    NO_RECORD="无记录",
+    LOCAL="本地复核",
+    derived="派生指标",
+    bridge="现金流桥接",
+    pretax="税前利润",
+    interest_expense="利息费用",
+    cfo_interest_received="经营活动利息收现",
+    payable_dividends="应付股利",
+    debt_investments="债权投资",
+    long_equity="长期股权投资",
+    other_equity="其他权益投资",
+    other_financial="其他金融资产",
+    non_operating="非经营资产",
+    dividends_payable="应付股利",
+    capex="购建支出",
+    cash="现金",
+    cfo="经营现金流",
+    net_debt="净债务",
+    tax="所得税",
+    roic="投入资本回报率",
+    leverage="杠杆",
+    shares="股数",
+    annual_filings="年报摘录",
+    price="价格",
+    currency="货币",
+    metrics="指标",
+    parameter_version="参数版本",
+    model_version="模型版本",
+    Eastmoney="东方财富",
+    eastmoney="东方财富",
+    PENDING="待核",
+    NOT_DUE="未到披露期",
+    PARTIAL="部分覆盖",
+    NO_DATA="无数据",
+    NOT_RUN="尚未运行",
+    CAUTION="审慎参考",
+    UNVALIDATED="未通过验证",
+    UNAVAILABLE="尚不可用",
+    NO_HISTORY="无历史记录",
+    EXCLUDED="已排除",
+    BROKEN="结构中断",
+    NOT_REQUIRED="无需采集",
+    NETWORK_ERROR="网络错误",
+    API_EMPTY="接口返回空响应",
+    SCHEMA_MISMATCH="响应结构异常",
+    SCHEMA_ERROR="字段结构异常",
+    RATE_LIMITED="请求受限",
+    PENDING_APPROVAL="等待审批",
+    SUSPENDED="暂停",
+    HIGH="高",
+    MEDIUM="中",
+    PARTIAL_DATA="数据不全",
+    FY="全年",
+    H1="上半年",
+    Q1="第一季度",
+    Q3="第三季度",
+    TTM="滚动十二个月",
+    YTD="年内累计",
+    INSUFFICIENT_SAMPLE="样本不足",
+    DATA_INSUFFICIENT="数据不足",
+    UNRATED="未评级",
+    NOT_CALIBRATED="未校准",
+    NO_FORECAST="无有效预测",
+    NOT_VALIDATED="未验证",
+    APPROVED="已审核",
+    SKIPPED="已跳过",
+    REJECTED="已退回",
+    NA="不涉及",
+    NOT_FOUND="未找到",
+    NOT_CONFIGURED="未配置",
+    NO_ATTEMPT="从未请求",
+)
+
+NAMES.update(
+    bps="每股净资产",
+    payout="支付率",
+    opening_common_equity="期初普通股权益",
+    total="折现值合计",
+    pv_terminal="终值现值",
+    ROEJQ="加权净资产收益率",
+    LOW_CONFIDENCE="置信度低",
+    NO_SAMPLE="暂无样本",
+    NO_MATCH="未匹配",
+    NOT_READY="暂未就绪",
+    REDUCED="简化口径",
+    HISTORY_INCOMPLETE="历史覆盖不全",
+    NOT_DISCLOSED="披露待核",
+    TrueValue="是",
+    FalseValue="否",
+)
+INPUT_UNITS = {
+    **{
+        key: {
+            "forward_eps" if key == "forward_pe" else "cycle_eps": "元/股",
+            "pe": "倍",
+        }
+        for key in ("forward_pe", "pe_ttm", "historical_pe", "normalized_pe")
+    },
+    "pb_roe": dict(bps="元/股", roe="%", ke="%", g="%"),
+    "rim": dict(
+        opening_common_equity="元", shares="股", ke="%", roe="%", g="%", payout="%"
+    ),
+    "fcff": dict(
+        fcff="元",
+        growth="%",
+        wacc="%",
+        g="%",
+        pv_terminal="元",
+        net_debt="元",
+        non_operating="元",
+        minority="元",
+        dividends_payable="元",
+        shares="股",
+    ),
+    "fcfe": dict(fcfe="元", growth="%", ke="%", g="%", shares="股"),
+    "sotp": dict(assets="元", debt="元", minority="元", discount="%", shares="股"),
+    **{
+        key: {key: "元/股", "growth": "%", "ke": "%", "g": "%", "pv_terminal": "元/股"}
+        for key in ("ddm", "dividend_reference")
+    },
+}
+
+NAMES.update(
+    TEMPORARY_DISRUPTION="短期扰动",
+    BUSINESS_RESTRUCTURE="业务重组",
+    ACCOUNTING_ANOMALY="会计异常",
+    BORDERLINE="临界状态",
+    credit_addback="信用减值调整",
+    quality="质量",
+    general="一般企业",
+    manual_review="人工复核",
+    capex_sales="资本开支占营收比",
+    capex_cfo="资本开支占经营现金流比",
+    discount_rate="贴现率",
+    terminal_growth="永续增长率",
+    gross="毛利率",
+    multiple="估值倍数",
+    goodwill="商誉",
+    positive_quarters="盈利季度数",
+    fcf_years="自由现金流为正的年数",
+    operating_margin_ttm="滚动营业利润率",
+    gross_ttm="滚动毛利率",
+    heavy="重资产",
+    hospital="医疗服务",
+    innovation="创新",
+    broker="券商",
+    financial_version="财务版本",
+    valuation_models="估值模型",
+    forecast_version="预测版本",
+    market_price="市价",
+    annual_filing="年度复核",
+    investment_impairment="投资减值",
+    disposal_gain="处置损益",
+    forecast_candidates="研报候选",
+    valuation_history="实算历史",
+    financial_statements="财务报表",
+    analysis="经营分析",
+    data_quality="数据健康",
+    company="公司",
+    sources="数据来源",
+    warnings="风险提示",
+    valuation_parameters="估值参数",
+    sensitivity_analysis="敏感性分析",
+    financial_metrics="财务指标",
+)
+TASK_NAMES = {
+    "Complete Fundamental Analysis": "完整基本面分析",
+    "Independent Valuation Audit": "独立估值核查",
+    "Bear Case Analysis": "悲观情景分析",
+    "Dividend Sustainability Analysis": "分红可持续性",
+    "Daily Research Update": "每日研究更新",
+    "Custom Research": "自定义研究",
+    "Impairment Audit": "减值核查",
+    "Normalization Review": "正常化盈利复核",
+    "Attribution Review": "盈利归因复核",
+    "Parameter Audit": "参数核查",
+    "Structural Change": "经营结构变化",
+    "Segment Audit": "分部估值核查",
+}
+
+NAMES.update(
+    EXTENSION_MISSING="来源缺少部分扩展字段",
+    OPERATE_PROFIT_quarter="单季营业利润",
+    ASSET_IMPAIRMENT_INCOME_quarter="单季资产减值收益",
+    TOTALOPERATEREVE_quarter_yoy="单季营业总收入同比",
+    net_capital="净资本",
+    perpetual_paid="永续债利息支出",
+    pref_paid="优先股股息",
+    total_assets="总资产",
+    annual_roe_pct="年化净资产收益率",
+    earning_assets="生息资产",
+    leverage_exposure="杠杆率风险暴露",
+    parent_equity="归母权益",
+    prior_perpetual_paid="上年同期永续债利息支出",
+    quarter_profit="单季利润",
+)

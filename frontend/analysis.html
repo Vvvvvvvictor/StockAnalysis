@@ -1,7 +1,11 @@
 {% set a=x.analysis %}
 <article id="analysis">
-<section><h2>经营结构 <small>{{a.regime.status}} {{a.regime.interpretation or ""}}</small></h2>
-<p>{{a.regime.flags|join(' · ') or '暂无额外信号'}}　单季收入同比 {{a.regime.quarter_yoy|f(true)}}　TTM 同比 {{a.regime.ttm_yoy|f(true)}}</p>
+{% if x.forecast_candidates %}<details><summary>东方财富研报 · 次年每股收益候选（待复核）</summary>
+<p>原始研报列表没有逐条说明币种与股本分母。以下为接口原数，单独展示，不覆盖已保存的模型输入。估值所用预测见模型卡。</p>
+<div class="scroll"><table><thead><tr><th>发布日</th><th>机构</th><th>目标年</th><th>次年每股收益</th><th>状态</th></tr></thead><tbody>
+{% for group in x.forecast_candidates %}{% for a in group.forecasts %}<tr><td>{{group.published}}</td><td>{{a.org}}</td><td>{{a.year}}</td><td>{{a.next_eps}}</td><td>{{a.status|zh}}</td></tr>{% endfor %}{% endfor %}</tbody></table></div></details>{% endif %}
+<section><h2>经营结构 <small>{{(a.regime.status)|zh}} {{a.regime.interpretation or ""}}</small></h2>
+<p>{{(a.regime.flags|join(' · ') or '暂无额外信号')|zh}}　单季收入同比 {{a.regime.quarter_yoy|f(true)}}　TTM 同比 {{a.regime.ttm_yoy|f(true)}}</p>
 <details><summary>统计审核信号</summary><pre>{{a.regime.statistics|default({})|tojson(indent=2)}}</pre></details>
 <h3>滚动盈利 · 亿元</h3>
 <p><span class="accent">归母</span>　<span style="color:var(--gold)">扣非</span>　<span style="color:#8a98ff">正常化</span>　无获批调整时正常化线与归母线重叠，持续性仍待核实。</p>
@@ -10,36 +14,36 @@
 <h3>单季度费用率 · %</h3><p><span class="accent">销售</span>　<span style="color:var(--gold)">管理</span>　<span style="color:#8a98ff">研发</span></p><div data-analysis="rates"></div>
 <details><summary>最近八季数据</summary>{{table(x.financial_metrics[:8],[('period','期间'),('reported_earnings_ttm','归母 TTM'),('statutory_adjusted_earnings_ttm','扣非 TTM'),('normalized_operating_earnings_ttm','正常化 TTM'),('TOTALOPERATEREVE_quarter','季收入'),('SALE_EXPENSE_quarter','季销售费用')])}}</details>
 <h3>调整审核</h3>
-{% for e in a.events %}<details><summary>{{e.review_status}} · {{e.affected_asset}} · {{e.accounting_item}} · {{e.pretax_amount|f}}</summary>
+{% for e in a.events %}<details><summary>{{(e.review_status)|zh}} · {{e.affected_asset}} · {{e.accounting_item}} · {{e.pretax_amount|f}}</summary>
 <a href="{{e.source_url}}#page={{e.source_page}}">原文第 {{e.source_page}} 页 ↗</a><p>{{e.justification}}</p><pre>{{e|tojson(indent=2)}}</pre></details>{% else %}<p>暂无登记事件。</p>{% endfor %}
 {% if a.exit.cash_received is defined %}<p>数禾已退出，截至 {{a.exit.period}} 收款 {{a.exit.cash_received|f}}，应收 {{a.exit.receivable|f}}，不重复加回现金或投资资产。前三季度扣租赁付款后 CFO {{a.exit.ytd_lease_adjusted_cfo|f}}。2025 年扣除融资分类租赁本息后 CFO {{a.exit.lease_adjusted_cfo|f}}，再扣资本开支后 {{a.exit.lease_adjusted_fcf|f}}。假设减值及权益法收益税效为零，扣非调回减值再移除数禾收益为 {{a.exit.zero_tax_sensitivity|f}}，仅作敏感性测算。最新累计扣非同比 {{x.latest_quarter.KCFJCXSYJLR_yoy|f(true)}}。</p>{% endif %}
 </section>
 <section><h2>同比归因 <small>正值提高本期结果 · 负值降低</small></h2>
-{% for mode,r in a.attribution.items() %}<details {{'open' if loop.first}}><summary>{{mode}} · {{r.period}} 对 {{r.prior}}</summary>
+{% for mode,r in a.attribution.items() %}<details {{'open' if loop.first}}><summary>{{(mode)|zh}} · {{r.period}} 对 {{r.prior}}</summary>
 <p>毛利率变动 {{r.gross_margin_change|f(true)}}，已体现在收入与成本贡献中。</p>
 {% for k,title in [('profit','归母净利润'),('direct','经营现金流 · 直接法'),('indirect','经营现金流 · 间接法'),('cash','现金及等价物净增加额')] %}
 {% set b=r[k] %}<h3>{{title}}</h3>
 {% if b.parts %}<div class="waterfall">
-{% for label,left,width,v in waterfall(b) %}<div><span>{{label}}</span><i><b style="left:{{left}}%;width:{{width}}%;background:var(--{{'gold' if v<0 else 'a'}})"></b></i><strong>{{v|f}}</strong></div>{% endfor %}
+{% for label,left,width,v in waterfall(b) %}<div><span>{{label|zh}}</span><i><b style="left:{{left}}%;width:{{width}}%;background:var(--{{'gold' if v<0 else 'a'}})"></b></i><strong>{{v|f}}</strong></div>{% endfor %}
 </div>
-{% if b.missing %}<small>缺少可比值 · {{b.missing|join(' · ')}}</small>{% endif %}
-{% else %}<p>{{b.reason or '缺少可比明细'}}</p>{% endif %}
+{% if b.missing %}<small>缺少可比值 · {{(b.missing|join(' · '))|zh}}</small>{% endif %}
+{% else %}<p>{{(b.reason or '缺少可比明细')|zh}}</p>{% endif %}
 {% endfor %}</details>{% else %}缺少同期报表{% endfor %}</section>
-<section><h2>五年经营预测 <small>未经校准 · {{a.operations.confidence}}</small></h2>
+<section><h2>五年经营预测 <small>未经校准 · {{(a.operations.confidence)|zh}}</small></h2>
 {% if a.operations.cases %}<p>自最新财报起滚动五年。利润为税后经营贡献，维持性支出以总资本开支率近似，现金流未扣全部权益要求。</p>
-{% for name,rows in a.operations.cases.items() %}<details {{'open' if name=='BASE_CASE'}}><summary>{{name}}</summary>
+{% for name,rows in a.operations.cases.items() %}<details {{'open' if name=='BASE_CASE'}}><summary>{{(name)|zh}}</summary>
 {{table(rows,[('year','年'),('revenue','收入'),('OPERATE_COST','成本'),('SALE_EXPENSE','销售'),('MANAGE_EXPENSE','管理'),('RESEARCH_EXPENSE','研发'),('profit','税后经营贡献'),('delta_wc','营运资本增量'),('maintenance_proxy','维持支出代理'),('fcf','FCF 代理')])}}</details>{% endfor %}
 <details><summary>成本参数、最近四季留出误差与恢复假设</summary><pre>{{[a.operations.curves,a.operations.recovery]|tojson(indent=2)}}</pre></details>
-{% else %}{{a.operations.reason}}{% endif %}
+{% else %}{{(a.operations.reason)|zh}}{% endif %}
 {% if a.segment.cases %}<h3>分部账面参考 · {{a.segment.period}}</h3>
 <p>达因药业 {{a.segment.subsidiary_equity|f}} × {{ "%.2f"|format(a.segment.stake*100) }}% ＋ 母公司其余净资产 {{a.segment.parent_other|f}}，折合 {{a.segment.book_sotp|f}} 元/股。分红上限依赖分部收入占比及假定支付率，未核实可分配额。</p>
-{% for name,rows in a.segment.cases.items() %}<details><summary>{{name}} · 现金上划</summary>{{table(rows,[('year','年'),('subsidiary_profit_proxy','分部利润代理'),('upstream','上划'),('ordinary_dividend_ceiling','普通股分红上限')])}}</details>{% endfor %}{% else %}{{a.segment.reason}}{% endif %}
+{% for name,rows in a.segment.cases.items() %}<details><summary>{{(name)|zh}} · 现金上划</summary>{{table(rows,[('year','年'),('subsidiary_profit_proxy','分部利润代理'),('upstream','上划'),('ordinary_dividend_ceiling','普通股分红上限')])}}</details>{% endfor %}{% else %}{{(a.segment.reason)|zh}}{% endif %}
 {% if a.bank.cases %}<h3>银行模型 · 参考元/股</h3><p>剩余收益与股息模型使用相同资本约束和终值假设。前三季度普通股利润 {{a.bank.cases.BASE_CASE.ytd_common_profit|f}}。</p>
-{% for name,b in a.bank.cases.items() %}<details {{'open' if name=='BASE_CASE'}}><summary>{{name}}</summary>
+{% for name,b in a.bank.cases.items() %}<details {{'open' if name=='BASE_CASE'}}><summary>{{(name)|zh}}</summary>
 {{table([b],[('old_pb','旧十年 ROE'),('latest_pb','最新 ROE'),('normalized_pb','长期 ROE'),('rim','剩余收益'),('capital_ddm','约束 DDM')])}}
 {{table(b.schedule,[('year','年'),('earning_assets','生息资产'),('nii','净利息'),('fees','手续费'),('credit_loss','信用成本额'),('rwa','风险加权资产'),('cet1_ratio','CET1 比率'),('profit','普通股利润'),('dividend','分红')])}}</details>{% endfor %}
-{% else %}{{a.bank.reason}}{% endif %}</section>
+{% else %}{{(a.bank.reason)|zh}}{% endif %}</section>
 <section><h2>行业与公司参数 <small>参考情景，暂无正式估值</small></h2>
-{% for k,p in a.parameters.items() %}<details><summary>{{k}} · {{p.value|f(k not in ['pe','pb'])}} · {{p.validation_status}} · {{p.estimation_method}}</summary><pre>{{p|tojson(indent=2)}}</pre></details>{% endfor %}
-<h3>样本外验证 · {{a.validation.status}}</h3><p>{{a.validation.reason}}</p>{% if a.validation.n %}<pre>{{a.validation|tojson(indent=2)}}</pre>{% endif %}</section>
+{% for k,p in a.parameters.items() %}<details><summary>{{(k)|zh}} · {{p.value|f(k not in ['pe','pb'])}} · {{(p.validation_status)|zh}} · {{(p.estimation_method)|zh}}</summary><pre>{{p|tojson(indent=2)}}</pre></details>{% endfor %}
+<h3>样本外验证 · {{(a.validation.status)|zh}}</h3><p>{{(a.validation.reason)|zh}}</p>{% if a.validation.n %}<details><summary>高级详情 · 验证数据</summary><pre>{{a.validation|tojson(indent=2)}}</pre></details>{% endif %}</section>
 </article>

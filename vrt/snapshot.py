@@ -73,16 +73,53 @@ def model_rows(models):
     return result
 
 
+def repair_history(h, preferred, previous):
+    # 8bbda3d compact summaries omitted preferences. Early summaries also omitted grades.
+    fields = ("bear_value", "base_value", "bull_value", "margin_of_safety")
+    saved = {
+        m: row
+        for m, row in h["models"].items()
+        if row.get("grade") in (None, "C")
+        and row["model_status"] == "REFERENCE_ONLY"
+        and all(row.get(k) is not None for k in fields)
+    }
+    if not saved:
+        return
+    # 3.2 candidates all used forward_pe first (also first alphabetically
+    # for the unassigned broker). Never consult today's company configuration.
+    if h.get("compact") and "forward_pe" in saved:
+        preferred = "forward_pe"
+    model = (
+        preferred
+        if preferred in saved
+        else min(saved, key=lambda m: (m == "pe_ttm", m))
+    )
+    h.update({k: saved[model][k] for k in fields})
+    h.update(
+        model=model,
+        grade=saved[model].get("grade"),
+        rank_eligible=False,
+        valuation_status="REFERENCE_ONLY",
+        repair_source=h["data_snapshot_id"],
+    )
+    if (
+        previous
+        and previous.get("model") == model
+        and previous.get("base_value") is not None
+    ):
+        h["delta_base_value"] = h["base_value"] - previous["base_value"]
+
+
 def history(db, s, at):
     # Extract only cases present in frozen snapshots, never rerun a historical model.
     result = []
-    for raw, legacy, _ in db.execute(
+    for raw, legacy, preferred, _ in db.execute(
         """
         select json_extract(snapshot,'$.valuation_history[0]') as h,
         case when json_type(snapshot,'$.valuation_history[0].models') is null
-             then json_extract(snapshot,'$.valuation_models') end, at
+             then json_extract(snapshot,'$.valuation_models') end, json_extract(snapshot,'$.preferred_model'), at
         from valuation_results where symbol=? and at<=?
-        union all select summary,null,at from candidate_history where symbol=? and at<=?
+        union all select summary,null,null,at from candidate_history where symbol=? and at<=?
         order by at""",
         (s, at, s, at),
     ):
@@ -92,6 +129,12 @@ def history(db, s, at):
         h.setdefault("valuation_date", h["date"][:10])
         h.setdefault("input_snapshot_id", h["data_snapshot_id"])
         h.setdefault("financial_data_version", h.get("financial_version"))
+        if (
+            h.get("model_version") == "3.2"
+            and not h.get("model")
+            and "rank_eligible" not in h
+        ):
+            repair_history(h, preferred, result[-1] if result else None)
         result.append(h)
     return result
 
@@ -105,7 +148,22 @@ def load(db, s, id=None):
         raise ValueError("run vrt valuate for " + s)
     x = json.loads(row[0])
     check(x)
+    if id is not None:
+        return x
     x["valuation_history"] = history(db, s, x["generated_at"])
+    h = x["valuation_history"][-1]
+    if x.get("model_version") == "3.2" and "rank_eligible" not in x:
+        # Derived view only. Keep the original file and its checksum addressable.
+        x.update(selection(x["company"], x["valuation_models"]))
+        x["valuation_scenarios"] = (
+            x["valuation_models"][x["primary"]]["cases"] if x["primary"] else {}
+        )
+        h.update(grade=x["grade"], rank_eligible=x["rank_eligible"])
+        h["source_snapshot_id"] = x["snapshot_id"]
+        x["source_snapshot_id"] = x.pop("snapshot_id")
+        h["data_snapshot_id"] = x["snapshot_id"] = digest(
+            {k: v for k, v in x.items() if k != "valuation_history"}
+        )
     return x
 
 
@@ -365,7 +423,6 @@ def snapshot(db, cfg, s, validation=None, at=None):
         models, conf.get("validation", {}).get(s, {}), parameter_version, at, research
     )
     choice = selection(c, models)
-    grade = min((v["grade"] for v in models.values()), default="D")
     primary = choice["primary"]
     cases = models[primary]["cases"] if primary else {}
     for m, v in models.items():
@@ -382,10 +439,12 @@ def snapshot(db, cfg, s, validation=None, at=None):
             v.setdefault("basis", conf["source"])
     x = dict(
         schema_version="1.0",
-        grade=grade,
         generated_at=at,
         company=c,
         market_price=quote,
+        market_cap=quote["price"] * quote["shares"]
+        if quote.get("price") and quote.get("shares")
+        else None,
         financial_statements={
             k: data[k]
             for k in [
@@ -412,6 +471,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
         macro_data=data["macro_data"],
         earnings_forecasts=data["earnings_forecasts"],
         announcements=data["announcements"],
+        forecast_candidates=rows(db, s, "forecast_candidates", at),
         valuation_models=models,
         valuation_parameters=params,
         valuation_scenarios=cases,
@@ -430,13 +490,17 @@ def snapshot(db, cfg, s, validation=None, at=None):
         market_price=quote.get("price"),
         price_date=quote.get("period"),
         model=primary,
+        preferred_model=choice["preferred_model"],
+        fallback_reason=choice["fallback_reason"],
+        grade=choice["grade"],
+        rank_eligible=choice["rank_eligible"],
         model_version=VERSION,
         parameter_version=parameter_version,
         data_snapshot_id=id,
         valuation_status="VALIDATED"
-        if cases
+        if choice["rank_eligible"]
         else "REFERENCE_ONLY"
-        if grade == "C"
+        if cases
         else "INSUFFICIENT_DATA",
         margin_of_safety=cases.get("BASE_CASE", {}).get("mos"),
         kind="observed",
@@ -489,9 +553,15 @@ def snapshot(db, cfg, s, validation=None, at=None):
             for k in ["scenarios", "overrides", "fcff_approval"]
         ):
             h["changes"].append("assumptions")
-        before = previous["valuation_scenarios"].get("BASE_CASE", {}).get("inputs", {})
+        before = (
+            previous["valuation_models"]
+            .get(old[-1]["model"], {})
+            .get("cases", {})
+            .get("BASE_CASE", {})
+            .get("inputs", {})
+        )
         after = cases.get("BASE_CASE", {}).get("inputs", {})
-        if before and after and previous["primary"] == primary:
+        if before and after and old[-1]["model"] == primary:
             for field, category in [
                 ("ke", "discount_rate"),
                 ("wacc", "discount_rate"),

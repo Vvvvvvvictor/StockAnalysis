@@ -1,99 +1,174 @@
 {
-  "counts": {
-    "核心齐全": 40,
-    "默认成功": 19,
-    "至少一个成功": 19,
-    "模型槽位": 81,
-    "适用尝试": 55,
-    "成功": 20,
-    "不适用": 26,
-    "数据缺失": 28,
-    "配置错误": 0,
-    "股本冲突": 4,
-    "结构阻断": 11,
-    "尚未复核": 28
-  },
   "core": 1084,
+  "counts": {
+    "C": 37,
+    "D": 3,
+    "不适用": 155,
+    "尚未复核": 63,
+    "成功": 74,
+    "数据缺失": 164,
+    "核心齐全": 40,
+    "模型槽位": 440,
+    "结构阻断": 26,
+    "股本冲突": 0,
+    "至少一个成功": 37,
+    "适用尝试": 285,
+    "配置错误": 0,
+    "默认可算": 36,
+    "默认成功": 0
+  },
   "required": 1084,
   "successful": {
     "SSE:600025": [
       "forward_pe"
     ],
     "SSE:600036": [
-      "pb_roe"
+      "pb_roe",
+      "rim"
     ],
-    "SSE:600276": [],
-    "SSE:600406": [],
-    "SSE:600566": [
+    "SSE:600276": [
+      "forward_pe",
+      "normalized_pe"
+    ],
+    "SSE:600406": [
       "forward_pe"
+    ],
+    "SSE:600566": [
+      "forward_pe",
+      "normalized_pe"
     ],
     "SSE:600570": [
+      "forward_pe",
+      "normalized_pe"
+    ],
+    "SSE:600690": [
+      "forward_pe",
+      "normalized_pe"
+    ],
+    "SSE:600750": [
       "forward_pe"
     ],
-    "SSE:600690": [],
-    "SSE:600750": [],
     "SSE:600763": [],
     "SSE:600887": [
-      "forward_pe"
+      "forward_pe",
+      "normalized_pe"
     ],
     "SSE:600900": [
+      "dividend_reference",
       "fcff",
-      "forward_pe"
+      "forward_pe",
+      "historical_pe",
+      "normalized_pe"
     ],
     "SSE:601985": [],
-    "SSE:603195": [],
-    "SSE:603259": [],
-    "SSE:603288": [
+    "SSE:603195": [
       "forward_pe"
     ],
+    "SSE:603259": [
+      "forward_pe",
+      "normalized_pe"
+    ],
+    "SSE:603288": [
+      "forward_pe",
+      "normalized_pe"
+    ],
     "SSE:603444": [
-      "forward_pe"
+      "forward_pe",
+      "normalized_pe"
     ],
     "SSE:603605": [
       "forward_pe"
     ],
     "SSE:605499": [
-      "forward_pe"
+      "forward_pe",
+      "normalized_pe"
     ],
-    "SSE:688111": [],
+    "SSE:688111": [
+      "forward_pe",
+      "historical_pe",
+      "normalized_pe"
+    ],
     "SZSE:000333": [
       "forward_pe"
     ],
     "SZSE:000538": [
-      "forward_pe"
+      "forward_pe",
+      "normalized_pe"
     ],
-    "SZSE:000682": [],
+    "SZSE:000682": [
+      "forward_pe",
+      "normalized_pe"
+    ],
     "SZSE:000915": [],
     "SZSE:000963": [
-      "forward_pe"
+      "forward_pe",
+      "normalized_pe"
     ],
     "SZSE:000999": [
-      "forward_pe"
+      "forward_pe",
+      "historical_pe",
+      "normalized_pe"
     ],
-    "SZSE:002027": [],
-    "SZSE:002028": [],
-    "SZSE:002223": [],
+    "SZSE:002027": [
+      "forward_pe",
+      "normalized_pe"
+    ],
+    "SZSE:002028": [
+      "forward_pe",
+      "normalized_pe"
+    ],
+    "SZSE:002223": [
+      "forward_pe",
+      "normalized_pe"
+    ],
     "SZSE:002555": [
-      "forward_pe"
+      "forward_pe",
+      "normalized_pe"
     ],
     "SZSE:002558": [
-      "forward_pe"
+      "forward_pe",
+      "normalized_pe"
     ],
-    "SZSE:002967": [],
-    "SZSE:300012": [],
+    "SZSE:002967": [
+      "forward_pe",
+      "normalized_pe"
+    ],
+    "SZSE:300012": [
+      "forward_pe",
+      "normalized_pe"
+    ],
     "SZSE:300015": [
-      "forward_pe"
+      "forward_pe",
+      "historical_pe",
+      "normalized_pe"
     ],
     "SZSE:300033": [
+      "forward_pe",
+      "normalized_pe"
+    ],
+    "SZSE:300059": [
+      "forward_pe",
+      "pb_roe"
+    ],
+    "SZSE:300124": [
+      "forward_pe",
+      "normalized_pe"
+    ],
+    "SZSE:300529": [
       "forward_pe"
     ],
-    "SZSE:300059": [],
-    "SZSE:300124": [],
-    "SZSE:300529": [],
     "SZSE:300760": [
-      "forward_pe"
+      "forward_pe",
+      "historical_pe",
+      "normalized_pe"
     ],
-    "SZSE:300832": [],
-    "SZSE:300896": []
+    "SZSE:300832": [
+      "forward_pe",
+      "normalized_pe"
+    ],
+    "SZSE:300896": [
+      "forward_pe",
+      "normalized_pe"
+    ]
   }
 }

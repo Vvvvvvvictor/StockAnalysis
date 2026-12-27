@@ -247,6 +247,7 @@ def pipeline(db, cfg, a, symbols, keys):
         datasets_stale=[],
         provider_errors=[],
         valuation_errors=[],
+        valuation_unranked=[],
         build_status="SKIPPED",
         status="FAILED",
     )
@@ -298,9 +299,11 @@ def pipeline(db, cfg, a, symbols, keys):
             progress("valuation", 0, len(stocks))
             with db:
                 for i, h in enumerate(create_many(db, cfg, stocks), 1):
-                    if not h["model"]:
+                    if h["valuation_status"] == "INSUFFICIENT_DATA":
                         summary["valuation_errors"].append(h["symbol"])
                         errors += 1
+                    elif not h["rank_eligible"]:
+                        summary["valuation_unranked"].append(h["symbol"])
                     progress("valuation", i, len(stocks))
 
         summary["status"] = (
