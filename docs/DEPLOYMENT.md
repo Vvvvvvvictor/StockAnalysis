@@ -11,8 +11,8 @@
 
 ## CI 与发布依赖
 
-- 源码 push 和 PR 运行 Ubuntu CI，macOS 兼容性由独立工作流报告，二者调用同一套测试。纯静态产物分支 vrt-site 的 push 不跑源码 CI。Pages 不监听 push，仅在定时或手动触发时执行 verify → build → deploy。macOS 无需分配到机器即可发布。
-- verify 在 Ubuntu 上用只读 Actions 权限查询 ci.yml 最新一次同仓库、分支、SHA 的 push。正在运行时最多查询 9 次，间隔 15 秒。只有确认成功才复用，记录链接到摘要。无结果、查询请求失败、取消、失败或等候到期均在当前提交运行完整测试。无论是否复用，正式站点仍通过数据门和 Playwright 后才能上传。
+- 源码 push 和 PR 运行 Ubuntu CI，macOS 兼容性由独立工作流报告，二者调用同一套测试。纯静态产物分支 vrt-site 的 push 不跑源码 CI。Pages 不监听 push，仅在定时或手动触发时执行 build → deploy。macOS 无需分配到机器即可发布。
+- Pages 仅安装运行依赖和 Playwright。交易日判断后，build 在恢复私有历史前只读查询 ci.yml 同仓库、分支和 SHA 的最新 push 结果。排队或运行中最多查询 9 次，间隔 15 秒。未确认成功则停止发布，先检查独立 CI 后再重试 Pages。Pages 不执行源码测试或空库构建。正式站点仍须通过 scripts/gate.py 和 scripts/check_site.py 的浏览器检查后才能上传。
 - 公告和财报分别在 240 秒和 180 秒预算耗尽后停止请求新页，步骤硬上限为 6 和 4 分钟。已提交页与游标一起归档，下一次全池更新续抓。步骤硬超时会使构建失败。构建默认上限 90 分钟，若设置了 VRT_BUILD_MINUTES，请为恢复、索引、采集、保存、浏览器和上传留足时间。
 
 ## 自有主机

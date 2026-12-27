@@ -62,12 +62,12 @@ update 只采集，valuate 只生成新时点，build 使用已保存的自选�
 uv sync --locked --extra llm
 uv run --locked --extra llm python -m pytest -q
 uv run playwright install chromium --only-shell
-uv run python tests/browser.py site
+uv run python scripts/check_site.py site
 # 真实数据最小检查，会发起网络请求
 uv run vrt pipeline --symbol SSE:600036 --full --data-dir /tmp/vrt-check/data --site /tmp/vrt-check/site
 ```
 
-真实三股完整财务可运行 `uv run python tests/browser.py site --live` 强制检查图表。常规 CI 使用离线输入和模拟 API。Linux 需有 Chromium 系统运行库。LLM 默认为关闭，手动提示词无需安装插件依赖。
+真实三股完整财务可运行 `uv run python scripts/check_site.py site --live` 强制检查图表。常规 CI 使用离线输入和模拟 API。Linux 需有 Chromium 系统运行库。LLM 默认为关闭，手动提示词无需安装插件依赖。
 
 ## 指南
 

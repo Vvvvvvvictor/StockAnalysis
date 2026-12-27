@@ -20,13 +20,10 @@ concurrency:
   group: vrt-pages
   cancel-in-progress: false
 jobs:
-  verify:
+  build:
     permissions:
       actions: read
       contents: read
-    uses: ./.github/workflows/ci.yml
-  build:
-    needs: verify
     timeout-minutes: ${{ fromJSON(vars.VRT_BUILD_MINUTES || '90') }}
     if: github.ref_name == github.event.repository.default_branch && vars.VRT_PUBLISH == 'yes' && vars.VRT_DATA_RIGHTS == 'confirmed'
     runs-on: ${{ vars.VRT_RUNNER || 'ubuntu-latest' }}
@@ -43,19 +40,27 @@ jobs:
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: '3.11'
-      - run: uv sync --locked
+      - name: Install Pages dependencies
+        run: |
+          uv sync --locked --no-dev --group pages
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
       - name: Check scheduled trading day
         id: calendar
         env:
           SCHEDULE: ${{ github.event.schedule }}
-        run: uv run python -m vrt.pages
+        run: python -m vrt.pages
+      - name: Require successful push CI for this revision
+        if: steps.calendar.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/check_push_ci.sh
       - if: steps.calendar.outputs.publish == 'true' && !inputs.local
         env:
           GH_TOKEN: ${{ secrets.VRT_DATA_TOKEN }}
           DATA_REPO: ${{ vars.VRT_DATA_REPO }}
         run: |
-          test -n "$DATA_REPO"
-          test "$(gh api "repos/$DATA_REPO" --jq .private)" = true
+          [[ -n "$DATA_REPO" ]]
+          [[ "$(gh api "repos/$DATA_REPO" --jq .private)" == true ]]
       - name: Private archive checkout
         uses: actions/checkout@v6
         timeout-minutes: 5
@@ -69,17 +74,17 @@ jobs:
         timeout-minutes: ${{ fromJSON(vars.VRT_RESTORE_MINUTES || '10') }}
         if: steps.calendar.outputs.publish == 'true' && !inputs.local
         run: |
-          uv run vrt init
-          uv run python scripts/archive.py restore data/vrt.sqlite history
-          uv run python -m vrt.audit
+          vrt init
+          python scripts/archive.py restore data/vrt.sqlite history
+          python -m vrt.audit
       - name: Resume notice index
         timeout-minutes: 6
         if: steps.calendar.outputs.publish == 'true' && !inputs.local && !inputs.symbol
-        run: uv run python -m scripts.notice_index --sync data 240
+        run: python -m scripts.notice_index --sync data 240
       - name: Resume report index
         timeout-minutes: 4
         if: steps.calendar.outputs.publish == 'true' && !inputs.local && !inputs.symbol
-        run: uv run python -m scripts.report_index data 180
+        run: python -m scripts.report_index data 180
       - name: Fetch and build
         timeout-minutes: ${{ fromJSON(vars.VRT_FETCH_MINUTES || '35') }}
         if: steps.calendar.outputs.publish == 'true' && !inputs.local
@@ -91,9 +96,9 @@ jobs:
           if [ -n "$SYMBOL" ]; then args+=(--symbol "$SYMBOL"); fi
           if [ "$FULL" = true ]; then args+=(--full); fi
           if [ -z "$SYMBOL" ]; then
-            uv run vrt update --universe --exclude-watchlist "${args[@]}"
+            vrt update --universe --exclude-watchlist "${args[@]}"
           fi
-          uv run vrt pipeline "${args[@]}"
+          vrt pipeline "${args[@]}"
       - name: Save committed history and push privately
         if: always() && steps.restored.outcome == 'success'
         timeout-minutes: ${{ fromJSON(vars.VRT_SAVE_MINUTES || '10') }}
@@ -101,7 +106,7 @@ jobs:
           VRT_CHECKPOINT_BATCHES: ${{ vars.VRT_CHECKPOINT_BATCHES }}
           VRT_CHECKPOINT_BYTES: ${{ vars.VRT_CHECKPOINT_BYTES }}
         run: |
-          time uv run python scripts/archive.py save data/vrt.sqlite history
+          time python scripts/archive.py save data/vrt.sqlite history
           git -C history config user.name vrt-actions
           git -C history config user.email vrt-actions@users.noreply.github.com
           git -C history add 'batch-*.json.gz' manifest.json
@@ -138,9 +143,9 @@ jobs:
             404) previous=docs/deployment.json ;;
             *) echo "Previous coverage unavailable ($code)" >&2; exit 1 ;;
           esac
-          uv run python scripts/gate.py site "$previous"
-          uv run playwright install chromium --only-shell
-          time uv run python tests/browser.py site
+          python scripts/gate.py site "$previous"
+          playwright install chromium --only-shell
+          time python scripts/check_site.py site
       - id: artifact
         if: steps.calendar.outputs.publish == 'true'
         run: echo "name=github-pages-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"

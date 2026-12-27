@@ -36,9 +36,10 @@ def test_ubuntu_only_deployment_chain():
     workflows = ROOT / ".github/workflows"
     jobs = workflow["jobs"]
     assert jobs["deploy"]["needs"] == "build"
-    assert jobs["build"]["needs"] == "verify"
-    assert jobs["verify"]["uses"] == "./.github/workflows/ci.yml"
+    assert set(jobs) == {"build", "deploy"}
+    assert jobs["build"]["permissions"]["actions"] == "read"
     ci = yaml.load((workflows / "ci.yml").read_text(), Loader=yaml.BaseLoader)
+    assert set(ci["on"]) == {"push", "pull_request"}
     assert set(ci["jobs"]) == {"core"}
     core = ci["jobs"]["core"]
     assert core["runs-on"] == "ubuntu-latest"
@@ -52,5 +53,12 @@ def test_ubuntu_only_deployment_chain():
     steps = jobs["build"]["steps"]
     gate = next(i for i, step in enumerate(steps) if step.get("id") == "checks")
     assert "scripts/gate.py" in steps[gate]["run"]
-    assert "tests/browser.py" in steps[gate]["run"]
+    assert "scripts/check_site.py" in steps[gate]["run"]
+    assert "playwright install" in steps[gate]["run"]
+    assert "scripts/check_push_ci.sh" in str(
+        steps[: next(i for i, step in enumerate(steps) if step.get("id") == "restored")]
+    )
+    assert "--no-dev --group pages" in str(steps)
+    for token in ("pytest", ".github/actions/test", "tests/", "uv run "):
+        assert token not in str(jobs)
     assert steps[-1]["uses"].startswith("actions/upload-pages-artifact@")

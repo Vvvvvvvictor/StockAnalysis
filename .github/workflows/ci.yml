@@ -3,20 +3,11 @@ on:
   push:
     branches-ignore: [vrt-site]
   pull_request:
-  workflow_call:
 permissions:
   contents: read
-  actions: read
 jobs:
   core:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - name: Look for Ubuntu push CI on the Pages revision
-        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-        id: push
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/check_push_ci.sh
       - uses: ./.github/actions/test
-        if: steps.push.outputs.verified != 'true'

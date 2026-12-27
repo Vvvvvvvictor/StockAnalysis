@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 test "$VRT_DATA_RIGHTS" = confirmed
 uv run vrt pipeline
 uv run python scripts/gate.py site
-uv run python tests/browser.py site
+uv run python scripts/check_site.py site
 work=$(mktemp -d)
 git init -q -b vrt-site "$work"
 git -C "$work" remote add origin "$(git remote get-url origin)"

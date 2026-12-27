@@ -14,4 +14,4 @@ runs:
         uv run vrt valuate
         uv run vrt build
         uv run playwright install chromium --only-shell
-        uv run python tests/browser.py site
+        uv run python scripts/check_site.py site

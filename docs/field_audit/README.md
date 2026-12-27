@@ -49,7 +49,7 @@ gzip -dc data/field_audit/live/vrt.sqlite.gz > "$work/live/vrt.sqlite"
 tar -xzf data/field_audit/evidence.tgz -C "$work"
 python -m scripts.field_audit "$work" data/field_audit/before/site site "$work/results"
 python -m scripts.gate site data/field_audit/before/site/coverage.json
-python tests/browser.py site --live
+python scripts/check_site.py site --live
 python tests/browser_archives.py site "$work/results/浏览器.csv"
 VRT_FROZEN_SITES="$replay" python -m pytest -q
 ```

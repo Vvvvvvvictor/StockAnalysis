@@ -45,5 +45,5 @@ f6d6470 在原模型不可用或未指定时未选用成功的替代方法。8bb
 ```bash
 VRT_FROZEN_SITES="$replay" python -m pytest -q
 python -m scripts.gate "$replay/fixed/site"
-python tests/browser.py "$replay/fixed/site" --live
+python scripts/check_site.py "$replay/fixed/site" --live
 ```

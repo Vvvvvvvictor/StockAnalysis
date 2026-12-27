@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Only a successful push of this revision can replace the local Ubuntu suite.
+# Pages consumes the independent Ubuntu result and never runs the suite.
 set -euo pipefail
 for attempt in {1..9}; do
   if ! runs=$(timeout 15s gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs" \
@@ -13,11 +13,11 @@ for attempt in {1..9}; do
   case "$result" in
     success)
       jq -r '"Verified Ubuntu push CI: " + .workflow_runs[0].html_url' <<< "$runs" >> "$GITHUB_STEP_SUMMARY"
-      echo 'verified=true' >> "$GITHUB_OUTPUT"
       exit 0 ;;
     queued|in_progress|waiting|pending)
       if (( attempt < 9 )); then sleep 15; fi ;;
     *) break ;;
   esac
 done
-echo 'No confirmed Ubuntu push result. Running the full suite here.'
+echo "::error::No successful Ubuntu push CI confirmed for $GITHUB_REF_NAME at $GITHUB_SHA. Check CI before retrying Pages."
+exit 1

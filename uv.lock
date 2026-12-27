@@ -993,6 +993,9 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+pages = [
+    { name = "playwright" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -1014,3 +1017,4 @@ dev = [
     { name = "pytest" },
     { name = "ruff" },
 ]
+pages = [{ name = "playwright" }]
