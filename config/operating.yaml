@@ -58,6 +58,7 @@ ranges:
   payout: [0, 0.5]
   cost_income_pct: [20, 60]
   capital_pct: [8, 20]
+  risk_coverage_pct: [100, 300]
   npl_pct: [0, 3]
   coverage_pct: [100, 400]
   credit_cost_pct: [0, 2]
@@ -65,3 +66,11 @@ ranges:
 heavy_ranges: {roic: [0, 0.15], turnover: [0, 1.5], ebitda_yield: [0, 0.22]}
 evidence: {absolute: 4, industry: 3, history: 2, trend: 1}
 risk_cap: 49
+beta: {ebit_yield: 15, ebitda_yield: 10, fcf_margin: 15, conversion: 10, burden: -10, nwc_ratio: -10, ccc: -10, liquidity: 10, sales_growth: 10}
+broker:
+  价值: {pe_ttm: -1, pb: -1}
+  效率: {roa_pct: 1}
+  现金: {payout: 1}
+  产业链: {cost_income_pct: -1}
+  安全: {risk_coverage_pct: 1}
+  成长: {profit_growth: 2, sales_growth: 3}

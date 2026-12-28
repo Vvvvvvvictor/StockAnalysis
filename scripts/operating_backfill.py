@@ -1,0 +1,146 @@
+"""Incremental CNInfo full reports. Use a private directory next to vrt.sqlite."""
+
+import argparse
+import json
+import sqlite3
+import subprocess
+import time
+from pathlib import Path
+
+import requests
+
+from vrt.completeness import window
+from vrt.disclosures import archive
+from vrt.operating_filings import parse
+from vrt.operating_history import update_history
+from vrt.store import ROOT, atomic, configure, dump, now, rows, save
+
+
+def collect(db, folder, symbol, http, since, cache=None, kind=None):
+    code = symbol.split(":")[1]
+    reports = archive(db, symbol, now())[1]
+    if not since:
+        latest = max(
+            (a["period"] for a in reports if a["period"] and a["period"] <= now()[:10]),
+            default=None,
+        )
+        if not latest:
+            return 0
+        since = window(latest)[-1]
+    existing = {a["period"]: a for a in rows(db, symbol, "operating_filings", now())}
+    changes = {}
+    count = 0
+    for doc in reports:
+        period = doc["period"]
+        if not (
+            period
+            and period >= since
+            and doc["url"].startswith("https://static.cninfo.com.cn/")
+            and doc["url"].lower().endswith(".pdf")
+            and "报告" in doc["title"]
+            and not any(
+                t in doc["title"]
+                for t in (
+                    "摘要",
+                    "英文",
+                    "公告",
+                    "意见",
+                    "说明",
+                    "外文",
+                    "正文",
+                    "已取消",
+                )
+            )
+        ):
+            continue
+        path = folder / code / period / (doc["id"] + ".json")
+        known = existing.get(period, {}).get("reports", {})
+        if path.exists():
+            if doc["id"] not in known:
+                changes.setdefault(period, dict(known))[doc["id"]] = json.loads(
+                    path.read_text()
+                )
+            continue
+        if doc["id"] in known:
+            atomic(path, dump(known[doc["id"]]))
+            continue
+        try:
+            local = cache / (doc["id"] + ".pdf") if cache else None
+            if local and local.exists():
+                blob = local.read_bytes()
+            else:
+                time.sleep(0.5)
+                response = http.get(doc["url"], timeout=20)
+                response.raise_for_status()
+                blob = response.content
+            record = parse(doc, blob)
+            record.update(
+                symbol=symbol, period=period, retrieved=now(), title=doc["title"]
+            )
+            atomic(path, dump(record))
+            changes.setdefault(period, dict(known))[doc["id"]] = record
+            count += 1
+        except (
+            requests.RequestException,
+            ValueError,
+            subprocess.SubprocessError,
+        ) as exc:
+            print(symbol, doc["id"], type(exc).__name__, flush=True)
+    if changes:
+        with db:
+            save(
+                db,
+                symbol,
+                "operating_filings",
+                "cninfo",
+                [
+                    dict(
+                        period=p,
+                        published=max(d["published"] for d in group.values()),
+                        reports=group,
+                    )
+                    for p, group in changes.items()
+                ],
+                now(),
+            )
+    if kind and (changes or existing):
+        update_history(
+            folder,
+            symbol,
+            kind,
+            {p: a["reports"] for p, a in existing.items()} | changes,
+        )
+    return count
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("data", type=Path)
+    parser.add_argument("--since", default=None)
+    parser.add_argument("--cache", type=Path)
+    parser.add_argument("--symbol", action="append")
+    args = parser.parse_args()
+    db = sqlite3.connect(f"file:{args.data}/vrt.sqlite?mode=rw", uri=True)
+    db.row_factory = sqlite3.Row
+    symbols = configure(ROOT / "config")["providers"]["types"]
+    with requests.Session() as http:
+        for s in args.symbol or symbols:
+            if s not in symbols:
+                raise ValueError(s)
+            print(
+                s,
+                collect(
+                    db,
+                    args.data / "operating",
+                    s,
+                    http,
+                    args.since,
+                    args.cache,
+                    symbols[s],
+                ),
+                flush=True,
+            )
+
+
+if __name__ == "__main__":
+    main()

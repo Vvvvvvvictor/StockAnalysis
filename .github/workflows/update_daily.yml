@@ -85,6 +85,12 @@ jobs:
         timeout-minutes: 4
         if: steps.calendar.outputs.publish == 'true' && !inputs.local && !inputs.symbol
         run: python -m scripts.report_index data 180
+      - name: Incremental OP1 filings in private archive
+        if: steps.calendar.outputs.publish == 'true' && !inputs.local
+        run: |
+          command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+          mkdir -p history/operating
+          ln -s "$GITHUB_WORKSPACE/history/operating" data/operating
       - name: Fetch and build
         timeout-minutes: ${{ fromJSON(vars.VRT_FETCH_MINUTES || '35') }}
         if: steps.calendar.outputs.publish == 'true' && !inputs.local
@@ -109,6 +115,7 @@ jobs:
           time python scripts/archive.py save data/vrt.sqlite history
           git -C history config user.name vrt-actions
           git -C history config user.email vrt-actions@users.noreply.github.com
+          if [ -d history/operating ]; then git -C history add operating; fi
           git -C history add 'batch-*.json.gz' manifest.json
           if compgen -G 'history/checkpoint-*.sqlite.gz' > /dev/null; then
             git -C history add 'checkpoint-*.sqlite.gz'

@@ -2,9 +2,9 @@
  const el = key => document.getElementById('op-'+key)
  const read = key => JSON.parse(el(key)?.textContent || 'null')
  const op=read('data'), pool=read('pool').filter(r=>!op || (r.industry===op.industry && (r.kind==='累计')===op.bank))
- const columns={total:'综合',quality:'经营质量',price:'估值吸引力',old:'旧筛选',ebitda_yield:'核心 EBITDA 收益率',ebit_yield:'核心 EBIT 收益率',nopat_yield:'核心 NOPAT 收益率',fcff_yield:'企业自由现金流收益率',roic:'核心 ROIC',net_ratio:'超额净现金率',nwc_ratio:'净营运资本率',ccc:'现金转换天数',coverage:'权重覆盖率'}
+ const columns={total:'正式综合',beta_total:'Beta 参考分',beta_coverage:'Beta 权重覆盖',quality:'经营质量',price:'估值吸引力',old:'旧筛选',ebitda_yield:'核心 EBITDA 收益率',ebit_yield:'核心 EBIT 收益率',nopat_yield:'核心 NOPAT 收益率',fcff_yield:'企业自由现金流收益率',roic:'核心 ROIC',net_ratio:'超额净现金率',nwc_ratio:'净营运资本率',ccc:'现金转换天数',coverage:'权重覆盖率'}
  const profits={ebit:'标准 EBIT',ebitda:'标准 EBITDA',core:'Core EBIT',core_da:'Core EBITDA'}
- const labels={...read('names'),...columns,...profits,NETPROFIT:'合并净利润',interest_cover:'利息保障倍数',da:'损益折旧摊销',operating_da:'核心折旧摊销',subtotal:'收入减成本、销管研及附加税小计',other_cost:'减其他正常经营成本',recurring:'加经常性经营收益',reconstruction:'自上而下重构',gap:'无法解释差额',market:'普通股市值',debt:'＋ 有息负债',minority:'＋ 少数股东权益价值',preferred:'＋ 优先资本',gross:'扣现金前价值',excess:'− 超额现金',nonop:'− 其他非经营资产',ev:'经营性企业价值',traditional:'减货币资金后 EV',basic:'减现金等价物后 EV',net:'基础净现金',excess_net:'超额净现金',cash_gap:'货币资金与等价物差',asset_ratio:'非经营资产率',leverage:'有息负债倍数',net_leverage:'净债务倍数',capital:'投入资本',capital_gap:'资本桥接差额',nopat:'核心税后经营利润',fcf:'简单自由现金流',fcff:'正常化企业自由现金流',fcfe:'正常化股权自由现金流',owner:'所有者收益参考',lease_cash_fcf:'付租赁本息后自由现金流',conversion:'经营现金流 / 合并净利润',burden:'资本开支 / 经营现金流',capex_da:'资本开支 / 折旧摊销',capex_ebitda:'资本开支 / EBITDA',fcf_conversion:'FCF / 核心 EBITDA',fcf_nopat:'FCF / 核心 NOPAT',nwc:'经营净营运资本',nwc_delta:'营运资本同比增量',nwc_growth:'营运资本增量 / 收入增量',ar_ratio:'应收收入比',ap_ratio:'应付成本比',contract_ratio:'合同负债收入比',dso:'应收天数',dio:'存货天数',dpo:'应付天数',incremental:'增量资本回报率',spread:'资本回报率减加权资本成本',tangible_roic:'扣商誉回报率',turnover:'资本周转率',liquidity:'流动比率',sales_growth:'收入同比',core_growth:'核心利润同比',fcf_growth:'自由现金流同比',volatility:'核心利润率波动',cash_pe:'除现金市盈率',owner_yield:'归母所有者收益率',ordinary_roe:'普通股权益回报率',nim_pct:'净息差 %',npl_pct:'不良率 %',roa_pct:'总资产收益率 %',cost_income_pct:'成本收入比 %',coverage_pct:'拨备覆盖率 %',capital_pct:'资本充足率 %',credit_cost_pct:'信用成本 %',payout:'派息率估计',pe_ttm:'滚动市盈率',pb:'市净率',rim_upside:'剩余收益相对溢价',profit_growth:'普通股利润同比'}
+ const labels={broker_profit:"券商归母净利润",broker_roe_pct:"加权 ROE（%）",...read('names'),...columns,...profits,NETPROFIT:'合并净利润',interest_cover:'利息保障倍数',da:'损益折旧摊销',operating_da:'核心折旧摊销',subtotal:'收入减成本、销管研及附加税小计',other_cost:'减其他正常经营成本',recurring:'加经常性经营收益',reconstruction:'自上而下重构',gap:'无法解释差额',market:'普通股市值',debt:'＋ 有息负债',minority:'＋ 少数股东权益价值',preferred:'＋ 优先资本',gross:'扣现金前价值',excess:'− 超额现金',nonop:'− 其他非经营资产',ev:'经营性企业价值',traditional:'减货币资金后 EV',basic:'减现金等价物后 EV',net:'基础净现金',excess_net:'超额净现金',cash_gap:'货币资金与等价物差',asset_ratio:'非经营资产率',leverage:'有息负债倍数',net_leverage:'净债务倍数',capital:'投入资本',capital_gap:'资本桥接差额',nopat:'核心税后经营利润',fcf:'简单自由现金流',fcff:'正常化企业自由现金流',fcfe:'正常化股权自由现金流',owner:'所有者收益参考',lease_cash_fcf:'付租赁本息后自由现金流',conversion:'经营现金流 / 合并净利润',burden:'资本开支 / 经营现金流',capex_da:'资本开支 / 折旧摊销',capex_ebitda:'资本开支 / EBITDA',fcf_conversion:'FCF / 核心 EBITDA',fcf_nopat:'FCF / 核心 NOPAT',nwc:'经营净营运资本',nwc_delta:'营运资本同比增量',nwc_growth:'营运资本增量 / 收入增量',ar_ratio:'应收收入比',ap_ratio:'应付成本比',contract_ratio:'合同负债收入比',dso:'应收天数',dio:'存货天数',dpo:'应付天数',incremental:'增量资本回报率',spread:'资本回报率减加权资本成本',tangible_roic:'扣商誉回报率',turnover:'资本周转率',liquidity:'流动比率',sales_growth:'收入同比',core_growth:'核心利润同比',fcf_growth:'自由现金流同比',volatility:'核心利润率波动',cash_pe:'除现金市盈率',owner_yield:'归母所有者收益率',ordinary_roe:'普通股权益回报率',nim_pct:'净息差 %',npl_pct:'不良率 %',roa_pct:'总资产收益率 %',cost_income_pct:'成本收入比 %',coverage_pct:'拨备覆盖率 %',capital_pct:'资本充足率 %',credit_cost_pct:'信用成本 %',payout:'派息率估计',pe_ttm:'滚动市盈率',pb:'市净率',rim_upside:'剩余收益相对溢价',profit_growth:'普通股利润同比'}
  for(const k of ['ebit','ebitda','nopat','fcff']) labels[k+'_multiple']=k.toUpperCase()+' 核心倍数'
  for(const k of [...Object.keys(profits),'nopat','fcf','owner']) labels[k+'_margin']=labels[k]+' / 收入'
  const fmt=v=>v==null?'—':typeof v==='number'?v.toLocaleString('zh-CN',{maximumFractionDigits:Math.abs(v)>1e4?2:5}):String(v)
@@ -31,7 +31,7 @@
    const wrap=node(el('options'),'label')
    const input=checks[k]=node(wrap,'input')
    input.type='checkbox'
-   input.checked=['total','quality','price','old','coverage','ccc'].includes(k)
+   input.checked=['total','beta_total','beta_coverage','quality','price','old','coverage','ccc'].includes(k)
    wrap.append(label+'　')
    node(el('filter'),'option',label).value=k
  }
@@ -86,6 +86,39 @@
    const box=el('bridge')
    box.replaceChildren()
    if(op.bank){table(box,['金融专用指标','值'],keys.map(k=>[labels[k],r[k]]));return}
+   const b=r.beta
+   node(box,'h3','Beta 参考口径 · 元')
+   const metrics={ebit:'标准 EBIT',da:'现金流折摊',ebitda:'参考 EBITDA',fcf:'基础 FCF',trading:'交易性金融资产'}
+   if(r.kind==='TTM')Object.assign(metrics,{debt:'已列融资负债',net:'基础净现金',traditional:'传统 EV',basic:'基础 EV',nwc:'基础 NWC',ebit_yield:'EBIT / 基础 EV',ebitda_yield:'参考 EBITDA / 基础 EV'})
+   if(r.kind==='TTM'){
+     Object.assign(metrics,{ev_ebit:'基础 EV / EBIT',ev_ebitda:'基础 EV / 参考 EBITDA',interest_cover:'标准利息保障倍数',nopat:'参考税后经营利润',roic:'参考投入资本回报率',turnover:'参考投入资本周转率'})
+     node(box,'p','行情日 '+(op.market_date&&r.market!=null?op.market_date:'无当时行情')+' · 资产负债表 '+r.period+' · 金额单位元')
+     node(box,'small','参考税后经营利润按标准 EBIT ×（1 − 同期所得税费用 / 利润总额）估算。参考投入资本为权益合计减基础净现金，回报率与周转率分别用税后经营利润、收入除以同期首尾平均投入资本。')
+   }
+   const formulas={da:'现金流补充资料互斥折摊项目之和',ebitda:'同期 EBIT + 现金流折摊',ebit:'利润总额 + 费用化利息',interest_cover:'标准 EBIT / 利息费用',net:'现金等价物余额 − 已列融资负债',fcf:'经营净现金 − 资本开支',basic:'市值 + 已列融资负债 + 少数及优先资本 − 现金等价物余额',trading:'期末余额，核对两种接口列名'}
+   const gaps={da:'折摊分项不足或勾稽冲突',ebitda:'同期 EBIT 或折摊不足',ebit:'累计利息或利润勾稽不足',trading:'两列缺失或冲突',roic:'税率或首尾投入资本不全',turnover:'收入或首尾投入资本不全',interest_cover:'利息非正或缺项'}
+   table(box,['指标','数值','财务截止','更新频率','披露日','状态','来源','公式或缺口'],Object.entries(metrics).map(([key,label])=>{
+     const earnings=key.includes('ebitda')?'ebitda':key
+     const p=b[earnings+'_period']||r.period
+     const stock=['trading','debt','net','basic','traditional','nwc'].includes(key)
+     const dates=stock?[p]:Object.keys(b[earnings+'_terms']||r.terms)
+     const pdf=dates.some(t=>Object.values(op.raw[t]?.sources||{}).some(x=>x.startsWith('PDF')&&x.includes('ESTIMATED')))
+     const freq=b.frequency?.[earnings]||(r.kind==='年度'?'年度':'季度')
+     return [label,b[key],b[key]==null?null:p,freq,dates.map(t=>b.disclosed?.[t]||op.raw[t]?.document?.published||op.raw[t]?.published).filter(Boolean).sort().at(-1),b.status[key],pdf?'API + PDF':dates.some(t=>op.raw[t]?.document?.items.some(i=>i.status==='MATCHED'&&(/折旧|摊销/.test(i.label)&&['da','ebitda'].includes(earnings)||i.field==='FE_INTEREST_EXPENSE'&&earnings==='ebit'||i.field==='TRADE_FINASSET_NOTFVTPL'&&key==='trading')))?'API · PDF 核对':'API',b[key]==null?(gaps[key]||'所需现金、资本、行情或收益不全'):formulas[key]||label]
+   }))
+   if(b.matched_ebit!=null)node(box,'p','参考 EBITDA 采用 '+b.ebitda_period+' 同期 EBIT '+fmt(b.matched_ebit))
+   for(const p of new Set([...Object.keys(b.da_terms||{}),...Object.keys(b.ebitda_terms||{})])){
+     const doc=op.raw[p]?.document
+     if(!doc)continue
+     const pages=[...new Set(doc.items.filter(i=>/折旧|摊销/.test(i.label)).map(i=>i.page))]
+     node(box,'a',p+' · '+doc.published+' '+(pages.length?'折摊第 '+pages.join('、')+' 页':'财报原文')+'　').href=doc.url
+   }
+   for(const assumption of b.assumptions)node(box,'p',assumption)
+   if(r.kind==='TTM'){
+     node(box,'small','基础净现金扣已列融资负债。传统 EV 扣货币资金，基础 EV 扣现金及等价物。未列行不代表零。')
+     for(const [title,list] of [['融资未纳入',b.omitted_debt],['营运资本未纳入',b.omitted_nwc]])if(list.length)node(box,'p',title+' · '+list.map(k=>labels[k]||k).join('、'))
+   }
+   node(box,'h3','严格口径')
    table(box,['合并桥接','金额','状态'],['PARENT_NETPROFIT','MINORITY_INTEREST','NETPROFIT','INCOME_TAX','TOTAL_PROFIT','FE_INTEREST_EXPENSE','ebit','da','ebitda','core','subtotal','other_cost','recurring','reconstruction','gap','operating_da','core_da'].map(k=>[labels[k],r[k],r.status[k]]))
    node(box,'p',[...r.issues,'费用化利息、调整范围、损益折旧和现金支配权未经复核时，相关指标保留待核或缺失。'].join(' · '))
    if(!r.status || r.status.core==='UNAVAILABLE')node(box,'p','核心利润缺口 · '+(r.INVEST_INCOME==null?'投资收益不全；':'')+'非经营资产及其损益、一次性项目或合并范围未完成勾稽。')
@@ -96,12 +129,19 @@
      const fold=node(box,'details')
      node(fold,'summary',(w>0?'＋':'−')+p+' 累计 · 最近披露 '+(raw?.published||'缺失'))
      if(!d)continue
+     const doc=raw.document
+     if(doc){
+       node(fold,'a',doc.title+' · '+doc.published+' · '+doc.version).href=doc.url
+       node(fold,'p','PDF SHA-256 '+doc.sha256+' · MATCHED 仅表示与接口金额相符，附注分类待核')
+       table(fold,['页','报表','原科目','元','核对'],doc.items.map(i=>[i.page,i.section,i.label,i.value,i.status]))
+     }
+     for(const [field,source] of Object.entries(raw.sources))node(fold,'p',(labels[field]||field)+' · 参考来源 '+source)
      for(const [field,reason] of Object.entries(rev.confirmed_zero||{}))node(fold,'p',field+' · 确认为零 · '+reason)
      if(rev.combined_ex_rou)node(fold,'p','已入损益的合并折摊（不含使用权资产） '+fmt(rev.da?.combined_ex_rou)+' · 核心 '+fmt(rev.core_da?.combined_ex_rou))
      node(fold,'p',(d.review||'待核')+' '+(rev.evidence||'')+' '+(rev.assumption||''))
      for(const e of d.events)node(fold,'p',[e.report_period,e.accounting_item,e.affected_asset,fmt(e.pretax_amount),e.review_status,e.justification,e.source_url].join(' · '))
      for(const e of d.applied)node(fold,'p',[e.field,e.kind,'损益 '+fmt(e.effect),'调整 '+fmt(-e.effect),e.reason,e.source,e.status].join(' · '))
-     table(fold,['原始科目','字段','金额','来源或缺口','核实损益折摊','其中核心'],Object.keys(d).filter(k=>/^[A-Z_0-9]+$/.test(k)).map(k=>[labels[k],k,d[k],raw.absent.includes(k)?'接口未列':!raw.fields[k]?'未采集':d[k]==null?'空值':raw.fields[k],rev.da?.[k],rev.core_da?.[k]]))
+     table(fold,['原始科目','字段','金额','来源或缺口','核实损益折摊','其中核心'],Object.keys(d).filter(k=>/^[A-Z_0-9]+$/.test(k)).map(k=>[labels[k],k,d[k],raw.absent.includes(k)?'接口未列':!raw.fields[k]?'未采集':d[k]==null?'返回 null':d[k]===0?'明确零值 · '+raw.fields[k]:raw.fields[k],rev.da?.[k],rev.core_da?.[k]]))
    }
    table(box,['经营价值与效率','值'],Object.keys(labels).filter(k=>k in r && !(k in profits) && !/^[A-Z_]+$/.test(k)).map(k=>[labels[k],r[k]]))
  }

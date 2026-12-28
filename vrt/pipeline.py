@@ -282,6 +282,24 @@ def pipeline(db, cfg, a, symbols, keys):
     try:
         with timed(db.seconds, "fetch"):
             fetch_all(db, cfg, a, symbols, keys, summary, clients)
+        if a.cmd in ("pipeline", "update") and set(keys) & STATEMENTS:
+            import requests
+            from scripts.operating_backfill import collect
+
+            targets = set(symbols)
+            if a.cmd == "pipeline" and not a.symbol:
+                targets.update(cfg["candidates"])
+            with requests.Session() as http:
+                for symbol in sorted(targets):
+                    if rows(db, symbol, "report_index", now()):
+                        collect(
+                            db,
+                            a.data_dir / "operating",
+                            symbol,
+                            http,
+                            None,
+                            kind=cfg["providers"]["types"][symbol],
+                        )
         checked = time.monotonic()
         for s in symbols:
             report[s] = {

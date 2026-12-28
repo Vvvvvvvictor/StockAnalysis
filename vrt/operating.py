@@ -5,6 +5,8 @@ import re
 from math import isfinite
 from statistics import median, pstdev
 
+from .operating_beta import EXTRA, align, beta_score, dimensions, merge, reference
+from .operating_filings import evidence
 from .screen import div
 
 DA = ["FA_IR_DEPR", "IA_AMORTIZE", "LPE_AMORTIZE", "USERIGHT_ASSET_AMORTIZE"]
@@ -41,6 +43,19 @@ FLOW = (
         "CONSTRUCT_LONG_ASSET",
     ]
     + DA
+    + [
+        "OILGAS_BIOLOGY_DEPR",
+        "IR_DEPR",
+        "NETCASH_FINANCE",
+        "NETCASH_INVEST",
+        "OPERATE_PROFIT",
+        "RECEIVE_LOAN_CASH",
+        "PAY_DEBT_CASH",
+        "SUBSIDIARY_PAY_DIVIDEND",
+        "OPERATE_RECE_REDUCE",
+        "OPERATE_PAYABLE_ADD",
+        "INVENTORY_REDUCE",
+    ]
     + COST
     + CHECK
 )
@@ -64,10 +79,11 @@ STOCK = [
     "TOTAL_CURRENT_ASSETS",
     "TOTAL_CURRENT_LIAB",
     "TOTAL_EQUITY",
+    "TOTAL_LIABILITIES",
     "GOODWILL",
     "TRADE_FINASSET",
     "LONG_EQUITY_INVEST",
-]
+] + EXTRA
 PROFIT = ["ebit", "ebitda", "core", "core_da"]
 
 
@@ -508,7 +524,7 @@ def history(x, config):
             t["revisions"][dataset] = a.get("revision")
             t["absent"].extend(a.get("absent_fields", []))
             for k in FLOW + STOCK:
-                if k in a:
+                if k in a and (number(a[k]) or not number(t.get(k))):
                     t["fields"][k] = dataset
                     t[k] = a[k] if number(a[k]) else None
     periods = sorted(
@@ -516,6 +532,8 @@ def history(x, config):
         reverse=True,
     )[:40]
     data = {}
+    values = {}
+    folder = config.get("filing_dir")
     reviews = {}
     for p in periods:
         r = reviews[p] = reviewed(
@@ -526,16 +544,21 @@ def history(x, config):
             for e in x["analysis"].get("events", [])
             if e["report_period"][:4] == p[:4] and e["report_period"] <= p
         ]
+        doc = evidence(folder, symbol, p, x["generated_at"], raw[p]) if folder else None
+        values[p] = merge(raw[p], doc)
         d = data[p] = cumulative(raw[p], r, events)
         d["break"] = r.get("structural_break")
         capital(d, r, x["market_cap"] if p == periods[0] else None)
     rows = []
     for p in periods:
         for kind in ["TTM", "单季"] + (["年度"] if p.endswith("12-31") else []):
-            rows.append(period(data, p, kind, reviews[p]))
+            row = period(data, p, kind, reviews[p])
+            row["beta"] = reference(row, values, raw, DA)
+            rows.append(row)
     rolling = {a["period"]: a for a in rows if a["kind"] == "TTM"}
     for p, a in rolling.items():
         prior = rolling.get(shift(p, -4), {})
+        align(a, rolling, prior, raw)
         for field, key in [
             ("TOTAL_OPERATE_INCOME", "sales"),
             ("core", "core"),
@@ -560,7 +583,16 @@ def history(x, config):
 
 def banking(x):
     fin = {}
+    broker = x["company"].get("type") == "broker"
     for row in x["financial_metrics"]:
+        if broker:
+            fin[row["period"]] = {
+                "revenue": row.get("TOTAL_OPERATE_INCOME"),
+                "broker_profit": row.get("PARENT_NETPROFIT"),
+                "broker_roe_pct": row.get("ROEJQ"),
+                "roa_pct": row.get("ZZCJLL"),
+            }
+            continue
         fin[row["period"]] = row.get("bank") or {
             "revenue": row.get("TOTAL_OPERATE_INCOME"),
             "roa_pct": row.get("ZZCJLL"),
@@ -578,6 +610,10 @@ def banking(x):
             b.get("ordinary_profit"),
             div(add(start.get("ordinary_equity"), b.get("ordinary_equity")), 2),
         )
+        if broker:
+            a["profit_growth"] = sub(
+                div(b["broker_profit"], old.get("broker_profit")), 1
+            )
         if not rows:
             for k in ["pe_ttm", "pb"]:
                 v = x["market_price"].get(k)
@@ -680,6 +716,8 @@ def score(item, peers, c):
     bank = item["bank"]
     heavy = item["heavy"]
     groups = c["bank"] if bank else c["metrics"] | (c["heavy_metrics"] if heavy else {})
+    if item.get("broker"):
+        groups = c["broker"]
     limits = c["ranges"] | (c["heavy_ranges"] if heavy else {})
     a = item["latest"]
     past = [
@@ -806,8 +844,10 @@ def analyze(stocks, c):
         out[s] = {
             "symbol": s,
             "name": company["name"],
+            "market_date": (x.get("market_price") or {}).get("period"),
             "industry": company["industry"],
             "bank": bank,
+            "broker": company.get("type") == "broker",
             "heavy": company["industry"] in c["heavy"],
             "rows": rows,
             "latest": next(iter(rows), {}),
@@ -838,4 +878,11 @@ def analyze(stocks, c):
             and t["bank"] == item["bank"]
         ]
         score(item, peers, c)
+        if not item["bank"]:
+            item["standard_scores"] = dimensions(item["latest"], c, item["heavy"])
+        item["beta_score"] = (
+            {"status": "NOT_APPLICABLE", "score": None, "coverage": None}
+            if item["bank"]
+            else beta_score(item["latest"], c, item["risks"])
+        )
     return out

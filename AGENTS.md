@@ -14,21 +14,9 @@ Phase 3 financial changes must preserve raw revisions and publication dates. Use
 
 ### 2. 本地开发与测试
 
-开发过程中可以运行针对性测试。凡涉及程序代码、配置、估值模型、数据处理、依赖、测试或 GitHub Actions 的修改，在 commit 和 push 前必须对待提交和推送的版本完整执行以下命令。使用隔离的工作目录或临时数据库，避免破坏已有真实数据。命令必须与 [CI 测试步骤](.github/actions/test/action.yml) 保持同步。
+本地只运行与改动相关的定向测试、检查 diff，并在隔离副本完成下述适用的真实数据验收。完整 pytest、空库初始化、估值、Build 和 Chromium 集成测试由 GitHub Actions 在 push 后自动执行，见 [CI 测试步骤](.github/actions/test/action.yml)。不要在本地跑全套测试。
 
-```bash
-set -e
-
-uv sync --locked --extra llm
-uv run --locked --extra llm python -m pytest -q
-
-uv run vrt init
-uv run vrt valuate
-uv run vrt build
-
-uv run playwright install chromium --only-shell
-uv run python scripts/check_site.py site
-```
+财报更新必须复用私有 operating 缓存。按公告编号保留原版和修订，核对合并范围、金额单位和披露日。API 空项不得冲掉有效金额。附注候选保留 PENDING_REVIEW，解析失败不得认定未披露。按各输入最近共同完整期间计算 TTM，禁止跨期拼接。新股与历史缺口按 README 的增量流程补采。
 
 ### 3. 真实数据验收
 
@@ -42,7 +30,7 @@ uv run python scripts/check_site.py site
 
 ### 4. Commit 和 Push 的强制前置条件
 
-只有上述适用验证全部通过，才能 commit 和 push。任何必要测试失败后，必须先修复问题，再重新执行完整验证。若环境阻止必要验证，必须明确报告阻断原因，不得宣称验收成功。
+只有上述适用的本地验证全部通过，才能 commit 和 push。任何必要测试失败后，必须先修复问题，再重新执行相关本地验证并检查新 SHA 的完整 CI。若环境阻止必要验证，必须明确报告阻断原因，不得宣称验收成功。
 
 纯文档修改可以免除程序测试，但必须检查 diff。配置文件和 Workflow 修改不属于纯文档修改。
 
@@ -65,7 +53,7 @@ macOS 兼容性测试独立运行。其 Runner 资源问题不得阻塞 Ubuntu �
 
 必须保留 `scripts/check_push_ci.sh`、私有数据库完整性检查、财务数据有效性检查、估值覆盖率检查、Gate、Playwright 和发布后版本验证。
 
-部署失败时，检查最早发生错误的步骤，定位根因，返回本地修复并重新执行完整验证。
+部署失败时，检查最早发生错误的步骤，定位根因，返回本地修复并重新执行相关本地验证并检查新 SHA 的完整 CI。
 
 ### 7. 完成报告
 

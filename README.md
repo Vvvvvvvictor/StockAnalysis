@@ -141,6 +141,28 @@ uv run python -m vrt.audit --symbol SSE:600566 --dataset cash_details --budget 1
 |Core EBIT|标准 EBIT－带符号非经营损益－独立核准的一次性经营损益。收入减成本、销管研、税金附加和其他正常成本后，加经常性经营收益交叉验证。|
 |Core EBITDA|Core EBIT＋保留在核心经营损益内的折旧摊销。已剥离业务的折旧同步剥离。|
 
-资本化租赁负债计入经营性企业价值，费用化租赁利息只加回一次，已入损益的使用权折旧单列核对，短租和低价值租金留在费用。标准利润不参与新评分。缺失值不补零。年度取年报，单季取累计差，TTM 取本年累计加上年全年减上年同期。历史修订回看不作为当时可交易的回测结果。
+资本化租赁负债计入经营性企业价值，费用化租赁利息只加回一次，已入损益的使用权折旧单列核对，短租和低价值租金留在费用。标准利润不参与严格评分。缺失值不补零。年度取年报，单季取累计差，TTM 取本年累计加上年全年减上年同期。历史修订回看不作为当时可交易的回测结果。
 
 [财务指标字典与实库验收](docs/operating/README.md) · [逐股结果](docs/operating/companies.csv) · [评分配置](config/operating.yaml)
+
+### OP1 Beta 补采与复核
+
+安装 Poppler 的 `pdftotext`，在有公告索引和财报的私有数据目录中运行。首次补采默认取最近 40 季的已索引报告，可用 `--since YYYY-MM-DD` 调整起点。日常构建只下载尚未入库的公告编号，保留原披露与修订。原 API 记录、财报候选、人工审核分开存储。
+
+```bash
+uv run python -m scripts.report_index data 180
+uv run python -m scripts.operating_backfill data
+uv run vrt valuate
+uv run vrt build
+uv run python -m scripts.operating_compare previous-site site data/op1-comparison
+```
+
+最后一步需要同一股票池、报告期集合的旧站点。财报 JSON 位于 `data/operating/代码/报告期/公告编号.json`。Pages 构建将该目录链接到私有历史仓库的 operating 目录。备份或迁移时应同时保留 SQLite 和该目录。已有财报字段扩大后，完整刷新三表明细可补齐历史行，增量刷新只处理新期和触发复查的期间。
+
+标准参考分和 Beta 评分使用标准利润及参考倍数。参考 EBITDA 按最近共同完整期计算，折摊损益归属仍待核。参考分不改变默认模型、正式分或排名。详见[覆盖率、原文核对与缺口](docs/operating/beta/README.md)。
+
+### 历史财报维护
+
+`vrt update` 和 `vrt pipeline` 采集三表后自动执行补采。每日工作流先同步公告目录。新增公司应先配置行业和上市时间，运行上述目录同步，随后按自选或候选范围更新。私有库的 records 表以 operating_filings 数据集保存各期公告版本，JSON 丢失可由数据库恢复。不要向公开源码仓库上传原始数据库、归档或 PDF。日常工作只处理新公告编号和未完成下载。已提取的科目若仍有疑义，需按公告 ID 查看原文并复核，不能以空值或模型判断替代。
+
+财报日回放位于 operating/history，按公告日、报告期和编号依次读取当时已披露的 PDF，独立于使用最新修订的历史桥接。比较列不回填过去信号。财报披露、抓取、修订、审核是不同事件。核对记录与复现命令见[多频经营分析验收](docs/operating/history/README.md)。完整测试由 GitHub Actions 在推送后自动运行。

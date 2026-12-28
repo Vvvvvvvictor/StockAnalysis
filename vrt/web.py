@@ -234,12 +234,12 @@ def build(db, cfg, site: Path, current=None):
                     flush=True,
                 )
     candidates = universe(db, cfg)
-    operating = analyze(stocks, cfg["operating"])
+    operating = analyze(stocks, dict(cfg["operating"], filing_dir=db.cache.parent / "operating"))
     summary_keys = (
         "symbol", "name", "industry", "old", "total", "quality", "price", "coverage", "grade"
     )
     summaries = [
-        {**item["latest"], **{k: item[k] for k in summary_keys}}
+        {**item["latest"], "beta_total": item["beta_score"]["score"], "beta_coverage": item["beta_score"]["coverage"], **{k: item[k] for k in summary_keys}}
         for item in operating.values()
     ]
     industries, points = overview(
@@ -275,6 +275,12 @@ def build(db, cfg, site: Path, current=None):
             recent = []
             if x:
                 symbol = x["company"]["symbol"]
+                archive_path = db.cache.parent / "operating" / "history" / (slug(symbol) + ".json")
+                if archive_path.exists():
+                    operating[symbol]["filing_history"] = [
+                        row for row in json.loads(archive_path.read_text())["rows"]
+                        if row["asof"] <= x["generated_at"][:10]
+                    ]
                 (stage / "operating" / (slug(symbol) + ".json")).write_text(dump(operating[symbol]))
                 announcements, filings = archive(db, symbol, x["generated_at"])
                 recent = announcements[:4]
