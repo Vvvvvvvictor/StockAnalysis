@@ -91,7 +91,16 @@ def dependencies(m, company, data, health, config, at, estimates):
     ):
         conflicts.append("财报期间不一致")
     event = config.get("share_events", {}).get(s)
-    bridge = None
+    bridge = quote.get("share_event")
+    if bridge and m == "pb_roe":
+        balance = next(iter(data.get("balance_details", [])), {})
+        equity = balance.get("TOTAL_PARENT_EQUITY")
+        if (
+            not equity
+            or not latest.get("BPS")
+            or abs(latest["BPS"] * bridge["before"] - equity) > 0.02
+        ):
+            conflicts.append("注销前归母权益与每股净资产不符")
     if (
         quote.get("shares")
         and latest.get("TOTAL_SHARE")

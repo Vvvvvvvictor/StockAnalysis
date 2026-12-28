@@ -52,3 +52,13 @@ uv run vrt build
 uv run python -m scripts.operating_compare previous-site site data/audit-op
 uv run python -m scripts.operating_ledger data/operating previous-site site data/audit-op
 ```
+
+## 首次发布拦截与重验
+
+Pages 52374782819 归档 ee30a58 的行情仍按 5,843,973,444 股，财务指标已改列 5,839,484,444 股。海天味业五项估值被股本检查阻止，未发布。[11 月股份月报](https://pdf.dfcfw.com/pdf/H2_AN202612041832389595_1.pdf)核对 A 股 5,559,820,644 和 H 股 284,152,800。[12 月 28 日变动表](https://pdf.dfcfw.com/pdf/H2_AN202612281833237794_1.pdf)第 2 至 6 页注销 15 批共 4,489,000 股，期末 H 股 279,663,800。两个文件摘要保存于 valuation_models.yaml。
+
+仅当披露时间、行情日期、报表股本、接口更新股本及两类股份完全勾稽时，按变动后总股本计算参考每股值。reported_shares 保留原行情分母。PB 路径另核对三季报每股净资产乘原股数与归母权益的差额，按该权益除以变动后股数计算，未重估期后现金与权益。未调整历史原始快照。未放宽 Gate。
+
+首次归档也暴露出旧库只升级最新一期字段的问题。增量采集按最近 40 季逐期检查余额、现金明细缺列。缺列较多时复用整窗批量请求，少量缺列仅按期补采。null 不触发重复升级。
+
+[发布归档逐模型重验](release_models.csv)使用首次 Pages 抓取后保存的实库，另补齐 40 家旧版明细映射。对比前一发布的 440 个状态全相同。两个交易日、两次数据更新间有 53 组模型的情景金额发生变化，含 23 个历史 PE、8 个 Forward PE、7 个 PB、6 个 PE TTM、5 个正常化 PE、2 个分红参考、1 个剩余收益和 1 个 FCFF；不将跨日期差异作为同输入回归。分众 2026H1 参考 EBITDA 与 2026Q3 EBIT 均维持原核对值。

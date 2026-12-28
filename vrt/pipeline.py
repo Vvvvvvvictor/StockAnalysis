@@ -65,6 +65,8 @@ def plan(db, cfg, s, k, scheduled, full):
     info = quality(
         db, s, k, at, cfg["data_quality"], data, kind=cfg["providers"]["types"].get(s)
     )
+    if mapping_gaps(k, data, cfg["providers"]["types"].get(s)):
+        return True
     if k in STATEMENTS and data and info["revision_reviews"]:
         end = max(info["required_period"], info["period"])
         indexed = {r["period"]: r for r in data}
@@ -122,7 +124,11 @@ def tasks(db, cfg, a, symbols, keys, name, p, summary):
                     summary["datasets_cached"] += 1
                     continue
                 job = prepare(db, s, k, refresh)
-                if k in STATEMENTS and not a.full and job[4]:
+                # For legacy mappings use the provider's existing 40-row batch path.
+                upgrade = mapping_gaps(k, job[4], cfg["providers"]["types"].get(s))
+                if len(upgrade) >= 10:
+                    job = (s, k, True, None, *job[4:])
+                elif k in STATEMENTS and not a.full and job[4]:
                     dates = refresh_dates(
                         db, s, k, job[4], now(), cfg["providers"]["types"][s]
                     )
@@ -205,6 +211,18 @@ def fetch_all(db, cfg, a, symbols, keys, summary, clients):
                 advance(futures.pop(future), future.result())
 
 
+def mapping_gaps(k, old, kind):
+    """Upgrade historical statement columns once. Explicit nulls count as mapped."""
+    if not old or kind == "bank" or k not in ("balance_details", "cash_details"):
+        return set()
+    start = window(old[0]["period"])[-1]
+    return {
+        r["period"]
+        for r in old[:40]
+        if r["period"] >= start and not signature(k, r, kind)
+    }
+
+
 def bank_upgrade(k, old):
     fields = set(BANK_FIELDS.get(k, "").split())
     return {r["period"] for r in old[:40] if fields - r.keys()}
@@ -228,7 +246,7 @@ def revision_dates(db, s, k, indexed, at, end, reviews):
 def refresh_dates(db, s, k, old, at, kind):
     indexed = {r["period"]: r for r in old}
     latest = old[0]["period"]
-    dates = bank_upgrade(k, old) if kind == "bank" else set()
+    dates = bank_upgrade(k, old) if kind == "bank" else mapping_gaps(k, old, kind)
     notices = report_events(db, s, at)
     dates.update(e["report_period"] for e in notices if e["report_period"] > latest)
     end = max([due(at), latest, *dates])

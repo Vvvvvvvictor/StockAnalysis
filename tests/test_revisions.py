@@ -94,3 +94,18 @@ def test_legacy_gate_diagnosis():
         ValueError, match="默认可算 1 → 0.*至少一个成功 1 → 0.*X pe_ttm 修订待核"
     ):
         check_coverage(report, prior)
+
+
+def test_historical_mapping_upgrade_only_missing_columns():
+    from vrt.pipeline import mapping_gaps
+
+    for key, field in [
+        ("balance_details", "CONTRACT_ASSET"),
+        ("cash_details", "IR_DEPR"),
+    ]:
+        current = dict.fromkeys(FIELDS[key].split()) | {"period": "2026-09-30"}
+        old = current | {"period": "2026-06-30"}
+        del old[field]
+        assert mapping_gaps(key, [current, old], "consumer") == {"2026-06-30"}
+        old[field] = None
+        assert not mapping_gaps(key, [current, old], "consumer")

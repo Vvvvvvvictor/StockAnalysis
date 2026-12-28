@@ -184,6 +184,36 @@ def create(db, cfg, s, validation=None, at=None):
     return x["valuation_history"][0]
 
 
+def reconcile_cancellation(data, event, at):
+    """Reconcile an H-share cancellation with a lagging quote and restated ratio denominator."""
+    if not event or "h_after" not in event:
+        return
+    quote = next(iter(data[PRICE]), {})
+    ratios = next(iter(data["financial_ratios"]), {})
+    balance = next(iter(data["balance_details"]), {})
+    if (
+        event["published"] <= at[:10]
+        and event["period"] < event["effective"] <= quote.get("period", "") <= at[:10]
+        and ratios.get("period") == balance.get("period") == event["period"]
+        and balance.get("SHARE_CAPITAL")
+        == event["before"]
+        == event["mainland"] + event["h_before"]
+        and ratios.get("TOTAL_SHARE")
+        == event["after"]
+        == event["mainland"] + event["h_after"]
+        and event["before"] + event["delta"] == event["after"]
+        and quote.get("shares") in (event["before"], event["after"])
+        and len(event["prior_sha256"]) == len(event["sha256"]) == 64
+        and event["prior_source"].startswith("https://")
+    ):
+        data[PRICE][0] = dict(
+            quote,
+            reported_shares=quote["shares"],
+            shares=event["after"],
+            share_event=event,
+        )
+
+
 def snapshot(db, cfg, s, validation=None, at=None):
     at = at or now()
     if s in cfg["stocks"]:
@@ -213,6 +243,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
         )
         for k in data
     }
+    reconcile_cancellation(data, conf.get("share_events", {}).get(s), at)
     quote = next(iter(data[PRICE]), {})
     data["broker"] = c["type"] == "broker"
     data["bank"] = c["type"] == "bank"
@@ -436,7 +467,15 @@ def snapshot(db, cfg, s, validation=None, at=None):
             input_dates=v["readiness"]["data_periods"],
         )
         if v["readiness"].get("share_event"):
-            v["sources"] = [*sources, v["readiness"]["share_event"]["source"]]
+            event = v["readiness"]["share_event"]
+            v["sources"] = [*sources, event["source"]]
+            if "prior_source" in event:
+                v["sources"].append(event["prior_source"])
+                if v.get("cases"):
+                    v["basis"] = (
+                        v.get("basis", conf["source"])
+                        + " · H 股注销后总股本折算，未重估期后现金及权益"
+                    )
         if v.get("cases"):
             v.setdefault("basis", conf["source"])
     x = dict(

@@ -706,7 +706,9 @@ def evaluate(company, data, health, config, at):
                     "采用配置长期净资产收益率或本期加权收益率年化值，历史中位数仅供对照。"
                 )
                 base.update(
-                    bps=latest["BPS"],
+                    bps=data["balance_details"][0]["TOTAL_PARENT_EQUITY"] / shares
+                    if quote.get("share_event")
+                    else latest["BPS"],
                     roe_ttm=next(iter(data.get("metrics", [])), {}).get("roe_ttm"),
                     roe=config.get("long_roe")
                     or latest["ROEJQ"] / 100 * 12 / int(latest["period"][5:7]),

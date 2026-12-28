@@ -256,3 +256,44 @@ def test_tax_adjusted_profit_does_not_require_invested_capital():
     )
     rolling({"2025-12-31": row}, False)
     assert row["nopat"] == 84 and "roic_ttm" not in row
+
+
+def test_h_share_cancellation_requires_matching_disclosures(cfg):
+    from vrt.snapshot import reconcile_cancellation
+
+    _, data, run = sample(cfg)
+    event = dict(
+        period="2025-12-31",
+        effective="2026-03-12",
+        published="2026-03-12",
+        mainland=7,
+        h_before=3,
+        h_after=2,
+        before=10,
+        after=9,
+        delta=-1,
+        prior_source="https://example.com/previous",
+        prior_sha256="a" * 64,
+        source="https://example.com/change",
+        sha256="b" * 64,
+    )
+    data["balance_details"] = [
+        dict(period=event["period"], SHARE_CAPITAL=10, TOTAL_PARENT_EQUITY=30)
+    ]
+    data["financial_ratios"][0].update(TOTAL_SHARE=9, BPS=3, ROEJQ=12)
+    original = data["daily_prices"][0]
+    for change in (
+        {"h_after": 1},
+        {"published": "2026-03-13"},
+        {"period": "2025-09-30"},
+        {"delta": 1},
+    ):
+        reconcile_cancellation(data, event | change, "2026-03-12")
+        assert data["daily_prices"][0] == original
+        assert "股本变动待复核" in run()["forward_pe"]["reason"]
+    reconcile_cancellation(data, event, "2026-03-12")
+    assert original["shares"] == data["daily_prices"][0]["reported_shares"] == 10
+    assert data["daily_prices"][0]["shares"] == 9
+    assert run()["forward_pe"]["cases"]["BASE_CASE"]["inputs"]["eps"] == 20 / 9
+    data["financial_ratios"][0]["BPS"] = 5
+    assert "注销前归母权益" in run()["pb_roe"]["reason"]

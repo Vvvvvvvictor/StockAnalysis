@@ -32,6 +32,20 @@ fcff_filings:
   SSE:600900: 478fbe4c7782e4b19dc7f5d77a03d3178a08986c41d5de4b5cd9d1b786ca99aa
 # Restricted ordinary share cancellations; require matching post-event quote.
 share_events:
+  SSE:603288:
+    period: '2026-09-30'
+    published: '2026-12-28'
+    effective: '2026-12-28'
+    before: 5843973444
+    delta: -4489000
+    after: 5839484444
+    h_before: 284152800
+    h_after: 279663800
+    mainland: 5559820644
+    prior_source: https://pdf.dfcfw.com/pdf/H2_AN202612041832389595_1.pdf
+    prior_sha256: 935db1852682eb76ae4cb2e75ca59dfc1479493f0836fcc15f342256baafa44e
+    source: https://pdf.dfcfw.com/pdf/H2_AN202612281833237794_1.pdf
+    sha256: 6505a550f5ab9126476212b8ec32ced1e22ae91dde7e186bb7a17045a7368ced
   SSE:600406:
     published: '2026-12-23'
     effective: '2026-12-25'
