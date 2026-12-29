@@ -66,7 +66,7 @@ ranges:
 heavy_ranges: {roic: [0, 0.15], turnover: [0, 1.5], ebitda_yield: [0, 0.22]}
 evidence: {absolute: 4, industry: 3, history: 2, trend: 1}
 risk_cap: 49
-beta: {ebit_yield: 15, ebitda_yield: 10, fcf_margin: 15, conversion: 10, burden: -10, nwc_ratio: -10, ccc: -10, liquidity: 10, sales_growth: 10}
+beta: {ebit_yield: 5, ebitda_yield: 5, core_margin: 8, core_da_margin: 7, fcf_margin: 15, conversion: 10, burden: -10, nwc_ratio: -10, ccc: -10, liquidity: 10, sales_growth: 10}
 broker:
   价值: {pe_ttm: -1, pb: -1}
   效率: {roa_pct: 1}

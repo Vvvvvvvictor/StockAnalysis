@@ -48,6 +48,7 @@ BALANCE = {
 }
 INCOME = {
     "利息收入": "FE_INTEREST_INCOME",
+    "财务费用": "FINANCE_EXPENSE",
     "营业成本": "OPERATE_COST",
     "税金及附加": "OPERATE_TAX_ADD",
     "销售费用": "SALE_EXPENSE",
@@ -182,6 +183,10 @@ def extract(text, period):
                     section != "资产负债表"
                     and period.endswith("09-30")
                     and not match[2]
+                    and not re.search(
+                        period[:4] + r"年1[-—至]9月|年初至报告期末",
+                        "".join("".join(lines[i + 1 : i + 8]).split()),
+                    )
                 ):
                     section = None
                 remaining = 150
@@ -259,6 +264,7 @@ def extract(text, period):
                     label=label,
                     page=page,
                     section=section,
+                    excerpt=line.strip(),
                     printed=str(value),
                     scale=unit,
                     value=float(value * unit) if unit else None,

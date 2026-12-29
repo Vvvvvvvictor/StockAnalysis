@@ -11,8 +11,134 @@ from vrt.operating_filings import TABLES
 from vrt.operating import STOCK, FLOW
 
 
+def core_comparison(before, site, out):
+    """Real release-to-build regression, separate from synthetic fixtures."""
+    metrics = "ebit ebitda core core_da core_nopat core_margin core_da_margin core_basic_yield core_da_basic_yield core_nopat_basic_yield core_roic".split()
+    strict = "ebit ebitda core core_da nopat ebit_yield ebitda_yield nopat_yield roic".split()
+    with (
+        (out / "core.csv").open("w", newline="") as report,
+        (out / "models.csv").open("w", newline="") as models,
+    ):
+        companies = csv.writer(report, lineterminator="\n")
+        states = csv.writer(models, lineterminator="\n")
+        states.writerow(
+            [
+                "代码",
+                "模型",
+                "原状态",
+                "新状态",
+                "原默认",
+                "新默认",
+                "原基准估值",
+                "新基准估值",
+            ]
+        )
+        companies.writerow(
+            [
+                "代码",
+                "公司",
+                "版本",
+                "期末",
+                "EBITDA截止",
+                "Core EBITDA截止",
+                *["参考_" + k for k in metrics],
+                *["正式路径_" + k for k in strict],
+                "累计期间缺项",
+                "调整与重构待核",
+                "缺口层级",
+            ]
+        )
+        for path in sorted((site / "operating").glob("*.json")):
+            snaps = [
+                json.loads((root / "stocks" / path.stem / "research.json").read_text())
+                for root in (before, site)
+            ]
+            for m in sorted(set().union(*(x["valuation_models"] for x in snaps))):
+                pair = [x["valuation_models"].get(m, {}) for x in snaps]
+                states.writerow(
+                    [
+                        path.stem,
+                        m,
+                        *[v.get("status") for v in pair],
+                        *[x["primary"] for x in snaps],
+                        *[
+                            v.get("cases", {}).get("BASE_CASE", {}).get("value")
+                            for v in pair
+                        ],
+                    ]
+                )
+            for tag, root in [("发布", before), ("修复", site)]:
+                op = json.loads((root / "operating" / path.name).read_text())
+                if op["bank"]:
+                    continue
+                r = op["latest"]
+                b = r["beta"]
+                missing = [
+                    t + " " + k
+                    for t in r["terms"]
+                    for k in (
+                        "FE_INTEREST_EXPENSE",
+                        "TOTAL_PROFIT",
+                        "NETPROFIT",
+                        "INCOME_TAX",
+                        "FE_INTEREST_INCOME",
+                        "INVEST_INCOME",
+                        "ASSET_DISPOSAL_INCOME",
+                        "FAIRVALUE_CHANGE_INCOME",
+                        "ASSET_IMPAIRMENT_INCOME",
+                        "CREDIT_IMPAIRMENT_INCOME",
+                    )
+                    if op["raw"].get(t, {}).get(k) is None
+                ]
+                issues = (
+                    ["operating.reviewed 及 capital 审核不全"]
+                    if r.get("core") is None
+                    else []
+                )
+                if tag == "发布":
+                    issues.append("operating_beta 无核心桥")
+                if b.get("ebit") is None:
+                    issues.append("operating.cumulative 缺费用化利息")
+                if b.get("ebitda") is None:
+                    issues.append("operating_beta.align 无共同期")
+                companies.writerow(
+                    [
+                        op["symbol"],
+                        op["name"],
+                        tag,
+                        r["period"],
+                        b.get("ebitda_period"),
+                        b.get("core_da_period"),
+                        *[b.get(k) for k in metrics],
+                        *[r.get(k) for k in strict],
+                        "、".join(missing),
+                        "。".join(b.get("pending", [])),
+                        "、".join(issues),
+                    ]
+                )
+    focus = json.loads((site / "operating" / "SZSE-002027.json").read_text())
+    rolling = {r["period"]: r["beta"] for r in focus["rows"] if r["kind"] == "TTM"}
+    q, h = rolling["2026-09-30"], rolling["2026-06-30"]
+    for actual, expected in [
+        (q["ebit"], 4122012543.92),
+        (h["ebit"], 4333038829.76),
+        (h["da"], 2589821889.49),
+        (h["ebitda"], 6922860719.25),
+    ]:
+        assert abs(actual - expected) < 0.005
+    assert [
+        a["effect"] for a in q["adjustments"] if a["field"] == "investment_impairment"
+    ] == [2152342381.09]
+    assert [a["effect"] for a in q["adjustments"] if a["field"] == "disposal_gain"] == [
+        -564690100
+    ]
+    assert q["core_da_period"] == "2026-06-30" and q["core_da"] == h["core"] + h["da"]
+    assert abs(q["gap"]) <= 0.02 and abs(h["gap"]) <= 0.02
+
+
 def ledger(folder, before, site, out):
     out.mkdir(exist_ok=True, parents=True)
+    core_comparison(before, site, out)
     fields = sorted(
         {k for group in TABLES.values() for k in group.values()} | set(STOCK + FLOW)
     )

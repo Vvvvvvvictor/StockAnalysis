@@ -6,6 +6,7 @@ from math import isfinite
 from statistics import median, pstdev
 
 from .operating_beta import EXTRA, align, beta_score, dimensions, merge, reference
+from .operating_core import adjustments, api_entries, bridge, derived
 from .operating_filings import evidence
 from .screen import div
 
@@ -36,6 +37,8 @@ FLOW = (
         "MINORITY_INTEREST",
         "NETPROFIT",
         "INCOME_TAX",
+        "FINANCE_EXPENSE",
+        "INVEST_JOINT_INCOME",
         "TOTAL_PROFIT",
         "FE_INTEREST_EXPENSE",
         "TOTAL_OPERATE_INCOME",
@@ -155,7 +158,17 @@ def cumulative(raw, r, events):
     if d["difference"] is not None and abs(d["difference"]) > 0.02:
         d["issues"].append("合并利润勾稽不符")
         return d
-    d["ebit"] = add(pre if pre is not None else taxbase, d["FE_INTEREST_EXPENSE"])
+    if pre is None and taxbase is not None:
+        check = sub(
+            add(d["OPERATE_PROFIT"], d["NONBUSINESS_INCOME"]), d["NONBUSINESS_EXPENSE"]
+        )
+        if (check is not None and abs(check - taxbase) > 0.02) or (
+            check is None and not r.get("complete")
+        ):
+            d["issues"].append("缺利润总额，营业利润及营业外净额无法核对")
+            return d
+        d["TOTAL_PROFIT"] = taxbase
+    d["ebit"] = add(d["TOTAL_PROFIT"], d["FE_INTEREST_EXPENSE"])
     d["checked"] = d["difference"] is not None and r.get("interest_checked") is True
     # Reviewed P&L amounts only, each component disjoint and net of capitalisation.
     da = r.get("da", {})
@@ -504,6 +517,7 @@ def history(x, config):
     symbol = x["company"]["symbol"]
     cutoff = x["generated_at"][:10]
     raw = {}
+    income = {}
     for dataset, records in x["financial_statements"].items():
         if dataset == "financial_ratios":
             continue
@@ -516,6 +530,8 @@ def history(x, config):
                 or a.get("retrieved", "") > x["generated_at"]
             ):
                 continue
+            if dataset == "income_details":
+                income[a["period"]] = a
             t = raw.setdefault(
                 a["period"],
                 {"revisions": {}, "published": "", "fields": {}, "absent": []},
@@ -534,6 +550,7 @@ def history(x, config):
     data = {}
     values = {}
     folder = config.get("filing_dir")
+    candidates = {}
     reviews = {}
     for p in periods:
         r = reviews[p] = reviewed(
@@ -546,7 +563,16 @@ def history(x, config):
         ]
         doc = evidence(folder, symbol, p, x["generated_at"], raw[p]) if folder else None
         values[p] = merge(raw[p], doc)
-        d = data[p] = cumulative(raw[p], r, events)
+        raw[p]["normalized"] = values[p]
+        if doc:
+            candidates[p] = list(adjustments(doc, x["analysis"].get("events", [])))
+            if r and r["document_hash"] != doc.get("sha256"):
+                r = reviews[p] = {}
+        else:
+            candidates[p] = config.get("candidates", {}).get(p, [])
+        if p in income and not (doc and doc["published"] > income[p]["published"]):
+            candidates[p].extend(api_entries(symbol, income[p], candidates[p]))
+        d = data[p] = cumulative(values[p], r, events)
         d["break"] = r.get("structural_break")
         capital(d, r, x["market_cap"] if p == periods[0] else None)
     rows = []
@@ -554,11 +580,13 @@ def history(x, config):
         for kind in ["TTM", "单季"] + (["年度"] if p.endswith("12-31") else []):
             row = period(data, p, kind, reviews[p])
             row["beta"] = reference(row, values, raw, DA)
+            bridge(row, raw, candidates)
             rows.append(row)
     rolling = {a["period"]: a for a in rows if a["kind"] == "TTM"}
     for p, a in rolling.items():
         prior = rolling.get(shift(p, -4), {})
         align(a, rolling, prior, raw)
+        derived(a, rolling)
         for field, key in [
             ("TOTAL_OPERATE_INCOME", "sales"),
             ("core", "core"),
@@ -830,16 +858,20 @@ def score(item, peers, c):
     )
 
 
+def financial(company):
+    return company.get("type") in (
+        "bank",
+        "insurance",
+        "broker",
+        "financial",
+    ) or company["industry"] in ("银行", "保险", "券商", "证券", "金融")
+
+
 def analyze(stocks, c):
     out = {}
     for s, x in stocks.items():
         company = x["company"]
-        bank = company.get("type") in (
-            "bank",
-            "insurance",
-            "broker",
-            "financial",
-        ) or company["industry"] in ("银行", "保险", "券商", "证券", "金融")
+        bank = financial(company)
         rows, raw, data, reviews = (banking(x), {}, {}, {}) if bank else history(x, c)
         out[s] = {
             "symbol": s,

@@ -17,6 +17,7 @@
   expected_recurring_amount: 0
   source_url: https://static.cninfo.com.cn/finalpage/2026-04-29/1225251512.PDF
   source_page: 167
+  excerpt: 长期股权投资减值损失 -2,152,342,381.09
   document_hash: 2c089c20fd280a3adbebee237ee1df7f13074d3fa57330127914c2082d8c6081
   review_status: PENDING_REVIEW
   justification: 年报第78、142、167、203、209页。全资持股主体，扣非仍含减值。专项公告预计归母影响取整，第168页税率调节未分列该项，待核最终税额。
@@ -41,6 +42,7 @@
   expected_recurring_amount: 0
   source_url: https://static.cninfo.com.cn/finalpage/2026-10-28/1225628192.PDF
   source_page: 4
+  excerpt: 本报告期公司完成数禾科技股权处置，转回以前年度确认的资本公积 56,469.01 万元
   document_hash: 37fb6f055630631a50b4e942c2709fa40690ce47b6aa1a372bcb9f95e68ec5f3
   review_status: PENDING_REVIEW
   justification: 退出时资本公积转投资收益。核对递延税负转回与处置税费后再审，禁止仅加回损失。

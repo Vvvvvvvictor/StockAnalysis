@@ -317,6 +317,7 @@ def pipeline(db, cfg, a, symbols, keys):
                             http,
                             None,
                             kind=cfg["providers"]["types"][symbol],
+                            events=cfg["reviewed_adjustments"],
                         )
         checked = time.monotonic()
         for s in symbols:

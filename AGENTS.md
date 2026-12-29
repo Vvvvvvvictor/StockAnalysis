@@ -67,3 +67,9 @@ macOS 兼容性测试独立运行。其 Runner 资源问题不得阻塞 Ubuntu �
 - 尚未解决的问题或未完成的验证。
 
 不得将跳过实际发布的绿色 Workflow 视为网站已成功更新。
+
+### 经营核心利润与真实数据验收
+
+复用私库 operating 的公告、文件哈希、原始修订及回放。先核对 SQLite、PDF JSON、字段映射和导出，再针对缺口补采。合并人民币累计表统一经过 merge、cumulative、period。标准 EBIT 用利润总额加费用化利息，重构税前利润须核对。核心桥逐笔扣有符号非经营及一次性损益，损失为负。同一事件只计一次，不得整行剔除投资、政府补助或减值。审核要核资产、税效、少数权益及版本。参考假设和缺项保持可见，不能生成审批或参与正式排名。
+
+现金流折摊须检查互斥、资本化、存货、使用权资产和非经营归属。季度利润和半年附注各按完整共同期滚动，资产负债表用期末值。Core EBITDA 与利润率分母必须取折摊同一期，基础 EV 单列。发布前对隔离副本跑 operating_backfill、估值、Build 和上一版 Gate，执行 python -m scripts.operating_ledger data/operating 上次发布目录 site 私有输出目录，核对分众五个基准、两笔数禾事件、全池模型和回放，再用 Playwright 检查金额、期间和证据。银行、券商单列。见 docs/operating/core/README.md。

@@ -24,6 +24,34 @@ snapshots = [
     json.loads((site / "stocks" / slug(s) / "research.json").read_text())
     for s in sorted(symbols)
 ]
+for x in snapshots:
+    symbol = x["company"]["symbol"]
+    op = json.loads((site / "operating" / (slug(symbol) + ".json")).read_text())
+    row = op["latest"]
+    if row != x.get("operating"):
+        raise ValueError(f"{symbol} inconsistent operating exports")
+    if op["bank"]:
+        continue
+    b = row["beta"]
+    if b.get("core") is not None and (
+        not b["adjustments"]
+        or abs(b["core"] - b["ebit"] - sum(a["effect"] for a in b["adjustments"]))
+        > 0.02
+    ):
+        raise ValueError(f"{symbol} invalid core bridge")
+    if b.get("core_da") is not None:
+        source = next(
+            t
+            for t in op["rows"]
+            if t["period"] == b["core_da_period"] and t["kind"] == "TTM"
+        )
+        ref = source["beta"]
+        if (
+            ref["da_period"] != source["period"]
+            or abs(ref["core"] + ref["da"] - b["core_da"]) > 0.02
+        ):
+            raise ValueError(f"{symbol} unmatched EBITDA terms")
+
 today = now()
 expected = session(today[:10], int(today[11:13]) >= 15)
 good = sum(

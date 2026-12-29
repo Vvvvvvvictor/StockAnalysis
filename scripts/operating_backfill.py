@@ -16,7 +16,7 @@ from vrt.operating_history import update_history
 from vrt.store import ROOT, atomic, configure, dump, now, rows, save
 
 
-def collect(db, folder, symbol, http, since, cache=None, kind=None):
+def collect(db, folder, symbol, http, since, cache=None, kind=None, events=()):
     code = symbol.split(":")[1]
     reports = archive(db, symbol, now())[1]
     if not since:
@@ -56,10 +56,21 @@ def collect(db, folder, symbol, http, since, cache=None, kind=None):
         path = folder / code / period / (doc["id"] + ".json")
         known = existing.get(period, {}).get("reports", {})
         if path.exists():
-            if doc["id"] not in known:
-                changes.setdefault(period, dict(known))[doc["id"]] = json.loads(
-                    path.read_text()
-                )
+            cached = json.loads(path.read_text())
+            if (cached["symbol"], cached["period"], cached["id"]) != (
+                symbol,
+                period,
+                doc["id"],
+            ):
+                raise ValueError(path)
+            previous = known.get(doc["id"])
+            if previous is None or previous["sha256"] != cached["sha256"]:
+                group = changes.setdefault(period, dict(known))
+                if previous:
+                    if previous["retrieved"] >= cached["retrieved"]:
+                        raise ValueError(f"conflicting cached revision: {path}")
+                    group[previous["id"] + "-" + previous["sha256"]] = previous
+                group[doc["id"]] = cached
             continue
         if doc["id"] in known:
             atomic(path, dump(known[doc["id"]]))
@@ -70,7 +81,14 @@ def collect(db, folder, symbol, http, since, cache=None, kind=None):
                 blob = local.read_bytes()
             else:
                 time.sleep(0.5)
-                response = http.get(doc["url"], timeout=20)
+                response = http.get(
+                    doc["url"],
+                    timeout=20,
+                    headers={
+                        "User-Agent": "StockAnalysis/1.0",
+                        "Referer": "https://www.cninfo.com.cn/",
+                    },
+                )
                 response.raise_for_status()
                 blob = response.content
             record = parse(doc, blob)
@@ -109,6 +127,8 @@ def collect(db, folder, symbol, http, since, cache=None, kind=None):
             symbol,
             kind,
             {p: a["reports"] for p, a in existing.items()} | changes,
+            events,
+            rows(db, symbol, "income_details", now()),
         )
     return count
 
@@ -122,7 +142,8 @@ def main():
     args = parser.parse_args()
     db = sqlite3.connect(f"file:{args.data}/vrt.sqlite?mode=rw", uri=True)
     db.row_factory = sqlite3.Row
-    symbols = configure(ROOT / "config")["providers"]["types"]
+    cfg = configure(ROOT / "config")
+    symbols = cfg["providers"]["types"]
     with requests.Session() as http:
         for s in args.symbol or symbols:
             if s not in symbols:
@@ -137,6 +158,7 @@ def main():
                     args.since,
                     args.cache,
                     symbols[s],
+                    cfg["reviewed_adjustments"],
                 ),
                 flush=True,
             )

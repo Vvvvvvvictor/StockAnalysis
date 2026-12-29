@@ -15,6 +15,11 @@ EXTRA = "TRADE_FINASSET_NOTFVTPL CONTRACT_ASSET FINANCE_RECE OTHER_NONCURRENT_FI
 def merge(raw, doc):
     values = {k: v for k, v in raw.items() if k.isupper() and v is not None}
     sources = {}
+    if doc and (
+        doc.get("unit", "CNY") != "CNY"
+        or doc.get("scope", "合并报表及附注候选") != "合并报表及附注候选"
+    ):
+        doc = None
     if doc:
         # Tax components must reconcile to consolidated income tax.
         tax = {}
@@ -137,21 +142,6 @@ def reference(row, values, raw, da_keys):
     }
     assumptions = []
     result["ebit_status"] = row["status"]["ebit"]
-    if result["ebit"] is None and not row["issues"]:
-        terms = []
-        for date, w in row["terms"].items():
-            a = values.get(date, {})
-            if (
-                not {"TOTAL_PROFIT", "INCOME_TAX", "NETPROFIT", "FE_INTEREST_EXPENSE"}
-                <= a.keys()
-                or abs(a["TOTAL_PROFIT"] - a["INCOME_TAX"] - a["NETPROFIT"]) > 0.02
-            ):
-                break
-            terms.append(w * (a["TOTAL_PROFIT"] + a["FE_INTEREST_EXPENSE"]))
-        else:
-            result["ebit"] = sum(terms)
-            result["ebit_status"] = "ESTIMATED"
-            assumptions.append("利息或利润采用合并表补采")
     if row["kind"] in ("年度", "TTM"):
         weights = row.get("terms", {p: 1})
         parts = []
@@ -307,6 +297,7 @@ def align(row, rolling, previous, raw):
     start, end = capital(previous), capital(row)
     if start is not None and end is not None:
         avg = (start + end) / 2
+        b["average_capital"] = avg
         b["roic"] = div(b.get("nopat"), avg)
         b["turnover"] = div(row.get("TOTAL_OPERATE_INCOME"), avg)
     for key in (

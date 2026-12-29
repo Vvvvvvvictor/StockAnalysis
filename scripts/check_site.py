@@ -223,6 +223,17 @@ def smoke(site):
                     assert "Core EBITDA" not in page.inner_text("#op-bridge")
                 else:
                     assert "Core EBITDA" in page.inner_text("#op-bridge")
+                    beta = snapshot["operating"]["beta"]
+                    for label, key in [("Core EBIT", "core"), ("Core EBITDA", "core_da")]:
+                        if beta.get(key) is None:
+                            continue
+                        line = page.locator("#op-core tr").filter(has=page.get_by_text(label, exact=True))
+                        assert beta[key + "_period"] in line.inner_text()
+                        assert line.locator("td").nth(1).inner_text() != "—"
+                    if beta["adjustments"]:
+                        detail = page.locator("#op-bridge details").first
+                        detail.locator("summary").click()
+                        assert beta["adjustments"][0]["label"] in detail.inner_text()
             for tab in ["finance", "quality", "dividend", "history", "health", "ai"]:
                 page.click('nav a[href="#' + tab + '"]')
                 page.locator("#" + tab).wait_for()

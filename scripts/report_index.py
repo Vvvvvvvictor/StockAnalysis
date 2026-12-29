@@ -144,6 +144,9 @@ def main():
     cfg = configure(ROOT / "config")
     db = connect(Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "data", cfg)
     with requests.Session() as http:
+        http.headers.update(
+            {"User-Agent": "StockAnalysis/1.0", "Referer": "https://www.cninfo.com.cn/"}
+        )
         r = http.get(HOST + "data/szse_stock.json", timeout=20)
         r.raise_for_status()
         orgs = {

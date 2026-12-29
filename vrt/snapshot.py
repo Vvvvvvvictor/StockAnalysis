@@ -8,6 +8,7 @@ from .bank import enrich
 from .filings import assess, reconcile
 from .history import summarize
 from .models import VERSION, evaluate, metrics
+from . import operating
 from .providers import PRICE, quality, report_events
 from .qualification import implied, qualify
 from .readiness import current
@@ -524,6 +525,9 @@ def snapshot(db, cfg, s, validation=None, at=None):
         **choice,
         model_version=VERSION,
     )
+    op_config = dict(cfg["operating"], filing_dir=db.cache.parent / "operating")
+    periods = operating.banking(x) if operating.financial(c) else operating.history(x, op_config)[0]
+    x["operating"] = next(iter(periods), {})
     id = x["snapshot_id"] = digest(x)
     h = dict(
         date=at,

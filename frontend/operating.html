@@ -24,7 +24,7 @@
 {% for k,v in op.standard_scores.items() %}<p>{{k}}　{{v.score|f}}　<small>覆盖 {{v.coverage|f(true)}}</small></p>{% endfor %}
 <h2>Beta 参考评分</h2>
 <p>参考分 <b>{{op.beta_score.score|f if op.beta_score.score is not none else '不出分'}}</b> · 有效权重 {{op.beta_score.coverage|f(true)}} · 与正式评分分开，不参与排名。</p>
-<small>基础 EV 收益率（EBIT 15%、EBITDA 10%）、自由现金流率 15%、现金转化率、资本负担、营运资本率、现金转换天数、流动比率、营收增长各 10%。使用研究区间线性计分。有效权重不足 80% 或缺 EBIT 收益率不出分，缺项不重新分配，风险上限 {{op_config.risk_cap}}。</small></section>
+<small>基础 EV 收益率（EBIT 和 EBITDA 各 5%）、参考核心 EBIT 利润率 8%、参考核心 EBITDA 利润率 7%、自由现金流率 15%、现金转化率、资本负担、营运资本率、现金转换天数、流动比率、营收增长各 10%。使用研究区间线性计分。有效权重不足 80% 或缺 EBIT 收益率不出分，缺项不重新分配，风险上限 {{op_config.risk_cap}}。</small></section>
 <details open><summary>合并报表计算公式与审核要求</summary>
 <p>标准 EBIT（息税前利润）＝合并净利润＋所得税＋当期费用化利息＝利润总额＋费用化利息。归母与少数损益只作核对。资本化利息不加回，融资租赁利息已含时只加一次。</p>
 <p>标准 EBITDA（息税折旧摊销前利润）＝ EBIT ＋ 已入损益的折旧摊销。固定资产、无形资产、长期待摊和使用权资产逐项查重，排除资本化和未售存货。减值不加回。</p>
@@ -37,8 +37,8 @@
 {% if op.filing_history and not op.bank %}
 <details><summary>按原文公告日回放 · 待核候选</summary>
 <p>逐次读取当时已经公开的财报，仅使用可定位本期的配对金额。后续修订从更正公告日起可用。空白为原文提取或核对不足。这里不使用后来更新的接口值，也不作为交易信号。</p>
-<div class="scroll"><table><tr><th>公告日</th><th>期末</th><th>EBIT</th><th>折摊截止</th><th>折摊</th><th>参考 EBITDA 截止</th><th>参考 EBITDA</th></tr>
-{% for v in op.filing_history|reverse %}<tr><td>{{v.asof}}</td><td>{{v.period}}</td><td>{{v.ebit|f}}</td><td>{{v.da_period or '—'}}</td><td>{{v.da|f}}</td><td>{{v.ebitda_period or '—'}}</td><td>{{v.ebitda|f}}</td></tr>{% endfor %}
+<div class="scroll"><table><tr><th>公告日</th><th>期末</th><th>EBIT</th><th>折摊截止</th><th>折摊</th><th>参考 EBITDA 截止</th><th>参考 EBITDA</th><th>参考 Core EBIT</th><th>参考 Core EBITDA</th></tr>
+{% for v in op.filing_history|reverse %}<tr><td>{{v.asof}}</td><td>{{v.period}}</td><td>{{v.ebit|f}}</td><td>{{v.da_period or '—'}}</td><td>{{v.da|f}}</td><td>{{v.ebitda_period or '—'}}</td><td>{{v.ebitda|f}}</td><td>{{v.core|default(none)|f}}</td><td>{{v.core_da|default(none)|f}}</td></tr>{% endfor %}
 </table></div></details>
 {% endif %}
 <section><h2>历史与桥接</h2>

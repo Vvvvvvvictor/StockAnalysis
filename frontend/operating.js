@@ -87,6 +87,53 @@
    box.replaceChildren()
    if(op.bank){table(box,['金融专用指标','值'],keys.map(k=>[labels[k],r[k]]));return}
    const b=r.beta
+   const p=r.period, end=b.core_da_period
+   const matched=op.rows.find(t=>t.kind===r.kind&&t.period===end)
+   const yearStart=(Number(p.slice(0,4))-1)+p.slice(4)
+   const evDate=(op.market_date||'无行情')+' / 期末 '+p
+   node(box,'h3','核心经营利润 · 元')
+   const display=[
+     ['标准 EBIT','ebit','ebit',p,null,'利润总额 + 费用化利息'],
+     ['标准 EBITDA','ebitda','ebitda',b.ebitda_period,null,'同期 EBIT + 折摊'],
+     ['Core EBIT','core','core',p,null,'标准 EBIT + 有符号调整'],
+     ['Core EBITDA','core_da','core_da',end,null,'同期 Core EBIT + 核心折摊假设'],
+     ['Core NOPAT','nopat','core_nopat',p,null,'核心 EBIT × (1 − 同期有效税率 '+fmt(b.tax_rate)+')'],
+     ['核心 EBIT 利润率','core_margin','core_margin',p,p,'Core EBIT / 收入'],
+     ['核心 EBITDA 利润率','core_da_margin','core_da_margin',end,end,'Core EBITDA / 同期收入']
+   ]
+   if(r.kind==='TTM'){
+     display.push(['核心 ROIC','roic','core_roic',p,yearStart+' 至 '+p,'Core NOPAT / 平均资本，参考资本按权益减基础净现金'])
+     for(const [label,key,ref] of [['Core EBIT','ebit','core'],['Core EBITDA','ebitda','core_da'],['Core NOPAT','nopat','core_nopat']]){
+       display.push([label+' / Operating EV',key+'_yield',null,p,evDate,'需核实剥离资产、超额现金和租赁负债'])
+       display.push([label+' / 基础 EV',null,ref+'_basic_yield',ref==='core_da'?end:p,evDate,'基础 EV 仅含已列融资负债'])
+     }
+   }
+   const summary=table(box,['指标','值','状态','分子截止','分母截止','公式或前提'],display.map(([label,key,ref,date,den,formula])=>{
+     const status=r.status[key]||r.status[key?.startsWith('core_da')||key==='ebitda_yield'?'core_da':'core']
+     const strict=key&&r[key]!=null&&(status==='VERIFIED'||!ref)
+     const value=strict?r[key]:b[ref]
+     return [label,value,value==null?'UNAVAILABLE':strict?status:b.status[ref]||'PARTIAL',strict?p:date,strict&&key.endsWith('_margin')?p:den,formula]
+   }))
+   summary.id='op-core'
+   for(const t of new Set([r,matched].filter(Boolean))){
+     const v=t.beta
+     node(box,'h4',t.period+' '+t.kind+' · 参考调整桥（PARTIAL）')
+     table(box,['标准 EBIT','非经营调整','一次性调整','Core EBIT','同期折摊假设','Core EBITDA','成本法重构','桥接减重构'],[[v.ebit,v.nonoperating,v.one_off,v.core,v.da_period===t.period?v.da:null,v.core_da_period===t.period?v.core_da:null,v.reconstruction,v.gap]])
+     if(v.core_da_period===t.period)node(box,'p','其中使用权折旧 '+fmt(v.da_parts.USERIGHT_ASSET_AMORTIZE)+' 元，占同期折摊 '+(v.rou_share==null?'待核':fmt(100*v.rou_share)+'%'))
+     node(box,'p',v.pending.join('。'))
+     const detail=node(box,'details')
+     node(detail,'summary','逐项调整与证据 · '+v.adjustments.length+' 行')
+     table(detail,['确认期','原科目','原金额','权重','调整贡献','分类','披露日','公告','页','依据'],v.adjustments.map(a=>[a.period,a.label,a.amount,a.weight,a.effect,a.category,a.published,a.id,a.page,a.reason]))
+     for(const a of v.adjustments){
+       const link=node(detail,'a',a.source+' · '+a.excerpt+' · '+a.status+' · '+a.sha256)
+       link.href=a.url+(a.page?'#page='+a.page:'')
+       node(detail,'br')
+     }
+     node(detail,'p','收入扣除成本、销管研和税金附加 '+fmt(t.subtotal)+'，加下列保留损益。缺项不作零值。')
+     node(detail,'p','其他财务损益（费用化利息 − 利息收入 − 财务费用） '+fmt(v.reconstruction_parts?.其他财务损益)+'。联营及合营收益 '+fmt(v.joint_income)+'，若另行剥离则为 '+fmt(v.ex_joint_scenario)+'，仅作敏感性分析。')
+     table(detail,['科目','原行金额','重构保留'],Object.entries(v.retained).map(([k,val])=>[labels[k]||k,val,v.reconstruction_parts?.[k]]))
+   }
+   node(box,'small','参考折摊假定现金流补充表互斥项均费用化并归核心，资本化、非经营资产及存货归属待核。含使用权折旧，EV 按已列租赁债务，未再扣租赁现金。税率未剔除特殊税效。无同期折摊或利息时不拼接。')
    node(box,'h3','Beta 参考口径 · 元')
    const metrics={ebit:'标准 EBIT',da:'现金流折摊',ebitda:'参考 EBITDA',fcf:'基础 FCF',trading:'交易性金融资产'}
    if(r.kind==='TTM')Object.assign(metrics,{debt:'已列融资负债',net:'基础净现金',traditional:'传统 EV',basic:'基础 EV',nwc:'基础 NWC',ebit_yield:'EBIT / 基础 EV',ebitda_yield:'参考 EBITDA / 基础 EV'})
