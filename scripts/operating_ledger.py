@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 from vrt.operating_filings import TABLES
-from vrt.operating import STOCK, FLOW
+from vrt.operating import DA, STOCK, FLOW
 
 
 def core_comparison(before, site, out):
@@ -95,7 +95,7 @@ def core_comparison(before, site, out):
                     if r.get("core") is None
                     else []
                 )
-                if tag == "发布":
+                if tag == "发布" and "adjustments" not in b:
                     issues.append("operating_beta 无核心桥")
                 if b.get("ebit") is None:
                     issues.append("operating.cumulative 缺费用化利息")
@@ -136,9 +136,151 @@ def core_comparison(before, site, out):
     assert abs(q["gap"]) <= 0.02 and abs(h["gap"]) <= 0.02
 
 
+def ev_regression(site, out):
+    baseline = {
+        r["代码"]: r
+        for r in csv.DictReader(
+            (Path(__file__).resolve().parents[1] / "docs/operating/core/core.csv")
+            .read_text()
+            .splitlines()
+        )
+        if r["版本"] == "修复"
+    }
+    counts = Counter()
+    with (out / "ev.csv").open("w", newline="") as f:
+        writer = csv.writer(f, lineterminator="\n")
+        writer.writerow(
+            "代码,公司,期末,折摊截止,原核心EBIT,核心EBIT,原核心EBITDA,核心EBITDA,核心NOPAT,基础EV,估算经营EV,审核经营EV,EBIT收益率,EBITDA收益率,NOPAT收益率,季度重构差额,缺项及阻断".split(
+                ","
+            )
+        )
+        for path in sorted((site / "operating").glob("*.json")):
+            op = json.loads(path.read_text())
+            symbol = op["symbol"]
+            r = op["latest"]
+            if op["bank"]:
+                writer.writerow(
+                    [symbol, op["name"], r.get("period")]
+                    + [None] * 13
+                    + ["operating.financial 金融专用，不适用"]
+                )
+                continue
+            b = r["beta"]
+            gaps = []
+            if r.get("core") is None:
+                gaps.append(
+                    f"{r['period']} operating.reviewed / capital 缺 reviews、capital_checked、资产与税效审核，正式三项利润及经营EV收益率和倍数不可用"
+                )
+            if b.get("core") is None or b.get("core_da") is None:
+                for t in op["rows"]:
+                    if (
+                        t["kind"] != "TTM"
+                        or t["period"] < str(int(r["period"][:4]) - 1) + "-12-31"
+                    ):
+                        continue
+                    if t != r and not t["period"].endswith(("06-30", "12-31")):
+                        continue
+                    for end in t["terms"]:
+                        v = op["raw"].get(end, {}).get("normalized", {})
+                        for k in ["FE_INTEREST_EXPENSE", "TOTAL_PROFIT", "INCOME_TAX"]:
+                            if v.get(k) is None:
+                                gaps.append(
+                                    end
+                                    + " "
+                                    + k
+                                    + " operating.cumulative → bridge/derived"
+                                )
+                    if (
+                        t["period"].endswith(("06-30", "12-31"))
+                        and t["beta"].get("da") is None
+                    ):
+                        for end in t["terms"]:
+                            v = op["raw"].get(end, {}).get("normalized", {})
+                            missing = [k for k in DA if v.get(k) is None]
+                            if missing:
+                                gaps.append(
+                                    end
+                                    + " operating_beta.depreciation "
+                                    + ",".join(missing)
+                                )
+            if b["ev_blockers"]:
+                gaps.append(
+                    r["period"] + " enterprise_values " + "/".join(b["ev_blockers"])
+                )
+            if b.get("basic") is None:
+                gaps.append(
+                    r["period"]
+                    + " operating_beta.reference "
+                    + ",".join(b["omitted_debt"])
+                )
+            for k in ("core", "core_da", "core_nopat"):
+                counts[k] += int(b.get(k) is not None)
+                if b.get(k) is None:
+                    gaps.append(k + " 及对应收益率、倍数缺分子")
+            tiers = r["ev_tiers"]
+            for name, tier in tiers.items():
+                ev = tier["value"]
+                counts[name] += int(ev is not None)
+                for k, profit in (
+                    ("ebit", "core"),
+                    ("ebitda", "core_da"),
+                    ("nopat", "core_nopat"),
+                ):
+                    value = tier[k + "_yield"]
+                    if ev is None or ev <= 0:
+                        assert value is None and tier[k + "_multiple"] is None
+                    elif (
+                        name != "verified"
+                        and b.get(profit) is not None
+                        and not (
+                            name == "estimated"
+                            and k == "ebitda"
+                            and not b["matched_interest"]
+                        )
+                    ):
+                        assert abs(value - b[profit] / ev) < 1e-10
+                        if b[profit] > 0:
+                            assert abs(tier[k + "_multiple"] * value - 1) < 1e-9
+            if symbol == "SZSE:000333" and r["period"] == "2026-09-30":
+                for t in op["rows"]:
+                    if t["kind"] == "TTM" and t["period"] in (
+                        "2026-06-30",
+                        "2026-09-30",
+                    ):
+                        assert abs(t["beta"]["gap"]) <= 0.02
+                        assert t["FIN_INTEREST_COST"] < 0 and t["FIN_FEE_COST"] < 0
+            old = baseline[symbol]
+            if old["期末"] == r["period"] and symbol in {"SZSE:000333", "SZSE:002027"}:
+                for key in ("core", "core_da", "core_nopat"):
+                    assert abs(b[key] - float(old["参考_" + key])) < 0.02
+            writer.writerow(
+                [
+                    symbol,
+                    op["name"],
+                    r["period"],
+                    b.get("core_da_period"),
+                    old["参考_core"],
+                    b.get("core"),
+                    old["参考_core_da"],
+                    b.get("core_da"),
+                    b.get("core_nopat"),
+                    *[tiers[k]["value"] for k in ("basic", "estimated", "verified")],
+                    *[
+                        b["selected_" + k + "_yield"]
+                        for k in ("ebit", "ebitda", "nopat")
+                    ],
+                    b.get("gap"),
+                    "；".join(dict.fromkeys(gaps)),
+                ]
+            )
+    print(counts)
+    assert counts["core"] >= 35 and counts["core_da"] >= 36
+
+
 def ledger(folder, before, site, out):
     out.mkdir(exist_ok=True, parents=True)
     core_comparison(before, site, out)
+    ev_regression(site, out)
     fields = sorted(
         {k for group in TABLES.values() for k in group.values()} | set(STOCK + FLOW)
     )

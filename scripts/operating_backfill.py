@@ -63,8 +63,37 @@ def collect(db, folder, symbol, http, since, cache=None, kind=None, events=()):
                 doc["id"],
             ):
                 raise ValueError(path)
+            local = cache / (doc["id"] + ".pdf") if cache else None
+            if local and local.exists():
+                parsed = parse(doc, local.read_bytes())
+                if parsed["sha256"] != cached["sha256"]:
+                    raise ValueError(f"PDF revision mismatch: {path}")
+                seen = {a["field"] for a in cached["items"]}
+                extra = [
+                    a
+                    for a in parsed["items"]
+                    if a["field"] not in seen
+                    and a["field"]
+                    in {
+                        "FIN_INTEREST_COST",
+                        "FIN_FEE_COST",
+                        "FX_RESULT",
+                        "OTHER_FIN_RESULT",
+                        "SPECIAL_GRANTS",
+                        "VAT_CREDIT",
+                    }
+                ]
+                if extra:
+                    cached["items"].extend(extra)
+                    atomic(path, dump(cached))
             previous = known.get(doc["id"])
-            if previous is None or previous["sha256"] != cached["sha256"]:
+            if previous and previous["sha256"] == cached["sha256"]:
+                if (
+                    len(previous["items"]) < len(cached["items"])
+                    and cached["items"][: len(previous["items"])] == previous["items"]
+                ):
+                    changes.setdefault(period, dict(known))[doc["id"]] = cached
+            else:
                 group = changes.setdefault(period, dict(known))
                 if previous:
                     if previous["retrieved"] >= cached["retrieved"]:

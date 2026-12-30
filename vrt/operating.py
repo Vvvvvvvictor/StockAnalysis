@@ -6,7 +6,7 @@ from math import isfinite
 from statistics import median, pstdev
 
 from .operating_beta import EXTRA, align, beta_score, dimensions, merge, reference
-from .operating_core import adjustments, api_entries, bridge, derived
+from .operating_core import adjustments, api_entries, bridge, derived, enterprise_values
 from .operating_filings import evidence
 from .screen import div
 
@@ -38,6 +38,8 @@ FLOW = (
         "NETPROFIT",
         "INCOME_TAX",
         "FINANCE_EXPENSE",
+        "FIN_INTEREST_COST",
+        "FIN_FEE_COST",
         "INVEST_JOINT_INCOME",
         "TOTAL_PROFIT",
         "FE_INTEREST_EXPENSE",
@@ -587,6 +589,7 @@ def history(x, config):
         prior = rolling.get(shift(p, -4), {})
         align(a, rolling, prior, raw)
         derived(a, rolling)
+        enterprise_values(a, raw[p])
         for field, key in [
             ("TOTAL_OPERATE_INCOME", "sales"),
             ("core", "core"),
@@ -760,33 +763,44 @@ def score(item, peers, c):
     scores = {}
     missing = []
     coverage = 0
+
+    def admitted(row, key):
+        if bank or "status" not in row:
+            return True
+        if key in ("ebitda_yield", "core_da_margin", "leverage"):
+            return row["status"].get("core_da") == "VERIFIED"
+        if key in (
+            "ebit_yield",
+            "nopat_yield",
+            "fcff_yield",
+            "core_margin",
+            "roic",
+            "incremental",
+            "core_growth",
+            "volatility",
+            "interest_cover",
+            "net_ratio",
+            "turnover",
+            "owner_margin",
+        ):
+            return row["status"].get("core") == "VERIFIED"
+        return True
+
     for group, weights in groups.items():
         points = valid = 0
         for key, w in weights.items():
             v = a.get(key)
-            if not number(v) or (
-                not bank
-                and a.get("status", {}).get("core") == "PARTIAL"
-                and key
-                in (
-                    "core_margin",
-                    "core_da_margin",
-                    "roic",
-                    "incremental",
-                    "core_growth",
-                    "volatility",
-                    "interest_cover",
-                    "leverage",
-                )
-            ):
+            if not number(v) or not admitted(a, key):
                 missing.append(key)
                 continue
             sample = [
                 t[key]
                 for t in peers
-                if number(t.get(key)) and t.get("period") == a.get("period")
+                if admitted(t, key)
+                and number(t.get(key))
+                and t.get("period") == a.get("period")
             ]
-            hist = [t[key] for t in past if number(t.get(key))]
+            hist = [t[key] for t in past if admitted(t, key) and number(t.get(key))]
             low, high = limits[key]
             scale = lambda z, low=low, high=high: max(
                 0, min(1, (z - low) / (high - low))

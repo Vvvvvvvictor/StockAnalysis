@@ -1,12 +1,15 @@
 <article id="operating">
 <small>{{op_config.version}}　/　独立研究 · 未校准 · 不参与正式排名</small>
 <h1>纯经营价值与企业质量分析</h1>
+{% if not op or not op.bank %}
+<label>核心指标口径 <select id="op-mode"><option value="auto">优先 VERIFIED，缺项用参考</option><option value="strict">仅正式 VERIFIED</option><option value="ref">仅参考</option></select></label>
+{% endif %}
 <script type="application/json" id="op-pool">{{op_list|tojson}}</script>
 {% if op %}
 <script type="application/json" id="op-data">{{op|tojson}}</script>
 <script type="application/json" id="op-names">{{field_names|tojson}}</script>
 <p>{{op.latest.period}} {{op.latest.kind}}　{{op.industry}} · {{'金融专用' if op.bank else '重资产' if op.heavy else '一般企业'}}　<a href="../../operating/{{op.symbol|slug}}.json">明细与版本 ↗</a></p>
-<section><div class="kpis">
+<section id="op-formal"><div class="kpis">
 {% for label,key in [('正式口径综合','total'),('经营质量','quality'),('估值吸引力','price'),('旧筛选','old')] %}<div>{{label}}<b>{{op[key]|f}}</b></div>{% endfor %}</div>
 <p>{{op.grade or '不评级'}} · {{op.category or '暂不能判断价格与质量是否匹配'}} · 可信度{{op.confidence}} · {{op.details|length}} 项有效 · 权重覆盖 {{op.coverage|f(true)}}</p>
 {% for k,v in op.scores.items() %}<p>{{k}}　<progress value="{{v.score or 0}}" max="100"></progress>　{{v.score|f}}　<small>权重 {{op_config.weights[k]}}% · 覆盖 {{v.coverage|f(true)}}</small></p>{% endfor %}
@@ -19,12 +22,12 @@
 {% elif op.bank %}
 <p>金融专用分组以成本收入比衡量服务效率，现金维度为历史派息估计，分红持续性待核。累计收益率仅比较同期。沿用原金融估值。</p>
 {% else %}
-<section><h2>标准口径参考分 · ESTIMATED</h2>
+<section id="op-reference"><h2>标准口径参考分 · ESTIMATED</h2>
 <p>采用相同维度权重与门槛，仅按绝对区间计分。参考收益率使用基础 EV，效率使用参考 ROIC 和周转率。缺项不分摊，不进入正式排名。</p>
 {% for k,v in op.standard_scores.items() %}<p>{{k}}　{{v.score|f}}　<small>覆盖 {{v.coverage|f(true)}}</small></p>{% endfor %}
 <h2>Beta 参考评分</h2>
 <p>参考分 <b>{{op.beta_score.score|f if op.beta_score.score is not none else '不出分'}}</b> · 有效权重 {{op.beta_score.coverage|f(true)}} · 与正式评分分开，不参与排名。</p>
-<small>基础 EV 收益率（EBIT 和 EBITDA 各 5%）、参考核心 EBIT 利润率 8%、参考核心 EBITDA 利润率 7%、自由现金流率 15%、现金转化率、资本负担、营运资本率、现金转换天数、流动比率、营收增长各 10%。使用研究区间线性计分。有效权重不足 80% 或缺 EBIT 收益率不出分，缺项不重新分配，风险上限 {{op_config.risk_cap}}。</small></section>
+<small>核心收益率（Core EBIT 和 Core EBITDA 各 5%，优先估算 Operating EV，缺项回退 Basic EV）、参考核心 EBIT 利润率 8%、参考核心 EBITDA 利润率 7%、自由现金流率 15%、现金转化率、资本负担、营运资本率、现金转换天数、流动比率、营收增长各 10%。使用研究区间线性计分。有效权重不足 80% 或缺 EBIT 收益率不出分，缺项不重新分配，风险上限 {{op_config.risk_cap}}。</small></section>
 <details open><summary>合并报表计算公式与审核要求</summary>
 <p>标准 EBIT（息税前利润）＝合并净利润＋所得税＋当期费用化利息＝利润总额＋费用化利息。归母与少数损益只作核对。资本化利息不加回，融资租赁利息已含时只加一次。</p>
 <p>标准 EBITDA（息税折旧摊销前利润）＝ EBIT ＋ 已入损益的折旧摊销。固定资产、无形资产、长期待摊和使用权资产逐项查重，排除资本化和未售存货。减值不加回。</p>

@@ -224,6 +224,26 @@ def smoke(site):
                 else:
                     assert "Core EBITDA" in page.inner_text("#op-bridge")
                     beta = snapshot["operating"]["beta"]
+                    op = json.loads((site / "operating" / (folder.name + ".json")).read_text())
+                    assert op["latest"] == snapshot["operating"]
+                    assert page.eval_on_selector("#op-data", "e=>JSON.parse(e.textContent).latest") == op["latest"]
+                    page.select_option("#op-mode", "ref")
+                    page.eval_on_selector("#op-core", """(table,b)=>{
+                      const fmt=v=>v==null?'—':v.toLocaleString('zh-CN',{maximumFractionDigits:Math.abs(v)>1e4?2:5})
+                      for(const [label,key] of [['Core EBIT','core'],['Core EBITDA','core_da'],['Core NOPAT','core_nopat'],
+                        ['Core EBIT / EV','selected_ebit_yield'],['Core EBITDA / EV','selected_ebitda_yield'],['Core NOPAT / EV','selected_nopat_yield']]){
+                        const row=Array.from(table.rows).find(r=>r.cells[0].textContent===label)
+                        if(!row||row.cells[1].textContent!==fmt(b[key])||(b[key]!=null&&row.cells[2].textContent!=='PARTIAL'))
+                          throw Error(label+' mismatch: '+b[key])
+                      }
+                    }""", beta)
+                    page.select_option("#op-series", "core_da")
+                    if beta.get("core_da") is not None:
+                        assert beta["core_da_period"] in page.locator("#op-chart button").last.get_attribute("title")
+                    page.select_option("#op-mode", "strict")
+                    if op["latest"]["status"]["core"] != "VERIFIED":
+                        assert page.locator("#op-core tr").nth(3).locator("td").nth(1).inner_text() == "—"
+                    page.select_option("#op-mode", "auto")
                     for label, key in [("Core EBIT", "core"), ("Core EBITDA", "core_da")]:
                         if beta.get(key) is None:
                             continue

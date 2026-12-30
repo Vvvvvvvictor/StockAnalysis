@@ -211,6 +211,11 @@ def bridge(row, raw, candidates):
     # Independent cost subtotal plus identified recurring lines, no balancing plug.
     if row.get("subtotal") is not None:
         kept = {k: v for k, v in b["retained"].items() if v is not None}
+        for key in ("FIN_INTEREST_COST", "FIN_FEE_COST"):
+            if row.get(key) is not None:
+                kept[key] = row[key]
+            elif any(key in raw.get(t, {}).get("normalized", {}) for t in terms):
+                pending.append("重构期间不全 " + key)
         for a in lines:
             key = {
                 "investment_impairment": "ASSET_IMPAIRMENT_INCOME",
@@ -239,7 +244,11 @@ def bridge(row, raw, candidates):
         pending.append("收入或成本费用分项不齐，无法重构")
     if b["joint_income"] is not None:
         b["ex_joint_scenario"] = core - b["joint_income"]
-    if b.get("da") is not None and b.get("da_period") == p:
+    if (
+        p.endswith(("06-30", "12-31"))
+        and b.get("da") is not None
+        and b.get("da_period") == p
+    ):
         b["core_da_terms"] = terms
         b["da_parts"] = {
             k: row.get(k)
@@ -263,7 +272,16 @@ def bridge(row, raw, candidates):
 
 def derived(row, rolling):
     b = row["beta"]
-    end = b.get("ebitda_period")
+    end = next(
+        (
+            t
+            for t in sorted(rolling, reverse=True)
+            if str(int(row["period"][:4]) - 1) + "-12-31" <= t <= row["period"]
+            and t.endswith(("06-30", "12-31"))
+            and rolling[t]["beta"].get("core_da_period") == t
+        ),
+        None,
+    )
     if end:
         matched = rolling[end]["beta"]
         if matched.get("core_da_period") == end:
@@ -278,9 +296,12 @@ def derived(row, rolling):
             ):
                 b[k] = matched.get(k)
             b["matched_core"] = matched.get("core")
+            b["matched_da"] = matched.get("da")
+            b["matched_interest"] = any(
+                a["field"] == "FE_INTEREST_INCOME"
+                for a in matched.get("adjustments", [])
+            )
     b["core_roic"] = div(b.get("core_nopat"), b.get("average_capital"))
-    for k in ("core", "core_da", "core_nopat"):
-        b[k + "_basic_yield"] = div(b.get(k), b.get("basic"))
     for k in (
         "core_da",
         "core_nopat",
@@ -292,3 +313,133 @@ def derived(row, rolling):
         "core_nopat_basic_yield",
     ):
         b["status"][k] = "PARTIAL" if b.get(k) is not None else "UNAVAILABLE"
+
+
+def enterprise_values(row, raw):
+    """Pair each denominator with earnings from the same scope."""
+    from .operating_beta import DEBT
+
+    b = row["beta"]
+    basic = b.get("basic")
+    cash = row.get("END_CCE")
+    funds = row.get("MONETARYFUNDS")
+    costs = row.get("OPERATE_COST")
+    inputs = b["capital_inputs"] = {
+        k: row.get(k)
+        for k in DEBT
+        + [
+            "market",
+            "MINORITY_EQUITY",
+            "PREFERRED_SHARES",
+            "PERPETUAL_BOND",
+            "END_CCE",
+            "MONETARYFUNDS",
+            "TRADE_FINASSET",
+            "DERIVE_FINASSET",
+            "OTHER_NONCURRENT_FINASSET",
+            "OTHER_EQUITY_INVEST",
+            "LONG_EQUITY_INVEST",
+            "CREDITOR_INVEST",
+            "OTHER_CREDITOR_INVEST",
+            "OPERATE_COST",
+        ]
+    }
+    for k in ("RESTRICTED_CASH", "WEALTH_PRODUCTS", "TIME_DEPOSITS"):
+        items = [
+            i
+            for i in raw.get("document", {}).get("items", [])
+            if i["field"] == k and i["paired"] and i["section"] == "附注"
+        ]
+        inputs[k] = items[0]["value"] if len(items) == 1 else None
+    b["ev_missing"] = [k for k, v in inputs.items() if v is None]
+    b["ev_assumptions"] = [
+        "Basic EV = 市值 + 已列融资负债 + 少数及优先资本 − 期末现金等价物。",
+        "估算以 30 天营业成本作必要储备上限，未校准。现金等价物视为可用，利息归属暂按资金收益。货币资金差额不能直接认定为受限现金。",
+        "附注理财、定存及受限款仅作核对。投资、公允价值和联营损益保留，相关资产不另扣。",
+    ]
+    reasons = b["ev_blockers"] = []
+    if basic is None:
+        reasons.append("缺 Basic EV")
+    if costs is None or costs <= 0:
+        reasons.append("缺正值 OPERATE_COST TTM")
+    restricted = inputs["RESTRICTED_CASH"]
+    if (
+        cash is None
+        or funds is None
+        or not 0 <= cash <= funds
+        or (restricted is not None and not 0 <= restricted <= funds - cash)
+    ):
+        reasons.append("END_CCE、MONETARYFUNDS 与受限资金范围待核")
+    if not any(a["field"] == "FE_INTEREST_INCOME" for a in b["adjustments"]):
+        reasons.append("FE_INTEREST_INCOME 未完整剥离")
+    estimated = None
+    if not reasons:
+        inputs["reserve"] = min(cash, costs * 30 / 365)
+        estimated = basic + inputs["reserve"]
+    verified = (
+        row.get("ev")
+        if row["status"]["core"] == "VERIFIED" and not row.get("issues")
+        else None
+    )
+    tiers = row["ev_tiers"] = {}
+    for name, ev in (
+        ("basic", basic),
+        ("estimated", estimated),
+        ("verified", verified),
+    ):
+        strict = name == "verified"
+        status = {"basic": "PARTIAL", "estimated": "ESTIMATED", "verified": "VERIFIED"}[
+            name
+        ]
+        tier = tiers[name] = dict(
+            value=ev, status=status if ev is not None else "UNAVAILABLE"
+        )
+        for key, label in (
+            ("core", "ebit"),
+            ("core_da", "ebitda"),
+            ("core_nopat", "nopat"),
+        ):
+            profit = (
+                row.get("nopat" if key == "core_nopat" else key)
+                if strict
+                else b.get(key)
+            )
+            if strict and key == "core_da" and row["status"]["core_da"] != "VERIFIED":
+                profit = None
+            if (
+                name == "estimated"
+                and key == "core_da"
+                and not b.get("matched_interest")
+            ):
+                profit = None
+            tier[label + "_yield"] = div(profit, ev)
+            tier[label + "_multiple"] = (
+                div(ev, profit) if ev is not None and ev > 0 else None
+            )
+            if not strict:
+                for suffix in ("_yield", "_multiple"):
+                    field = key + "_" + name + suffix
+                    b[field] = tier[label + suffix]
+                    b["status"][field] = (
+                        "PARTIAL" if b[field] is not None else "UNAVAILABLE"
+                    )
+    if (
+        estimated is not None
+        and b.get("core_da") is not None
+        and not b.get("matched_interest")
+    ):
+        b["ev_assumptions"].append(
+            "Core EBITDA 同期资金利息未完整剥离，单独回退 Basic EV。"
+        )
+    b["ev_basis"] = (
+        "estimated" if estimated is not None else "basic" if basic is not None else None
+    )
+    for label in ("ebit", "ebitda", "nopat"):
+        basis = b["ev_basis"]
+        if basis == "estimated" and label == "ebitda" and not b.get("matched_interest"):
+            basis = "basic"
+        b[label + "_basis"] = basis
+        for suffix in ("_yield", "_multiple"):
+            b["selected_" + label + suffix] = (
+                tiers[basis][label + suffix] if basis else None
+            )

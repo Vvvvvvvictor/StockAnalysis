@@ -55,6 +55,21 @@ def merge(raw, doc):
             ):
                 continue
             peers = [a for a in doc["items"] if a["section"] == section]
+            if k in ("FIN_INTEREST_COST", "FIN_FEE_COST"):
+                checks = item.get("checks", {})
+                if (
+                    k not in values
+                    and {"TOTAL_OPERATE_INCOME", "OPERATE_PROFIT"} <= checks.keys()
+                    and all(
+                        values.get(field) == amount for field, amount in checks.items()
+                    )
+                    and sum(a["field"] == k for a in peers) == 1
+                ):
+                    values[k] = item["value"]
+                    sources[k] = (
+                        f"PDF {doc['id']} p.{item['page']} PARTIAL 合并收入及营业利润核对"
+                    )
+                continue
             if (
                 k == "LIAB_EQUITY"
                 or k in values
@@ -228,7 +243,7 @@ def beta_score(row, c, risks):
     refs = row.get("beta", {})
     points = coverage = 0
     for k, w in c["beta"].items():
-        value = refs.get(k, row.get(k))
+        value = refs.get("selected_" + k, refs.get(k, row.get(k)))
         if value is None:
             continue
         lo, hi = c["ranges"][k]
@@ -240,7 +255,8 @@ def beta_score(row, c, risks):
     return {
         "coverage": ratio,
         "score": min(c["risk_cap"] if risks else 100, 100 * points / total)
-        if ratio >= 0.8 and refs.get("ebit_yield") is not None
+        if ratio >= 0.8
+        and refs.get("selected_ebit_yield", refs.get("ebit_yield")) is not None
         else None,
     }
 
@@ -280,8 +296,8 @@ def align(row, rolling, previous, raw):
                 )
             break
     b["ebitda_yield"] = div(b.get("ebitda"), b.get("basic"))
-    b["ev_ebit"] = div(b.get("basic"), b.get("ebit"))
-    b["ev_ebitda"] = div(b.get("basic"), b.get("ebitda"))
+    for k in ("ebit", "ebitda"):
+        b["ev_" + k] = div(b["basic"], b.get(k)) if (b.get("basic") or 0) > 0 else None
     b["interest_cover"] = div(b.get("ebit"), row.get("FE_INTEREST_EXPENSE"))
     rate = div(row.get("INCOME_TAX"), row.get("TOTAL_PROFIT"))
     if rate is not None and 0 <= rate < 1 and b.get("ebit") is not None:

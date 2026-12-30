@@ -94,3 +94,75 @@ def test_matched_core_only():
     derived(r, {h: matched})
     assert r["beta"]["core_da"] == 29 and r["beta"]["core_da_margin"] == 0.29
     assert r["beta"]["core"] == 100
+
+
+def test_combined_financial_expenses():
+    from vrt.operating_filings import finance_lines
+    from vrt.operating_beta import merge
+
+    text = """2025 年度合并及公司利润表
+单位为人民币千元
+合并 合并 公司 公司
+一、营业总收入  10,000  9,000  50  60
+利息支出  四(23)  (12)  (3)  -  -
+手续费及佣金支出  (234)  (231)  -  -
+三、营业利润  5,000  4,000  50  60"""
+    doc = filing()
+    doc["items"] = list(finance_lines(text, P))
+    raw = dict(
+        TOTAL_OPERATE_INCOME=10000000, OPERATE_PROFIT=5000000, published="2026-01-02"
+    )
+    result = merge(raw, doc)
+    assert result["FIN_INTEREST_COST"] == -12000
+    assert result["FIN_FEE_COST"] == -234000
+    assert "FIN_FEE_COST" not in merge(dict(raw, OPERATE_PROFIT=1), doc)
+    assert not list(finance_lines(text.replace("千元", "元"), P))
+
+
+def test_reference_ev_scope_and_sign():
+    from vrt.operating_core import enterprise_values
+
+    b = dict(
+        core=10,
+        core_da=15,
+        core_nopat=8,
+        basic=100,
+        matched_interest=True,
+        adjustments=[dict(field="FE_INTEREST_INCOME")],
+        status={},
+    )
+    r = dict(
+        beta=b,
+        END_CCE=50,
+        MONETARYFUNDS=60,
+        OPERATE_COST=365,
+        TRADE_FINASSET=30,
+        TRADE_FINASSET_NOTFVTPL=30,
+        status={"core": "PARTIAL", "core_da": "PARTIAL"},
+    )
+    enterprise_values(r, {})
+    assert r["ev_tiers"]["estimated"]["value"] == 130
+    assert b["selected_ebit_yield"] == 10 / 130
+    assert b["selected_ebitda_multiple"] == 130 / 15
+    assert b["core_nopat_basic_yield"] == 0.08
+    assert r["ev_tiers"]["verified"]["value"] is None
+    b["matched_interest"] = False
+    enterprise_values(r, {})
+    assert b["selected_ebitda_yield"] == 0.15
+    r["MONETARYFUNDS"] = 45
+    enterprise_values(r, {})
+    assert b["ev_basis"] == "basic" and b["ev_blockers"]
+    for ev in (0, -1, None):
+        b["basic"] = ev
+        enterprise_values(r, {})
+        assert b["selected_ebit_yield"] is None and b["selected_ebit_multiple"] is None
+    r.update(
+        status={"core": "VERIFIED", "core_da": "VERIFIED"},
+        ev=70,
+        core=7,
+        nopat=6,
+        core_da=14,
+    )
+    enterprise_values(r, {})
+    assert r["ev_tiers"]["verified"]["ebit_yield"] == 0.1
+    assert r["ev_tiers"]["verified"]["ebitda_multiple"] == 5

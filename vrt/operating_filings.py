@@ -294,6 +294,92 @@ def extract(text, period):
     return items
 
 
+def finance_lines(text, period):
+    """Parenthesized expenses in combined group/company statements, CNY thousands."""
+    for page, body in enumerate(text.split("\f"), 1):
+        compact = re.sub(r"\s", "", body)
+        if "人民币千元" not in compact:
+            continue
+        fields = {}
+        checks = {}
+        if (
+            "合并及公司利润表" in compact
+            and "合并合并公司公司" in compact
+            and "营业总收入" in compact
+            and period[:4] + "年" in compact
+            and (not period.endswith("09-30") or "年1-9月" in compact)
+        ):
+            for label, key in (
+                ("营业总收入", "TOTAL_OPERATE_INCOME"),
+                ("营业利润", "OPERATE_PROFIT"),
+                ("投资收益", "INVEST_INCOME"),
+            ):
+                anchor = re.search(
+                    r"^\s*(?:[一二三]、)?" + label + r"\s+(?:四\(\d+\)\s+)?([\d,]+)\s+",
+                    body,
+                    re.M,
+                )
+                if anchor:
+                    checks[key] = int(anchor[1].replace(",", "")) * 1000
+            fields = {
+                "利息支出": "FIN_INTEREST_COST",
+                "手续费及佣金支出": "FIN_FEE_COST",
+            }
+        if "本集团除金融业务" in body and "汇兑损益" in body:
+            fields = {"汇兑损益": "FX_RESULT", "其他": "OTHER_FIN_RESULT"}
+            body = body.split("本集团除金融业务", 1)[-1]
+            body = "\n".join(
+                body.splitlines()[
+                    : next(
+                        i
+                        for i, line in enumerate(body.splitlines())
+                        if "汇兑损益" in line
+                    )
+                    + 2
+                ]
+            )
+        if (
+            "专项补助" in compact
+            and "进项税加计扣除" in compact
+            and "其他收益" in compact
+        ):
+            fields = {"专项补助": "SPECIAL_GRANTS", "进项税加计扣除": "VAT_CREDIT"}
+        for label, key in fields.items():
+            hits = [
+                line
+                for line in body.splitlines()
+                if re.match(r"^\s*(?:加：)?" + label + r"\s+", line)
+            ]
+            if len(hits) != 1:
+                continue
+            line = hits[0].strip()
+            match = re.search(
+                r"\s+(?:四\(\d+\)\s+)?(\([\d,]+\)|[\d,]+)\s+\(?[\d,]+\)?(?:\s|$)", line
+            )
+            if not match:
+                continue
+            printed = match[1]
+            if key.endswith("_COST") and not printed.startswith("("):
+                continue
+            yield dict(
+                checks=checks,
+                section="利润表" if key.endswith("_COST") else "附注",
+                page=page,
+                label=label,
+                field=key,
+                value=int(printed.replace(",", "").strip("()"))
+                * 1000
+                * (-1 if printed.startswith("(") else 1),
+                scale=1000,
+                printed=printed,
+                excerpt=line,
+                column="current",
+                basis="ytd",
+                paired=True,
+                status="PENDING_REVIEW",
+            )
+
+
 def parse(doc, blob):
     if b"%PDF-" not in blob[:1024]:
         raise ValueError("PDF header")
@@ -317,7 +403,7 @@ def parse(doc, blob):
         version=doc["version"],
         sha256=hashlib.sha256(blob).hexdigest(),
         unit="CNY",
-        items=extract(body, doc["period"]),
+        items=extract(body, doc["period"]) + list(finance_lines(body, doc["period"])),
     )
 
 
