@@ -1,7 +1,7 @@
-from vrt.operating_beta import beta_score, merge, reference
+from vrt.operating_beta import merge, depreciation
 from vrt.operating_filings import extract, evidence
 from vrt.operating import DA
-from vrt.store import ROOT, configure, atomic, dump
+from vrt.store import atomic, dump
 
 P = "2025-12-31"
 
@@ -64,41 +64,6 @@ def test_correction_cutoff_and_merge(tmp_path):
     assert "CONTRACT_ASSET" not in merge(raw, get("21"))
 
 
-def test_beta_keeps_strict_separate():
-    p = "2026-09-30"
-    row = dict(
-        period=p,
-        kind="TTM",
-        ebit=100,
-        fcf=10,
-        status={"ebit": "PARTIAL"},
-        market=500,
-        TOTAL_OPERATE_INCOME=700,
-    )
-    d = {
-        P: dict(zip(DA, [10, 3, 1, 4])),
-        p: dict(SHORT_LOAN=2, MINORITY_EQUITY=3, END_CCE=25, MONETARYFUNDS=31),
-    }
-    b = reference(row, d, {}, DA)
-    assert (
-        "ebitda" not in b
-        and "da_period" not in b
-        and b["basic"] == 480
-        and b["traditional"] == 474
-    )
-    assert "ebitda" not in row and b["status"]["nwc"] == "UNAVAILABLE"
-    del d[P][DA[2]]
-    del d[p]["SHORT_LOAN"]
-    b = reference(row, d, {}, DA)
-    assert "ebitda" not in b and "net" not in b
-    assert (
-        beta_score(
-            {"beta": {"ebit_yield": 1}}, configure(ROOT / "config")["operating"], []
-        )["score"]
-        is None
-    )
-
-
 def test_combined_reference_and_conflicting_alias():
     raw = {"TRADE_FINASSET": 1, "TRADE_FINASSET_NOTFVTPL": 2}
     assert "TRADE_FINASSET" not in merge(raw, None)
@@ -106,49 +71,18 @@ def test_combined_reference_and_conflicting_alias():
     row = dict(period=P, kind="年度", ebit=31, fcf=10, status={"ebit": "PARTIAL"})
     doc = {"document": {"items": [{"field": "COMBINED_DA", "status": "MATCHED"}]}}
     a = {"FA_IR_DEPR": 11}
-    assert reference(row, {P: a}, {P: doc}, DA)["ebitda"] == 42
+    assert depreciation(a, doc, DA) == 11
     a["IA_AMORTIZE"] = 1
-    assert "ebitda" not in reference(row, {P: a}, {P: doc}, DA)
+    assert depreciation(a, doc, DA) is None
+    assert depreciation(a, {}, DA) == 12
 
 
-def test_beta_weights_and_risk_cap():
-    cfg = configure(ROOT / "config")["operating"]
-    beta = {k: cfg["ranges"][k][int(w > 0)] for k, w in cfg["beta"].items()}
-    del beta["nwc_ratio"], beta["ccc"]
-    row = {"beta": beta}
-    assert beta_score(row, cfg, []) == {"coverage": 0.8, "score": 80}
-    assert beta_score(row, cfg, ["risk"])["score"] == cfg["risk_cap"]
-    del beta["sales_growth"]
-    assert beta_score(row, cfg, [])["score"] is None
+def test_noncurrent_note_only():
+    from vrt.operating_filings import deposit_lines
 
-
-def test_common_period_and_no_forward_use():
-    from vrt.operating import terms
-    from vrt.operating_beta import align
-
-    dates = ["2026-09-30", "2026-06-30", P, "2025-06-30"]
-    values = {t: dict(zip(DA, [i, 3, 1, 4])) for i, t in enumerate(dates, 1)}
-    del values[dates[0]][DA[1]]
-    rolling = {}
-    for i, t in enumerate(dates):
-        r = dict(
-            period=t,
-            kind="TTM",
-            terms=terms(t, "TTM"),
-            ebit=100 + i,
-            fcf=5,
-            status={"ebit": "PARTIAL"},
-            market=None,
-            TOTAL_OPERATE_INCOME=10,
-        )
-        r["beta"] = reference(r, values, {}, DA)
-        rolling[t] = r
-    align(rolling[dates[0]], rolling, {}, {})
-    b = rolling[dates[0]]["beta"]
-    assert b["ebit"] == 100 and b["matched_ebit"] == 101
-    assert b["da"] == 9 and b["ebitda"] == 110 and b["ebitda_period"] == dates[1]
-    align(rolling[dates[-1]], rolling, {}, {})
-    assert "ebitda" not in rolling[dates[-1]]["beta"]
+    t = "30、 其他非流动资产\n单位：元 账面价值\n定期存款及\n10.00 10.00 8.00 8.00\n大额存单\n合计 11.00 11.00 9.00 9.00"
+    assert list(deposit_lines(t))[0]["value"] == 10
+    assert not list(deposit_lines(t.replace("其他非流动资产", "货币资金")))
 
 
 def test_replay_same_day_and_correction():

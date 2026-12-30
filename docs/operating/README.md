@@ -1,5 +1,8 @@
 # OP1 财务指标字典与实库验收
 
+经营分析以 [OP2 计算及评分规则](unified/README.md) 为准。下文的审核要求仅适用于原估值流程或历史版本。经营指标在有合理数值时直接参与评分。
+
+
 [逐股结果与旧分](companies.csv) · [字段覆盖](fields.csv) · [历史明细](history.csv.gz) · [研究参数](../../config/operating.yaml)
 
 ## 范围与数据

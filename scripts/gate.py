@@ -32,20 +32,25 @@ for x in snapshots:
         raise ValueError(f"{symbol} inconsistent operating exports")
     if op["bank"]:
         continue
-    b = row["beta"]
+    b = row
     if b.get("core") is not None and (
-        not b["adjustments"]
+        not b["adjustments"] and not any("缺项" in msg for msg in b["pending"])
         or abs(b["core"] - b["ebit"] - sum(a["effect"] for a in b["adjustments"]))
         > 0.02
     ):
         raise ValueError(f"{symbol} invalid core bridge")
+    if b.get("ev") is not None:
+        assets=b["deductions"]
+        expected=b["market"]+b["debt"]+b["minority"]+b["preferred"]-sum(assets.values())
+        if abs(expected-b["ev"])>.02 or {"MONETARYFUNDS","END_CCE"}<=assets.keys():
+            raise ValueError(f"{symbol} invalid EV bridge")
     if b.get("core_da") is not None:
         source = next(
             t
             for t in op["rows"]
             if t["period"] == b["core_da_period"] and t["kind"] == "TTM"
         )
-        ref = source["beta"]
+        ref = source
         if (
             ref["da_period"] != source["period"]
             or abs(ref["core"] + ref["da"] - b["core_da"]) > 0.02

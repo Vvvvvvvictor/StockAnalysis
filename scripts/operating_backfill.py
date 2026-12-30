@@ -68,15 +68,38 @@ def collect(db, folder, symbol, http, since, cache=None, kind=None, events=()):
                 parsed = parse(doc, local.read_bytes())
                 if parsed["sha256"] != cached["sha256"]:
                     raise ValueError(f"PDF revision mismatch: {path}")
-                seen = {a["field"] for a in cached["items"]}
+                seen = {a["field"] for a in cached["items"] if a["paired"]}
                 extra = [
                     a
                     for a in parsed["items"]
-                    if a["field"] not in seen
+                    if (
+                        a["paired"]
+                        or a["field"]
+                        in {
+                            "FIN_INTEREST_COST",
+                            "FIN_FEE_COST",
+                            "FX_RESULT",
+                            "OTHER_FIN_RESULT",
+                            "SPECIAL_GRANTS",
+                            "VAT_CREDIT",
+                        }
+                    )
+                    and a not in cached["items"]
+                    and a["field"] not in seen
                     and a["field"]
                     in {
                         "FIN_INTEREST_COST",
                         "FIN_FEE_COST",
+                        "OTHER_NONCURRENT_ASSET",
+                        "NONCURRENT_DEPOSITS",
+                        "MATURING_PRODUCTS",
+                        "CURRENT_PRODUCTS",
+                        "OTHER_CURRENT_ASSET",
+                        "NONCURRENT_ASSET_1YEAR",
+                        "MONETARYFUNDS",
+                        "TOTAL_ASSETS",
+                        "TRADE_DISPOSAL",
+                        "TRADE_FAIR_VALUE",
                         "FX_RESULT",
                         "OTHER_FIN_RESULT",
                         "SPECIAL_GRANTS",

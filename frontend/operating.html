@@ -1,46 +1,33 @@
 <article id="operating">
-<small>{{op_config.version}}　/　独立研究 · 未校准 · 不参与正式排名</small>
+<small>{{op_config.version}}　/　独立研究 · 未校准</small>
 <h1>纯经营价值与企业质量分析</h1>
-{% if not op or not op.bank %}
-<label>核心指标口径 <select id="op-mode"><option value="auto">优先 VERIFIED，缺项用参考</option><option value="strict">仅正式 VERIFIED</option><option value="ref">仅参考</option></select></label>
-{% endif %}
 <script type="application/json" id="op-pool">{{op_list|tojson}}</script>
 {% if op %}
 <script type="application/json" id="op-data">{{op|tojson}}</script>
 <script type="application/json" id="op-names">{{field_names|tojson}}</script>
 <p>{{op.latest.period}} {{op.latest.kind}}　{{op.industry}} · {{'金融专用' if op.bank else '重资产' if op.heavy else '一般企业'}}　<a href="../../operating/{{op.symbol|slug}}.json">明细与版本 ↗</a></p>
 <section id="op-formal"><div class="kpis">
-{% for label,key in [('正式口径综合','total'),('经营质量','quality'),('估值吸引力','price'),('旧筛选','old')] %}<div>{{label}}<b>{{op[key]|f}}</b></div>{% endfor %}</div>
+{% for label,key in [('综合经营评分','total'),('经营质量','quality'),('估值吸引力','price'),('旧筛选','old')] %}<div>{{label}}<b>{{op[key]|f}}</b></div>{% endfor %}</div>
 <p>{{op.grade or '不评级'}} · {{op.category or '暂不能判断价格与质量是否匹配'}} · 可信度{{op.confidence}} · {{op.details|length}} 项有效 · 权重覆盖 {{op.coverage|f(true)}}</p>
 {% for k,v in op.scores.items() %}<p>{{k}}　<progress value="{{v.score or 0}}" max="100"></progress>　{{v.score|f}}　<small>权重 {{op_config.weights[k]}}% · 覆盖 {{v.coverage|f(true)}}</small></p>{% endfor %}
-<small>维度覆盖低于 {{op_config.minimum|f(true)}} 不计分。任一维度不足不出总分。触发风险时综合分上限 {{op_config.risk_cap }}。</small>
+<small>按有效指标与维度权重归一。触发风险时综合分上限 {{op_config.risk_cap }}。</small>
 <div id="op-report"></div>
 <details><summary>指标得分、权重与缺口</summary><div class="scroll" id="op-grades"></div></details>
 </section>
 {% if op.broker %}
-<p>券商专用 · 累计归母净利润、加权 ROE、总资产收益率及同比增长。净资本与风险覆盖率缺失，不出综合分。普通企业指标不适用。</p>
+<p>券商专用 · 累计归母净利润、加权 ROE、总资产收益率及同比增长。成本收入比以销管研费用合计除以收入估算，缺证券子公司净资本及风险资本准备合计，按有效维度评分。普通企业指标不适用。</p>
 {% elif op.bank %}
 <p>金融专用分组以成本收入比衡量服务效率，现金维度为历史派息估计，分红持续性待核。累计收益率仅比较同期。沿用原金融估值。</p>
 {% else %}
-<section id="op-reference"><h2>标准口径参考分 · ESTIMATED</h2>
-<p>采用相同维度权重与门槛，仅按绝对区间计分。参考收益率使用基础 EV，效率使用参考 ROIC 和周转率。缺项不分摊，不进入正式排名。</p>
-{% for k,v in op.standard_scores.items() %}<p>{{k}}　{{v.score|f}}　<small>覆盖 {{v.coverage|f(true)}}</small></p>{% endfor %}
-<h2>Beta 参考评分</h2>
-<p>参考分 <b>{{op.beta_score.score|f if op.beta_score.score is not none else '不出分'}}</b> · 有效权重 {{op.beta_score.coverage|f(true)}} · 与正式评分分开，不参与排名。</p>
-<small>核心收益率（Core EBIT 和 Core EBITDA 各 5%，优先估算 Operating EV，缺项回退 Basic EV）、参考核心 EBIT 利润率 8%、参考核心 EBITDA 利润率 7%、自由现金流率 15%、现金转化率、资本负担、营运资本率、现金转换天数、流动比率、营收增长各 10%。使用研究区间线性计分。有效权重不足 80% 或缺 EBIT 收益率不出分，缺项不重新分配，风险上限 {{op_config.risk_cap}}。</small></section>
-<details open><summary>合并报表计算公式与审核要求</summary>
-<p>标准 EBIT（息税前利润）＝合并净利润＋所得税＋当期费用化利息＝利润总额＋费用化利息。归母与少数损益只作核对。资本化利息不加回，融资租赁利息已含时只加一次。</p>
-<p>标准 EBITDA（息税折旧摊销前利润）＝ EBIT ＋ 已入损益的折旧摊销。固定资产、无形资产、长期待摊和使用权资产逐项查重，排除资本化和未售存货。减值不加回。</p>
-<p>Core EBIT（核心息税前利润）＝ EBIT − 非经营损益 − 独立核定的一次性经营损益，收益为正，损失为负。重构＝收入−营业成本−销售、管理、研发费用−税金及附加−其他经营成本（含正常减值、汇兑及手续费）＋经常经营收益。差额＝桥接−重构。</p>
-<p>Core EBITDA ＝ Core EBIT ＋ 留在核心业务损益内的折旧摊销。Operating EV（经营性企业价值）＝普通股市值＋含租赁有息债＋少数权益价值＋优先资本−超额现金−其他非经营资产。剥离资产及其损益须匹配。短租与低价值租金留在成本。</p>
-<p>核心税后经营利润 NOPAT＝核心息税前利润×（1−正常税率）。核心 ROIC＝核心税后经营利润÷平均投入资本。收益率＝对应核心利润或正常企业自由现金流÷经营性企业价值，倍数取倒数。简单自由现金流 FCF＝经营净现金−购建长期资产付现。</p>
-<p>经营净营运资本 NWC＝经营性流动资产−无息经营流动负债。现金转换周期 CCC＝应收天数＋库存天数−应付天数。负占用需结合付款逾期和现金流判断。</p>
-<p>东方财富合并口径，单位元。单季用累计差，滚动十二个月 TTM＝本年累计＋上年全年−上年同期。历史为当前修订回看。VERIFIED 已核实 · ESTIMATED 估算 · PARTIAL 待核 · UNAVAILABLE 无法计算 · NOT_APPLICABLE 不适用。缺项保留空缺。</p></details>
+<details><summary>经营指标公式与数据来源</summary>
+<p>利润总额加费用化利息得到 EBIT。逐项调整非经营和一次性损益得到 Core EBIT，按同期有效税率计算 Core NOPAT。EBITDA 取同期利润加现金流补充表折摊。利润、现金流按季度滚动，折摊按半年滚动。波动率为近八季内不同截止期利润率的总体标准差。</p>
+<p>Operating EV 取市值加已列融资负债、少数权益及优先资本，减可识别金融资产。租赁负债和一年内到期额各计一次，普通票据按经营处理。现金等价物只在缺货币资金时替代。固定收益产品含质押部分，未按可动用性折价。未单列优先资本及融资行暂按不重大。净金融资产率以总资产为分母。投入资本为合并权益减净金融资产，回报率和周转率取期初期末平均投入资本。增量回报率为同比税后经营利润增量除以平均资本增量。</p>
+<p>FCFF 以经营现金流减购建长期资产支出估算，假设利息列入筹资活动。所有者收益以同期经营现金流减折摊估算，折摊代理维持性资本开支。收益率与倒数倍数共用同一评分权重。金额单位为元，比率用小数表示。</p></details>
 {% endif %}
 {% if op.filing_history and not op.bank %}
 <details><summary>按原文公告日回放 · 待核候选</summary>
 <p>逐次读取当时已经公开的财报，仅使用可定位本期的配对金额。后续修订从更正公告日起可用。空白为原文提取或核对不足。这里不使用后来更新的接口值，也不作为交易信号。</p>
-<div class="scroll"><table><tr><th>公告日</th><th>期末</th><th>EBIT</th><th>折摊截止</th><th>折摊</th><th>参考 EBITDA 截止</th><th>参考 EBITDA</th><th>参考 Core EBIT</th><th>参考 Core EBITDA</th></tr>
+<div class="scroll"><table><tr><th>公告日</th><th>期末</th><th>EBIT</th><th>折摊截止</th><th>折摊</th><th>EBITDA 截止</th><th>EBITDA</th><th>Core EBIT</th><th>Core EBITDA</th></tr>
 {% for v in op.filing_history|reverse %}<tr><td>{{v.asof}}</td><td>{{v.period}}</td><td>{{v.ebit|f}}</td><td>{{v.da_period or '—'}}</td><td>{{v.da|f}}</td><td>{{v.ebitda_period or '—'}}</td><td>{{v.ebitda|f}}</td><td>{{v.core|default(none)|f}}</td><td>{{v.core_da|default(none)|f}}</td></tr>{% endfor %}
 </table></div></details>
 {% endif %}

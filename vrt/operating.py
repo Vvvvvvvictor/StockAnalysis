@@ -1,12 +1,11 @@
 """Independent consolidated analysis. Never mutates valuation snapshots."""
 
 import itertools
-import re
 from math import isfinite
 from statistics import median, pstdev
 
-from .operating_beta import EXTRA, align, beta_score, dimensions, merge, reference
-from .operating_core import adjustments, api_entries, bridge, derived, enterprise_values
+from .operating_beta import EXTRA, merge, depreciation, DEBT, WC_ASSETS, WC_LIABS
+from .operating_core import adjustments, api_entries, bridge, enterprise_values
 from .operating_filings import evidence
 from .screen import div
 
@@ -123,396 +122,197 @@ def terms(p, kind):
     return {p: 1, shift(p, -int(p[5:7]) // 3): 1, shift(p, -4): -1}
 
 
-def reviewed(raw, r, asof):
-    # A sign-off expires on any statement revision.
-    if (
-        r.get("status") in ("VERIFIED", "ESTIMATED")
-        and r.get("evidence")
-        and r.get("reviewer")
-        and raw["published"] <= r.get("date", "") <= asof
-        and r.get("revisions") == raw["revisions"]
-        and raw["revisions"]
-        and all(raw["revisions"].values())
-        and r.get("scope")
-        and re.fullmatch("[0-9a-f]{64}", r.get("document_hash", ""))
-        and r.get("hash_checked") is True
-        and (r["status"] == "VERIFIED" or r.get("assumption"))
-    ):
-        return r
-    return {}
-
-
-def cumulative(raw, r, events):
+def cumulative(raw):
     d = {k: raw.get(k) for k in FLOW + STOCK}
-    d.update(
-        review=r.get("status"),
-        scope=r.get("scope"),
-        events=events,
-        applied=[],
-        issues=[],
-    )
-    for field, source in r.get("confirmed_zero", {}).items():
-        if field in d and d[field] is None and source:
-            d[field] = 0
+    d["issues"] = []
     taxbase = add(d["NETPROFIT"], d["INCOME_TAX"])
-    pre = d["TOTAL_PROFIT"]
-    d["difference"] = sub(taxbase, pre)
-    if d["difference"] is not None and abs(d["difference"]) > 0.02:
-        d["issues"].append("合并利润勾稽不符")
-        return d
-    if pre is None and taxbase is not None:
-        check = sub(
-            add(d["OPERATE_PROFIT"], d["NONBUSINESS_INCOME"]), d["NONBUSINESS_EXPENSE"]
-        )
-        if (check is not None and abs(check - taxbase) > 0.02) or (
-            check is None and not r.get("complete")
-        ):
-            d["issues"].append("缺利润总额，营业利润及营业外净额无法核对")
-            return d
+    d["difference"] = sub(taxbase, d["TOTAL_PROFIT"])
+    if d["TOTAL_PROFIT"] is None:
         d["TOTAL_PROFIT"] = taxbase
-    d["ebit"] = add(d["TOTAL_PROFIT"], d["FE_INTEREST_EXPENSE"])
-    d["checked"] = d["difference"] is not None and r.get("interest_checked") is True
-    # Reviewed P&L amounts only, each component disjoint and net of capitalisation.
-    da = r.get("da", {})
-    components = (
-        {"combined_ex_rou", "USERIGHT_ASSET_AMORTIZE"}
-        if r.get("combined_ex_rou")
-        else set(DA)
-    )
-    if (
-        r.get("disjoint_expensed")
-        and set(da) == components
-        and all(number(v) and v >= 0 for v in da.values())
-    ):
-        d["da"] = sum(da.values())
-    d["ebitda"] = add(d["ebit"], d.get("da"))
-    for key in (
-        "other_cost",
-        "recurring",
-        "lease_principal",
-        "lease_interest",
-        "maintenance",
-        "net_borrowing",
-        "after_tax_interest",
-        "cash_normalization",
-    ):
-        d[key] = r.get(key)
-    d["subtotal"] = sub(d["TOTAL_OPERATE_INCOME"], add(*(d[k] for k in COST)))
-    d["reconstruction"] = add(
-        sub(d["subtotal"], d["other_cost"]),
-        d["recurring"],
-    )
-    adjustments = r.get("adjustments", [])
-    ids = set()
-    excluded = set()
-    seen = set()
-    for a in adjustments:
-        key = a.get("id")
-        identity = (a.get("field"), a.get("asset"), a.get("effect"))
+    if d["FE_INTEREST_EXPENSE"] is None:
+        proxy = add(d["FINANCE_EXPENSE"], d["FE_INTEREST_INCOME"])
         if (
-            not key
-            or identity in seen
-            or not number(d.get(a.get("field")))
-            or (
-                a.get("field") in ("INVEST_INCOME", "FAIRVALUE_CHANGE_INCOME")
-                and not a.get("asset")
-            )
-            or key in ids
-            or a.get("field") not in CHECK
-            or not number(a.get("effect"))
-            or not a.get("reason")
-            or not a.get("source")
-            or a.get("status") != "APPROVED"
-            or a.get("kind") not in ("非经营", "一次性经营")
-            or (a["kind"] == "一次性经营" and not a.get("independent_review"))
-            or any(
-                e["event_id"] == key
-                and (
-                    e["review_status"] != "APPROVED"
-                    or e["pretax_amount"] != a["effect"]
-                )
-                for e in events
-            )
+            number(d["TOTAL_LIABILITIES"])
+            and number(d["ACCOUNTS_PAYABLE"])
+            and not any(d[k] for k in DEBT)
         ):
-            d["issues"].append("损益调整重复或缺审核依据")
-            return d
-        seen.add(identity)
-        ids.add(key)
-        if a.get("asset"):
-            excluded.add(a["asset"])
-    if (
-        r.get("complete")
-        and d["checked"]
-        and number(d["INVEST_INCOME"])
-        and all(r.get("classification", {}).get(k) for k in CHECK)
-        and d["scope"]
-        and all(
-            e["review_status"] == "REJECTED"
-            or (e["review_status"] == "APPROVED" and e["event_id"] in ids)
-            for e in events
-        )
-    ):
-        d["applied"] = adjustments
-        d["core"] = sub(d["ebit"], sum(a["effect"] for a in adjustments))
-        core = r.get("core_da", {})
-        if (
-            d.get("da") is not None
-            and set(core) == components
-            and all(number(v) and 0 <= v <= da[k] for k, v in core.items())
-        ):
-            d["operating_da"] = sum(core.values())
-            d["core_da"] = add(d["core"], d["operating_da"])
-        d["excluded"] = sorted(excluded)
+            d["FE_INTEREST_EXPENSE"] = 0
+            d["issues"].append("已披露负债无融资余额且未列利息费用，假设利息不重大")
+        elif proxy is not None and proxy > 0:
+            d["FE_INTEREST_EXPENSE"] = proxy
+            d["issues"].append("利息费用估算为财务费用加利息收入，含汇兑及手续费")
     return d
 
 
-def capital(d, r, cap):
-    # Point-in-time only. Current maturities include the current lease portion.
+def capital(d, raw, p, cap):
     d["market"] = cap
     d["cash_gap"] = sub(d["MONETARYFUNDS"], d["END_CCE"])
     d["liquidity"] = div(d["TOTAL_CURRENT_ASSETS"], d["TOTAL_CURRENT_LIAB"])
-    d["nwc"] = sub(
-        add(
-            *(d[k] for k in ["ACCOUNTS_RECE", "NOTE_RECE", "INVENTORY", "PREPAYMENT"]),
-            r.get("other_current_operating_assets"),
-        ),
-        add(
-            d["ACCOUNTS_PAYABLE"],
-            d["NOTE_PAYABLE"],
-            d["CONTRACT_LIAB"],
-            r.get("other_current_operating_liabilities"),
-        ),
+    d["omitted_debt"] = [k for k in DEBT if d[k] is None]
+    debt = [d[k] for k in DEBT if number(d[k])]
+    d["debt"] = (
+        sum(debt)
+        if debt or number(d["TOTAL_LIABILITIES"]) and number(d["ACCOUNTS_PAYABLE"])
+        else None
     )
-    if not r.get("capital_checked"):
-        return
-    d["debt"] = add(
-        *(
-            d[k]
-            for k in [
-                "SHORT_LOAN",
-                "LONG_LOAN",
-                "BOND_PAYABLE",
-                "LEASE_LIAB",
-                "NONCURRENT_LIAB_1YEAR",
-            ]
-        ),
-        r.get("other_debt"),
+    d["minority"] = d["MINORITY_EQUITY"]
+    d["preferred"] = sum(
+        d[k] for k in ("PREFERRED_SHARES", "PERPETUAL_BOND") if number(d[k])
     )
-    d["net"] = sub(d["END_CCE"], d["debt"])
-    d["minority"] = r.get("minority_value", d["MINORITY_EQUITY"])
-    d["book_proxy"] = "minority_value" not in r
-    d["preferred"] = r.get("preferred_value")
     d["gross"] = add(cap, d["debt"], d["minority"], d["preferred"])
-    d["traditional"] = sub(d["gross"], d["MONETARYFUNDS"])
     d["basic"] = sub(d["gross"], d["END_CCE"])
-    if (
-        not r.get("cash_disjoint")
-        or d.get("excluded") != sorted(r.get("excluded_assets", {}))
-        or "excluded_assets" not in r
-    ):
-        return
-    d["excess"] = sub(
-        add(r.get("free_cash"), r.get("liquid_outside_cash")), r.get("reserve")
-    )
-    assets = r["excluded_assets"]
-    if set(assets).intersection(r.get("liquid_ids", [])) or not all(
-        number(v) and v >= 0 for v in assets.values()
-    ):
-        d["issues"].append("非经营资产重复或价值无效")
-        return
-    d["nonop"] = sum(assets.values())
-    d["excess_net"] = sub(d["excess"], d["debt"])
-    d["net_ratio"] = div(d["excess_net"], cap)
-    d["asset_ratio"] = div(d["nonop"], cap)
-    d["ev"] = sub(d["gross"], add(d["excess"], d["nonop"]))
-    d["capital"] = sub(r.get("operating_assets"), r.get("operating_liabilities"))
+    d["omitted_nwc"] = [k for k in WC_ASSETS + WC_LIABS if d[k] is None]
+    if any(number(d[k]) for k in WC_ASSETS) and any(number(d[k]) for k in WC_LIABS):
+        d["nwc"] = sum(d[k] for k in WC_ASSETS if number(d[k])) - sum(
+            d[k] for k in WC_LIABS if number(d[k])
+        )
+    assets = d["deductions"] = {}
+    cash = "MONETARYFUNDS" if number(d["MONETARYFUNDS"]) else "END_CCE"
+    for k in [
+        cash,
+        "TRADE_FINASSET",
+        "CREDITOR_INVEST",
+        "OTHER_CREDITOR_INVEST",
+        "OTHER_NONCURRENT_FINASSET",
+    ]:
+        if number(d[k]) and d[k] >= 0:
+            assets[k] = d[k]
+    d["asset_notes"] = {}
+    for key, parent in [
+        ("NONCURRENT_DEPOSITS", "OTHER_NONCURRENT_ASSET"),
+        ("MATURING_PRODUCTS", "NONCURRENT_ASSET_1YEAR"),
+        ("CURRENT_PRODUCTS", "OTHER_CURRENT_ASSET"),
+    ]:
+        for t in sorted(raw, reverse=True):
+            if t > p or t < shift(p, -4):
+                continue
+            doc = raw[t].get("document", {})
+            notes = [i for i in doc.get("items", []) if i["field"] == key]
+            if not notes:
+                continue
+            if len(notes) == 1:
+                note = notes[0]
+                ratio = div(note["value"], note["total"])
+                base = d[parent]
+                if ratio is not None and 0 <= ratio <= 1 and (t == p or number(base)):
+                    assets[key] = note["value"] if t == p else base * ratio
+                    d["asset_notes"][key] = dict(
+                        period=t,
+                        ratio=ratio,
+                        page=note["page"],
+                        url=doc["url"],
+                        label=note.get("label", key),
+                    )
+            break
+    d["nonop"] = sum(assets.values()) if cash in assets else None
+    d["net"] = sub(d["nonop"], d["debt"])
+    d["net_ratio"] = div(d["net"], d["TOTAL_ASSETS"])
+    d["ev"] = sub(d["gross"], d["nonop"])
+    d["capital"] = sub(d["TOTAL_EQUITY"], d["net"])
     d["capital_gap"] = sub(
-        d["capital"],
-        sub(add(d["TOTAL_EQUITY"], d["debt"]), add(d["excess"], r.get("nonop_book"))),
+        d["capital"], sub(sub(d["TOTAL_ASSETS"], d["TOTAL_LIABILITIES"]), d["net"])
     )
-    if d["capital"] is not None and (
-        d["capital"] <= 0 or d["capital_gap"] is None or abs(d["capital_gap"]) > 0.02
-    ):
-        d["issues"].append("投入资本异常或未对平")
-        d["capital"] = None
 
 
-def period(data, p, kind, r):
+def period(data, p, kind):
     weights = terms(p, kind)
-    d = data[p]
-    out = {"period": p, "kind": kind, "terms": weights, "issues": list(d["issues"])}
-    for k in (
-        FLOW
-        + PROFIT
-        + [
-            "da",
-            "operating_da",
-            "subtotal",
-            "other_cost",
-            "recurring",
-            "reconstruction",
-            "lease_principal",
-            "lease_interest",
-            "maintenance",
-            "net_borrowing",
-            "after_tax_interest",
-            "cash_normalization",
-        ]
-    ):
+    out = {"period": p, "kind": kind, "terms": weights, "issues": [], "assumptions": []}
+    for k in FLOW + ["difference"]:
         vals = [data.get(t, {}).get(k) for t in weights]
         out[k] = (
             sum(w * v for w, v in zip(weights.values(), vals))
             if all(map(number, vals))
             else None
         )
-    parts = [data.get(t, {}) for t in weights]
-    out["issues"] = list(
-        dict.fromkeys(issue for a in parts for issue in a.get("issues", []))
-    )
-    if any(
-        number(a.get("core"))
-        and (
-            not number(a.get("reconstruction"))
-            or abs(a["core"] - a["reconstruction"]) > 0.02
+    for t in weights:
+        out["assumptions"].extend(
+            t + " " + msg for msg in data.get(t, {}).get("issues", [])
         )
-        for a in parts
-    ):
-        out["issues"].append("组成期间重构未对平")
-    if len({a.get("scope") for a in parts if a.get("scope")}) > 1 or any(
-        a.get("break") for a in parts
-    ):
-        out["issues"].append("合并范围变化，期间不可比")
-        for k in PROFIT:
-            out[k] = None
-    if any(number(out[k]) and out[k] < 0 for k in ["da", "operating_da"]) or (
-        number(out["operating_da"])
-        and number(out["da"])
-        and out["operating_da"] > out["da"] + 0.01
-    ):
-        out["issues"].append("折旧拆期异常")
-        out["core_da"] = out["ebitda"] = None
-    out["gap"] = sub(out["core"], out["reconstruction"])
-    if number(out["gap"]) and abs(out["gap"]) > 0.02:
-        out["issues"].append("核心利润重构差额待核")
-    status = (
-        "ESTIMATED"
-        if any(a.get("review") == "ESTIMATED" for a in parts)
-        else "VERIFIED"
-    )
-    out["status"] = {
-        k: "UNAVAILABLE"
-        if out[k] is None
-        else "PARTIAL"
-        if not all(a.get("checked") for a in parts)
-        or (k.startswith("core") and (out["gap"] is None or out["issues"]))
-        else status
-        for k in PROFIT
-    }
     g = out.get
-    sales = g("TOTAL_OPERATE_INCOME")
-    cfo = g("NETCASH_OPERATE")
-    capex = g("CONSTRUCT_LONG_ASSET")
-    out["fcf"] = sub(cfo, capex)
+    out["ebit"] = add(g("TOTAL_PROFIT"), g("FE_INTEREST_EXPENSE"))
+    out["subtotal"] = sub(g("TOTAL_OPERATE_INCOME"), add(*(g(k) for k in COST)))
+    sales, cfo, capex = (
+        g("TOTAL_OPERATE_INCOME"),
+        g("NETCASH_OPERATE"),
+        g("CONSTRUCT_LONG_ASSET"),
+    )
+    out["fcf"] = out["fcff"] = sub(cfo, capex)
     out["conversion"] = div(cfo, g("NETPROFIT"))
     out["burden"] = div(capex, cfo)
-    out["capex_da"] = div(capex, g("da"))
-    out["capex_ebitda"] = div(capex, g("ebitda"))
-    out["interest_cover"] = div(g("core"), g("FE_INTEREST_EXPENSE"))
-    rate = r.get("tax_rate")
-    out["nopat"] = (
-        g("core") * (1 - rate)
-        if number(rate) and 0 <= rate < 1 and number(g("core"))
-        else None
-    )
-    # Normalized CFO excludes financing payments. Lease principal forms part of net borrowing.
-    norm = add(cfo, g("cash_normalization"))
-    out["fcff"] = sub(norm, capex)
-    out["fcfe"] = sub(
-        add(g("fcff"), g("net_borrowing")),
-        add(g("lease_principal"), g("after_tax_interest")),
-    )
-    out["owner"] = sub(norm, g("maintenance"))
-    out["lease_cash_fcf"] = sub(
-        g("fcf"), add(g("lease_principal"), g("lease_interest"))
-    )
-    out["fcf_conversion"] = div(g("fcf"), g("core_da"))
-    out["fcf_nopat"] = div(g("fcf"), g("nopat"))
-    for k in PROFIT + ["nopat", "fcf", "owner"]:
-        out[k + "_margin"] = div(g(k), sales)
     if kind != "TTM":
         return out
+    d = data[p]
     previous = data.get(shift(p, -4), {})
-    for k in STOCK + [
-        "market",
-        "cash_gap",
-        "liquidity",
-        "nwc",
-        "debt",
-        "net",
-        "minority",
-        "book_proxy",
-        "preferred",
-        "gross",
-        "traditional",
-        "basic",
-        "excess",
-        "nonop",
-        "excess_net",
-        "net_ratio",
-        "asset_ratio",
-        "ev",
-        "capital_gap",
-        "capital",
-    ]:
-        out[k] = d.get(k)
+    out.update({k: v for k, v in d.items() if k not in FLOW + ["issues", "difference"]})
+    out["average"] = div(add(g("capital"), previous.get("capital")), 2)
+    out["turnover"] = div(sales, g("average"))
+    out["nwc_ratio"] = div(g("nwc"), sales)
+    out["nwc_delta"] = sub(g("nwc"), previous.get("nwc"))
+    out["ar_ratio"] = div(g("ACCOUNTS_RECE"), sales)
+    out["contract_ratio"] = div(g("CONTRACT_LIAB"), sales)
+    out["ap_ratio"] = div(g("ACCOUNTS_PAYABLE"), g("OPERATE_COST"))
     for key, k, den in [
         ("dso", "ACCOUNTS_RECE", sales),
         ("dio", "INVENTORY", g("OPERATE_COST")),
         ("dpo", "ACCOUNTS_PAYABLE", g("OPERATE_COST")),
     ]:
         out[key] = div(add(d[k], previous.get(k)), den * 2 / 365 if den else None)
+    if (
+        out["dio"] is None
+        and all(
+            data.get(shift(p, -i), {}).get("INVENTORY") is None
+            and number(data.get(shift(p, -i), {}).get("TOTAL_CURRENT_ASSETS"))
+            for i in range(5)
+        )
+        and number(out["dso"])
+        and number(out["dpo"])
+    ):
+        out["dio"] = 0
+        out["assumptions"].append("连续五季流动资产表未单列存货，假设存货周转天数为零")
     out["ccc"] = sub(add(g("dso"), g("dio")), g("dpo"))
-    out["nwc_delta"] = sub(g("nwc"), previous.get("nwc"))
-    out["ar_ratio"] = div(g("ACCOUNTS_RECE"), sales)
-    out["contract_ratio"] = div(g("CONTRACT_LIAB"), sales)
-    out["ap_ratio"] = div(g("ACCOUNTS_PAYABLE"), g("OPERATE_COST"))
-    out["nwc_ratio"] = div(g("nwc"), sales)
-    out["leverage"] = div(g("debt"), g("core_da"))
-    out["net_leverage"] = div(sub(g("debt"), g("END_CCE")), g("core_da"))
-    if (
-        previous.get("scope") == d.get("scope")
-        and d.get("scope")
-        and not d.get("break")
-    ):
-        out["average"] = div(add(d.get("capital"), previous.get("capital")), 2)
-        out["turnover"] = div(sales, g("average"))
-        out["roic"] = div(g("nopat"), g("average"))
-        out["spread"] = sub(g("roic"), r.get("wacc"))
-        out["tangible_roic"] = div(
-            g("nopat"),
-            sub(g("average"), div(add(d["GOODWILL"], previous.get("GOODWILL")), 2)),
-        )
-    if g("ev") is not None and g("ev") <= 0:
-        out["issues"].append("经营企业价值非正")
-    if (
-        g("status")["core"] in ("ESTIMATED", "VERIFIED")
-        and number(g("ev"))
-        and g("ev") > 0
-    ):
-        for label, k in zip(
-            ["ebit", "ebitda", "nopat", "fcff"], ["core", "core_da", "nopat", "fcff"]
-        ):
-            if len({tuple(part.get("excluded", [])) for part in parts}) != 1:
-                out["issues"].append("剥离资产跨期不一致")
-                break
-            out[label + "_yield"] = div(g(k), g("ev"))
-            out[label + "_multiple"] = div(g("ev"), g(k))
-        equity = sub(g("market"), r.get("ordinary_excess"))
-        out["cash_pe"] = (
-            div(equity, r.get("ordinary_core")) if equity and equity > 0 else None
-        )
-        out["owner_yield"] = div(r.get("ordinary_owner"), equity)
     return out
+
+
+def ratios(row, rolling):
+    p = row["period"]
+    src = next(
+        (
+            rolling[t]
+            for t in sorted(rolling, reverse=True)
+            if shift(p, -6) <= t <= p and rolling[t].get("core_da_period") == t
+        ),
+        {},
+    )
+    if src:
+        for k in ("da", "ebitda", "core_da"):
+            row[k] = src[k]
+            row[k + "_period"] = src["period"]
+            row[k + "_terms"] = src["terms"]
+        row["da_parts"] = src["da_parts"]
+        row["matched_core"] = src["core"]
+        row["matched_ebit"] = src["ebit"]
+        row["assumptions"].append(
+            "采用同期现金流补充表已列折摊，未单列项视为不重大，未区分资本化和非经营归属"
+        )
+        row["maintenance"] = src["da"]
+        row["owner"] = sub(src["NETCASH_OPERATE"], src["da"])
+        row["owner_margin"] = div(row["owner"], src["TOTAL_OPERATE_INCOME"])
+        for k, num in [
+            ("leverage", src["debt"]),
+            ("net_leverage", sub(0, src["net"])),
+            ("fcf_conversion", src["fcf"]),
+            ("capex_ebitda", src["CONSTRUCT_LONG_ASSET"]),
+        ]:
+            row[k] = div(num, src["ebitda"])
+    for k in PROFIT + ["nopat", "fcf"]:
+        row[k + "_margin"] = div(
+            row.get(k),
+            (src if k in ("ebitda", "core_da") else row).get("TOTAL_OPERATE_INCOME"),
+        )
+    row["interest_cover"] = div(row.get("ebit"), row["FE_INTEREST_EXPENSE"])
+    row["fcf_nopat"] = div(row["fcf"], row.get("nopat"))
+    row["roic"] = div(row.get("nopat"), row["average"])
+    enterprise_values(row)
 
 
 def history(x, config):
@@ -553,72 +353,108 @@ def history(x, config):
     values = {}
     folder = config.get("filing_dir")
     candidates = {}
-    reviews = {}
     for p in periods:
-        r = reviews[p] = reviewed(
-            raw[p], config.get("reviews", {}).get(symbol, {}).get(p, {}), cutoff
-        )
-        events = [
-            e
-            for e in x["analysis"].get("events", [])
-            if e["report_period"][:4] == p[:4] and e["report_period"] <= p
-        ]
         doc = evidence(folder, symbol, p, x["generated_at"], raw[p]) if folder else None
         values[p] = merge(raw[p], doc)
         raw[p]["normalized"] = values[p]
         if doc:
             candidates[p] = list(adjustments(doc, x["analysis"].get("events", [])))
-            if r and r["document_hash"] != doc.get("sha256"):
-                r = reviews[p] = {}
         else:
             candidates[p] = config.get("candidates", {}).get(p, [])
-        if p in income and not (doc and doc["published"] > income[p]["published"]):
+        if p in income:
             candidates[p].extend(api_entries(symbol, income[p], candidates[p]))
-        d = data[p] = cumulative(values[p], r, events)
-        d["break"] = r.get("structural_break")
-        capital(d, r, x["market_cap"] if p == periods[0] else None)
+        d = data[p] = cumulative(values[p])
+    for p, d in data.items():
+        quote = x.get("operating_prices", {}).get(p, {})
+        d["market_date"] = (
+            (x.get("market_price") or {}).get("period")
+            if p == periods[0]
+            else quote.get("date")
+        )
+        capital(d, raw, p, x["market_cap"] if p == periods[0] else quote.get("cap"))
     rows = []
     for p in periods:
         for kind in ["TTM", "单季"] + (["年度"] if p.endswith("12-31") else []):
-            row = period(data, p, kind, reviews[p])
-            row["beta"] = reference(row, values, raw, DA)
+            row = period(data, p, kind)
+            if kind != "单季" and p.endswith(("06-30", "12-31")):
+                parts = [
+                    depreciation(values.get(t, {}), raw.get(t, {}), DA)
+                    for t in row["terms"]
+                ]
+                if all(map(number, parts)):
+                    amount = sum(w * v for w, v in zip(row["terms"].values(), parts))
+                    if amount >= 0:
+                        row.update(
+                            da=amount, da_period=p, ebitda=add(row["ebit"], amount)
+                        )
             bridge(row, raw, candidates)
             rows.append(row)
-    rolling = {a["period"]: a for a in rows if a["kind"] == "TTM"}
+    rolling = {r["period"]: r for r in rows if r["kind"] == "TTM"}
+    for a in rolling.values():
+        ratios(a, rolling)
     for p, a in rolling.items():
         prior = rolling.get(shift(p, -4), {})
-        align(a, rolling, prior, raw)
-        derived(a, rolling)
-        enterprise_values(a, raw[p])
         for field, key in [
             ("TOTAL_OPERATE_INCOME", "sales"),
-            ("core", "core"),
             ("fcf", "fcf"),
             ("ACCOUNTS_RECE", "ar"),
             ("INVENTORY", "inventory"),
-        ]:
-            a[key + "_growth"] = sub(div(a.get(field), prior.get(field)), 1)
-        a["incremental"] = div(
-            sub(a["nopat"], prior.get("nopat")),
-            sub(a.get("average"), prior.get("average")),
-        )
-        a["nwc_growth"] = div(
-            a["nwc_delta"],
-            sub(a["TOTAL_OPERATE_INCOME"], prior.get("TOTAL_OPERATE_INCOME")),
-        )
-        margins = [rolling.get(shift(p, -i), {}).get("core_margin") for i in range(8)]
-        if all(map(number, margins)):
-            a["volatility"] = pstdev(margins)
-    return rows, {p: raw[p] for p in periods}, data, reviews
+        ] + [(k, k) for k in PROFIT + ["nopat"]]:
+            end = a.get("core_da_period", p) if field in ("ebitda", "core_da") else p
+            old = rolling.get(shift(end, -4), {})
+            if field in ("ebitda", "core_da"):
+                if old.get("core_da_period") != shift(end, -4):
+                    continue
+            a[key + "_growth"] = sub(div(a.get(field), old.get(field)), 1)
+        delta = sub(a.get("average"), prior.get("average"))
+        change = sub(a.get("nopat"), prior.get("nopat"))
+        a["incremental"] = change / delta if delta and number(change) else None
+        for k in PROFIT + ["nopat"]:
+            margins = [
+                r[k + "_margin"]
+                for t, r in rolling.items()
+                if shift(p, -7) <= t <= p
+                and number(r.get(k + "_margin"))
+                and (k not in ("core_da", "ebitda") or r.get("core_da_period") == t)
+            ]
+            if len(margins) >= 2:
+                a[k + "_volatility"] = pstdev(margins)
+        a["missing_inputs"] = {
+            k: reason
+            for k, reason in {
+                "roic": "平均投入资本非正或缺合并权益、金融资产、融资负债",
+                "turnover": "平均投入资本非正或缺合并权益、金融资产、融资负债",
+                "interest_cover": "利息费用未单列或为零，无法计算有限倍数",
+                "ccc": "缺期初或期末存货、应收或应付账款",
+                "burden": "经营活动现金流净额非正或缺购建支出",
+                "fcf_growth": "上年同期经营现金流减购建长期资产支出非正",
+                "fcff_multiple": "经营现金流减购建长期资产支出非正或缺企业价值",
+                "incremental": "缺上年同期税后经营利润或投入资本变化为零",
+            }.items()
+            if a.get(k) is None
+        }
+    return rows, {p: raw[p] for p in periods}, data, {}
 
 
 def banking(x):
     fin = {}
     broker = x["company"].get("type") == "broker"
+    costs = {
+        r["period"]: add(
+            r.get("MANAGE_EXPENSE"), r.get("RESEARCH_EXPENSE"), r.get("SALE_EXPENSE")
+        )
+        for r in x.get("financial_statements", {}).get("income_details", [])
+    }
     for row in x["financial_metrics"]:
         if broker:
             fin[row["period"]] = {
                 "revenue": row.get("TOTAL_OPERATE_INCOME"),
+                "cost_income_pct": div(
+                    costs.get(row["period"]),
+                    row["TOTAL_OPERATE_INCOME"] / 100
+                    if row.get("TOTAL_OPERATE_INCOME")
+                    else None,
+                ),
                 "broker_profit": row.get("PARENT_NETPROFIT"),
                 "broker_roe_pct": row.get("ROEJQ"),
                 "roa_pct": row.get("ZZCJLL"),
@@ -636,6 +472,11 @@ def banking(x):
         a["profit_growth"] = sub(
             div(b.get("ordinary_profit"), old.get("ordinary_profit")), 1
         )
+        if not broker and a["profit_growth"] is None:
+            a["profit_growth"] = sub(
+                div(b.get("attributable"), old.get("attributable")), 1
+            )
+            a["profit_basis"] = "归母净利润同比代理普通股利润同比"
         start = fin.get(str(int(p[:4]) - 1) + "-12-31", {})
         a["ordinary_roe"] = div(
             b.get("ordinary_profit"),
@@ -764,51 +605,44 @@ def score(item, peers, c):
     missing = []
     coverage = 0
 
-    def admitted(row, key):
-        if bank or "status" not in row:
-            return True
-        if key in ("ebitda_yield", "core_da_margin", "leverage"):
-            return row["status"].get("core_da") == "VERIFIED"
-        if key in (
-            "ebit_yield",
-            "nopat_yield",
-            "fcff_yield",
-            "core_margin",
-            "roic",
-            "incremental",
-            "core_growth",
-            "volatility",
-            "interest_cover",
-            "net_ratio",
-            "turnover",
-            "owner_margin",
-        ):
-            return row["status"].get("core") == "VERIFIED"
-        return True
-
     for group, weights in groups.items():
         points = valid = 0
         for key, w in weights.items():
             v = a.get(key)
-            if not number(v) or not admitted(a, key):
+            if not number(v):
                 missing.append(key)
                 continue
+            half = key.startswith(("core_da", "ebitda", "owner")) or key in {
+                "leverage",
+                "net_leverage",
+                "fcf_conversion",
+                "capex_ebitda",
+            }
             sample = [
                 t[key]
                 for t in peers
-                if admitted(t, key)
-                and number(t.get(key))
+                if number(t.get(key))
                 and t.get("period") == a.get("period")
+                and (not half or t.get("core_da_period") == a.get("core_da_period"))
             ]
-            hist = [t[key] for t in past if admitted(t, key) and number(t.get(key))]
+            hist = [
+                t[key]
+                for t in past
+                if number(t.get(key))
+                and (
+                    not half
+                    or t.get("period") == t.get("core_da_period")
+                    and t.get("period") != a.get("core_da_period")
+                )
+            ]
             low, high = limits[key]
             scale = lambda z, low=low, high=high: max(
                 0, min(1, (z - low) / (high - low))
             )
             factors = {"absolute": scale(v)}
-            if len(sample) >= 3:
+            if sample:
                 factors["industry"] = percentile(v, sample)
-            if len(hist) >= (5 if bank else 20):
+            if hist:
                 factors["history"] = percentile(v, hist)
             recent = [t.get(key) for t in past[:4]]
             if len(recent) == 4 and all(map(number, recent)):
@@ -828,12 +662,13 @@ def score(item, peers, c):
         ratio = valid / sum(map(abs, weights.values()))
         coverage += ratio * c["weights"][group]
         scores[group] = {
-            "score": points / valid if ratio >= c["minimum"] else None,
+            "score": points / valid if valid else None,
             "coverage": ratio,
         }
 
     def combine(keys):
-        if all(scores[k]["score"] is not None for k in keys):
+        keys = [k for k in keys if scores[k]["score"] is not None]
+        if keys:
             return sum(scores[k]["score"] * c["weights"][k] for k in keys) / sum(
                 c["weights"][k] for k in keys
             )
@@ -845,6 +680,7 @@ def score(item, peers, c):
     if total is not None:
         if flags:
             total = min(c["risk_cap"], total)
+    if price is not None and quality is not None:
         category = ("高质量" if quality >= 70 else "低质量") + (
             "、低估值" if price >= 70 else "、高估值"
         )
@@ -867,7 +703,7 @@ def score(item, peers, c):
             ),
             None,
         ),
-        eligible=False,
+        eligible=total is not None,
         confidence="暂定" if total is not None else "不足",
     )
 
@@ -886,7 +722,7 @@ def analyze(stocks, c):
     for s, x in stocks.items():
         company = x["company"]
         bank = financial(company)
-        rows, raw, data, reviews = (banking(x), {}, {}, {}) if bank else history(x, c)
+        rows, raw, data, _ = (banking(x), {}, {}, {}) if bank else history(x, c)
         out[s] = {
             "symbol": s,
             "name": company["name"],
@@ -899,22 +735,14 @@ def analyze(stocks, c):
             "latest": next(iter(rows), {}),
             "raw": raw,
             "bridge": data,
-            "reviews": reviews,
             "old": x["quality_screen"].get("score"),
-            "alerts": [
-                e["affected_asset"] + "损益待审核"
-                for e in x["analysis"].get("events", [])
-                if e["review_status"] == "PENDING_REVIEW"
-            ],
+            "alerts": [],
         }
         if x["analysis"].get("regime", {}).get("status") in (
             "STRUCTURAL_CHANGE",
             "ACCOUNTING_ANOMALY",
         ):
             out[s]["alerts"].append("经营结构变化或会计异常，核查可比性")
-        out[s]["alerts"].extend(
-            reviews.get(out[s]["latest"].get("period"), {}).get("risks", [])
-        )
     for s, item in out.items():
         peers = [
             t["latest"]
@@ -924,11 +752,4 @@ def analyze(stocks, c):
             and t["bank"] == item["bank"]
         ]
         score(item, peers, c)
-        if not item["bank"]:
-            item["standard_scores"] = dimensions(item["latest"], c, item["heavy"])
-        item["beta_score"] = (
-            {"status": "NOT_APPLICABLE", "score": None, "coverage": None}
-            if item["bank"]
-            else beta_score(item["latest"], c, item["risks"])
-        )
     return out

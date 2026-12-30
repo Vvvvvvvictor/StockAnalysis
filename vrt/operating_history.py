@@ -53,11 +53,10 @@ def replay(symbol, documents, ledger=None):
             financial_statements={"filing": list(visible.values())},
         )
         latest = history(x, {"candidates": candidates})[0][0]
-        beta = latest["beta"]
         terms = (
             set(latest["terms"])
-            | set(beta.get("da_terms", {}))
-            | set(beta.get("ebitda_terms", {}))
+            | set(latest.get("da_terms", {}))
+            | set(latest.get("ebitda_terms", {}))
         )
         yield dict(
             asof=day,
@@ -69,19 +68,19 @@ def replay(symbol, documents, ledger=None):
                 t: visible[t]["revision"] for t in sorted(terms) if t in visible
             },
             **{
-                k: beta.get(k)
+                k: latest.get(k)
                 for k in (
                     "core",
                     "core_da",
                     "core_da_period",
-                    "core_nopat",
+                    "nopat",
                     "adjustments",
                     "ebit",
                     "da",
                     "da_period",
                     "ebitda",
                     "ebitda_period",
-                    "trading",
+                    "TRADE_FINASSET",
                     "fcf",
                     "net",
                     "nwc",
@@ -105,7 +104,7 @@ def update_history(folder, symbol, kind, reports, events=(), income=()):
     events = [e for e in events if e["symbol"] == symbol]
     signature = digest(
         [
-            4,
+            6,
             kind,
             events,
             [a["revision"] for a in income],

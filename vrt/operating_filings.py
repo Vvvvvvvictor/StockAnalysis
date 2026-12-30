@@ -26,6 +26,8 @@ BALANCE = {
     "应付债券": "BOND_PAYABLE",
     "租赁负债": "LEASE_LIAB",
     "一年内到期的非流动负债": "NONCURRENT_LIAB_1YEAR",
+    "一年内到期的非流动资产": "NONCURRENT_ASSET_1YEAR",
+    "其他非流动资产": "OTHER_NONCURRENT_ASSET",
     "其他非流动金融资产": "OTHER_NONCURRENT_FINASSET",
     "其他权益工具投资": "OTHER_EQUITY_INVEST",
     "债权投资": "CREDITOR_INVEST",
@@ -380,6 +382,174 @@ def finance_lines(text, period):
             )
 
 
+def deposit_lines(text):
+    """Only the book value in the other non-current assets note, never bank cash."""
+    money = r"[\d,]+\.\d{2}"
+    for page, body in enumerate(text.split("\f"), 1):
+        block = re.search(
+            r"\d+\s*[、.]\s*其他非流动资产\s*\n(.{1,1100}?合计[^\n]+)", body, re.S
+        )
+        if not block:
+            continue
+        note = block[1]
+        if not re.search(r"单位[：:]\s*元", note) or "账面价值" not in note:
+            continue
+        match = re.search(r"定期存款及\s*((?:" + money + r"\s*){4})大额存单", note)
+        totals = re.findall(money, note.split("合计")[-1])
+        if not match or len(totals) != 4:
+            continue
+        values = re.findall(money, match[1])
+        amount, total = [float(v.replace(",", "")) for v in (values[1], totals[1])]
+        if not 0 < amount <= total:
+            continue
+        yield dict(
+            field="NONCURRENT_DEPOSITS",
+            label="其他非流动资产中定期存款及大额存单",
+            page=page,
+            section="附注",
+            excerpt=match[0],
+            printed=values[1],
+            scale=1,
+            value=amount,
+            total=total,
+            column="current",
+            comparison_printed=values[3],
+            basis="stock",
+            status="PENDING_REVIEW",
+            paired=True,
+        )
+
+
+def trading_lines(text):
+    """Use numbered consolidated notes, before parent-only investment schedules."""
+    for title, label, key in (
+        ("投资收益", "处置交易性金融资产取得的投资收益", "TRADE_DISPOSAL"),
+        ("公允价值变动收益", "交易性金融资产", "TRADE_FAIR_VALUE"),
+    ):
+        match = re.search(
+            r"(?m)^\s*\d{2}、\s*"
+            + title
+            + r"\s*\n.{0,130}?单位：元.{0,230}?^\s*("
+            + label
+            + r"\s+[^\n]+)",
+            text,
+            re.S,
+        )
+        if not match:
+            continue
+        line = match[1]
+        amounts = AMOUNT.findall(line)
+        if len(amounts) != 2:
+            continue
+        yield dict(
+            field=key,
+            label=label,
+            page=text.count("\f", 0, match.start(1)) + 1,
+            section="附注",
+            excerpt=line,
+            printed=amounts[0],
+            scale=1,
+            value=float(amounts[0].replace(",", "").replace("−", "-")),
+            column="current",
+            comparison_printed=amounts[1],
+            basis="ytd",
+            status="PENDING_REVIEW",
+            paired=True,
+        )
+
+
+def fixed_income_lines(text):
+    # Distinct balance-sheet buckets. A current maturity is already removed
+    # from the long-term subtotal. Do not use the gross product balance.
+    for page, body in enumerate(text.split("\f"), 1):
+        if "人民币千元" not in body:
+            continue
+        if "合并及公司资产负债表" in body and re.search(
+            r"合并\s+合并\s+公司\s+公司", body
+        ):
+            for line in body.splitlines():
+                label = line.strip().split(" ")[0]
+                if label not in (
+                    "货币资金",
+                    "资产总计",
+                    "一年内到期的非流动资产",
+                    "其他非流动资产",
+                    "其他流动资产",
+                ):
+                    continue
+                amounts = AMOUNT.findall(line)
+                if len(amounts) != 4:
+                    continue
+                yield dict(
+                    field=BALANCE[label],
+                    label=label,
+                    page=page,
+                    section="资产负债表",
+                    excerpt=line.strip(),
+                    printed=amounts[0],
+                    scale=1000,
+                    value=float(amounts[0].replace(",", "")) * 1000,
+                    column="current",
+                    comparison_printed=amounts[1],
+                    basis="stock",
+                    status="PENDING_REVIEW",
+                    paired=True,
+                )
+        for title, part, key in [
+            ("其他非流动资产", r"小\s*计", "NONCURRENT_DEPOSITS"),
+            (
+                "一年内到期的非流动资产",
+                "一年内到期的其他非流动资产",
+                "MATURING_PRODUCTS",
+            ),
+            ("其他流动资产", "固定收益类产品", "CURRENT_PRODUCTS"),
+        ]:
+            match = re.search(
+                r"\(\d+\)\s*" + title + r"\s*\n(.{1,900}?合\s*计[^\n]+)", body, re.S
+            )
+            if not match:
+                continue
+            block = match[1]
+            if (
+                key == "NONCURRENT_DEPOSITS"
+                and "减：一年内到期的固定收益类产品" not in block
+            ):
+                continue
+            line = next(
+                (l for l in block.splitlines() if re.match(r"\s*" + part, l)), ""
+            )
+            vals = AMOUNT.findall(line)
+            totals = AMOUNT.findall(block.splitlines()[-1])
+            if len(vals) != 2 or len(totals) != 2:
+                continue
+            amount, total = [
+                float(v.replace(",", "")) * 1000 for v in (vals[0], totals[0])
+            ]
+            if not 0 < amount <= total:
+                continue
+            if key == "MATURING_PRODUCTS" and not re.search(
+                "减：一年内到期的固定收益类产品\\s+\\(" + re.escape(vals[0]) + r"\)",
+                text,
+            ):
+                continue
+            yield dict(
+                field=key,
+                label=title + "中固定收益类产品",
+                page=page,
+                section="附注",
+                excerpt=block.strip(),
+                printed=vals[0],
+                scale=1000,
+                value=amount,
+                total=total,
+                column="current",
+                comparison_printed=vals[1],
+                basis="stock",
+                status="PENDING_REVIEW",
+                paired=True,
+            )
+
+
 def parse(doc, blob):
     if b"%PDF-" not in blob[:1024]:
         raise ValueError("PDF header")
@@ -403,7 +573,11 @@ def parse(doc, blob):
         version=doc["version"],
         sha256=hashlib.sha256(blob).hexdigest(),
         unit="CNY",
-        items=extract(body, doc["period"]) + list(finance_lines(body, doc["period"])),
+        items=list(fixed_income_lines(body))
+        + list(trading_lines(body))
+        + list(deposit_lines(body))
+        + extract(body, doc["period"])
+        + list(finance_lines(body, doc["period"])),
     )
 
 

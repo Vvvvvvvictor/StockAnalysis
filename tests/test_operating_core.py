@@ -1,5 +1,5 @@
 from vrt.operating import history
-from vrt.operating_core import adjustments, bridge, derived
+from vrt.operating_core import adjustments, bridge
 from vrt.operating_filings import extract
 from vrt.store import atomic, dump
 
@@ -57,10 +57,10 @@ def test_pdf_fills_api_and_bridge(tmp_path):
     rows, raw, _, _ = history(x, {"filing_dir": tmp_path})
     r = rows[0]
     assert r["ebit"] == 105 and raw[P]["FE_INTEREST_EXPENSE"] is None
-    assert r["beta"]["core"] == 101 and r["core"] is None
-    assert r["beta"]["retained"]["CREDIT_IMPAIRMENT_INCOME"] == -8
-    assert r["beta"]["status"]["core"] == "PARTIAL"
-    assert r["beta"]["core_nopat"] == 101 * 0.8
+    assert r["core"] == 101 and "beta" not in r
+    assert r["retained"]["CREDIT_IMPAIRMENT_INCOME"] == -8
+    assert r["adjustments"][0]["status"] == "PENDING_REVIEW"
+    assert r["nopat"] == 101 * 0.8
 
 
 def test_event_hash_sign_and_deduplication():
@@ -82,18 +82,47 @@ def test_event_hash_sign_and_deduplication():
     }
     entries = list(adjustments(d, [e, e]))
     assert len(list(adjustments(d, [dict(e, document_hash="b" * 64)]))) == 1
-    row = {"period": P, "terms": {P: 1}, "beta": {"ebit": 50, "status": {}}}
+    row = {"period": P, "terms": {P: 1}, "ebit": 50}
     bridge(row, {P: {"normalized": {"FE_INTEREST_INCOME": 4}}}, {P: entries})
-    assert row["beta"]["core"] == 58
+    assert row["core"] == 58
 
 
 def test_matched_core_only():
     q, h = "2026-09-30", "2026-06-30"
-    r = {"period": q, "beta": {"core": 100, "ebitda_period": h, "status": {}}}
-    matched = {"beta": {"core_da": 29, "core_da_period": h, "core_da_margin": 0.29}}
-    derived(r, {h: matched})
-    assert r["beta"]["core_da"] == 29 and r["beta"]["core_da_margin"] == 0.29
-    assert r["beta"]["core"] == 100
+    from vrt.operating import ratios
+
+    r = dict(
+        period=q,
+        assumptions=[],
+        core=100,
+        FE_INTEREST_EXPENSE=1,
+        fcf=11,
+        average=10,
+        TOTAL_OPERATE_INCOME=200,
+    )
+    matched = dict(
+        period=h,
+        terms={h: 1},
+        ebit=21,
+        core=20,
+        da=9,
+        da_parts={},
+        core_da=29,
+        ebitda=30,
+        core_da_period=h,
+        TOTAL_OPERATE_INCOME=100,
+        NETCASH_OPERATE=33,
+        CONSTRUCT_LONG_ASSET=3,
+        debt=30,
+        net=5,
+        fcf=30,
+    )
+    ratios(r, {h: matched})
+    assert r["core_da"] == 29 and r["core_da_margin"] == 0.29 and r["core"] == 100
+    assert r["fcf_conversion"] == 1 and r["owner"] == 24
+    prior = dict(period="2026-03-31", FE_INTEREST_EXPENSE=1, fcf=11, average=10)
+    ratios(prior, {h: matched})
+    assert "core_da" not in prior
 
 
 def test_combined_financial_expenses():
@@ -119,50 +148,64 @@ def test_combined_financial_expenses():
     assert not list(finance_lines(text.replace("千元", "元"), P))
 
 
-def test_reference_ev_scope_and_sign():
+def test_ev_sign_and_inverse():
     from vrt.operating_core import enterprise_values
 
-    b = dict(
-        core=10,
-        core_da=15,
-        core_nopat=8,
-        basic=100,
-        matched_interest=True,
-        adjustments=[dict(field="FE_INTEREST_INCOME")],
-        status={},
+    for ev in (0, -1, None, 100):
+        r = dict(ev=ev, core=10, core_da=20, nopat=8, fcff=-7)
+        enterprise_values(r)
+        if ev == 100:
+            assert r["ebit_yield"] == 0.1 and r["ebitda_multiple"] == 5
+            assert r["fcff_yield"] == -0.07 and r["fcff_multiple"] is None
+        else:
+            assert r["ebit_yield"] is None and r["ebit_multiple"] is None
+
+
+def test_four_column_consolidated_and_current_maturities():
+    from vrt.operating_filings import fixed_income_lines
+
+    text = """合并及公司资产负债表
+单位:人民币千元
+合并 合并 公司 公司
+其他非流动资产  40,000  30,000  15,000  10,000
+(11) 一年内到期的非流动资产
+一年内到期的其他非流动资产  60,000  50,000
+合 计 61,000 55,000
+(20) 其他非流动资产
+固定收益类产品  90,000  70,000
+减：一年内到期的固定收益类产品  (60,000)  (50,000)
+小 计 30,000 20,000
+合 计 40,000 30,000"""
+    values = {i["field"]: i["value"] for i in fixed_income_lines(text)}
+    assert values == {
+        "OTHER_NONCURRENT_ASSET": 40000000,
+        "MATURING_PRODUCTS": 60000000,
+        "NONCURRENT_DEPOSITS": 30000000,
+    }
+    assert not list(fixed_income_lines(text.replace("人民币千元", "美元")))
+
+
+def test_trading_income_adjusted_once_and_future_notes_ignored():
+    from vrt.operating_filings import trading_lines
+
+    doc = filing()
+    doc["items"] = list(
+        trading_lines("""70、 公允价值变动收益
+单位：元
+交易性金融资产  11.00  4.00
+远期外汇合约  3.00  2.00""")
     )
-    r = dict(
-        beta=b,
-        END_CCE=50,
-        MONETARYFUNDS=60,
-        OPERATE_COST=365,
-        TRADE_FINASSET=30,
-        TRADE_FINASSET_NOTFVTPL=30,
-        status={"core": "PARTIAL", "core_da": "PARTIAL"},
+    raw = {P: dict(document=doc, normalized={"FAIRVALUE_CHANGE_INCOME": 14})}
+    for t, expected in [(P, 39), ("2025-09-30", 50)]:
+        row = {"period": t, "terms": {t: 1}, "ebit": 50}
+        bridge(row, raw, {})
+        assert row["core"] == expected
+
+
+def test_negative_gap_does_not_block_core():
+    row = dict(
+        period=P, terms={P: 1}, ebit=100, subtotal=110, INCOME_TAX=20, TOTAL_PROFIT=100
     )
-    enterprise_values(r, {})
-    assert r["ev_tiers"]["estimated"]["value"] == 130
-    assert b["selected_ebit_yield"] == 10 / 130
-    assert b["selected_ebitda_multiple"] == 130 / 15
-    assert b["core_nopat_basic_yield"] == 0.08
-    assert r["ev_tiers"]["verified"]["value"] is None
-    b["matched_interest"] = False
-    enterprise_values(r, {})
-    assert b["selected_ebitda_yield"] == 0.15
-    r["MONETARYFUNDS"] = 45
-    enterprise_values(r, {})
-    assert b["ev_basis"] == "basic" and b["ev_blockers"]
-    for ev in (0, -1, None):
-        b["basic"] = ev
-        enterprise_values(r, {})
-        assert b["selected_ebit_yield"] is None and b["selected_ebit_multiple"] is None
-    r.update(
-        status={"core": "VERIFIED", "core_da": "VERIFIED"},
-        ev=70,
-        core=7,
-        nopat=6,
-        core_da=14,
-    )
-    enterprise_values(r, {})
-    assert r["ev_tiers"]["verified"]["ebit_yield"] == 0.1
-    assert r["ev_tiers"]["verified"]["ebitda_multiple"] == 5
+    bridge(row, {}, {})
+    assert row["gap"] == -10 and row["gap_ratio"] == -0.1
+    assert row["core"] == 100 and row["nopat"] == 80

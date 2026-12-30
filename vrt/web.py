@@ -239,7 +239,7 @@ def build(db, cfg, site: Path, current=None):
         "symbol", "name", "industry", "old", "total", "quality", "price", "coverage", "grade"
     )
     summaries = [
-        {**item["latest"], "beta_total": item["beta_score"]["score"], "beta_coverage": item["beta_score"]["coverage"], **{k: item[k] for k in summary_keys}}
+        {**item["latest"], **{k: item[k] for k in summary_keys}}
         for item in operating.values()
     ]
     industries, points = overview(

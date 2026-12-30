@@ -525,6 +525,14 @@ def snapshot(db, cfg, s, validation=None, at=None):
         **choice,
         model_version=VERSION,
     )
+    # Quarter-end market capitalisation for operating history only.
+    x["operating_prices"] = {}
+    for report in data["financial_ratios"]:
+        end=report["period"]
+        shares=report.get("TOTAL_SHARE")
+        if not shares or shares<=0:continue
+        close=next((v for v in data["historical_valuation"] if v["period"]<=end and v["period"][:7]==end[:7] and v.get("trading") and v.get("close")),None)
+        if close:x["operating_prices"][end]={"date":close["period"],"cap":close["close"]*shares}
     op_config = dict(cfg["operating"], filing_dir=db.cache.parent / "operating")
     periods = operating.banking(x) if operating.financial(c) else operating.history(x, op_config)[0]
     x["operating"] = next(iter(periods), {})

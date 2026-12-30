@@ -223,40 +223,40 @@ def smoke(site):
                     assert "Core EBITDA" not in page.inner_text("#op-bridge")
                 else:
                     assert "Core EBITDA" in page.inner_text("#op-bridge")
-                    beta = snapshot["operating"]["beta"]
+                    current_row = snapshot["operating"]
                     op = json.loads((site / "operating" / (folder.name + ".json")).read_text())
                     assert op["latest"] == snapshot["operating"]
                     assert page.eval_on_selector("#op-data", "e=>JSON.parse(e.textContent).latest") == op["latest"]
-                    page.select_option("#op-mode", "ref")
+                    assert not page.locator("#op-mode").count()
                     page.eval_on_selector("#op-core", """(table,b)=>{
                       const fmt=v=>v==null?'—':v.toLocaleString('zh-CN',{maximumFractionDigits:Math.abs(v)>1e4?2:5})
-                      for(const [label,key] of [['Core EBIT','core'],['Core EBITDA','core_da'],['Core NOPAT','core_nopat'],
-                        ['Core EBIT / EV','selected_ebit_yield'],['Core EBITDA / EV','selected_ebitda_yield'],['Core NOPAT / EV','selected_nopat_yield']]){
+                      for(const [label,key] of [['Core EBIT','core'],['Core EBITDA','core_da'],['Core NOPAT','nopat'],
+                        ['Core EBIT / EV','ebit_yield'],['Core EBITDA / EV','ebitda_yield'],['Core NOPAT / EV','nopat_yield']]){
                         const row=Array.from(table.rows).find(r=>r.cells[0].textContent===label)
-                        if(!row||row.cells[1].textContent!==fmt(b[key])||(b[key]!=null&&row.cells[2].textContent!=='PARTIAL'))
+                        if(!row||row.cells[1].textContent!==fmt(b[key])||(b[key]!=null&&!['公式计算','估算'].includes(row.cells[2].textContent)))
                           throw Error(label+' mismatch: '+b[key])
                       }
-                    }""", beta)
+                    }""", current_row)
                     page.select_option("#op-series", "core_da")
-                    if beta.get("core_da") is not None:
-                        assert beta["core_da_period"] in page.locator("#op-chart button").last.get_attribute("title")
-                    page.select_option("#op-mode", "strict")
-                    assert "Estimated Operating EV" not in page.inner_text("#op-core")
-                    assert "同期有效税率" not in page.inner_text("#op-core")
-                    assert "Verified Operating EV" in page.inner_text("#op-ev")
-                    if op["latest"]["status"]["core"] != "VERIFIED":
-                        assert page.locator("#op-core tr").nth(3).locator("td").nth(1).inner_text() == "—"
-                    page.select_option("#op-mode", "auto")
+                    if current_row.get("core_da") is not None:
+                        assert current_row["core_da_period"] in page.locator("#op-chart button").last.get_attribute("title")
+                    assert "Operating EV" in page.inner_text("#op-ev")
+                    page.evaluate("""r=>{
+                       for(const tr of document.querySelectorAll('#op-bridge tr[data-key]')){
+                         const v=r[tr.dataset.key]
+                         if(v!=null && tr.cells[1].textContent!==v.toLocaleString('zh-CN',{maximumFractionDigits:Math.abs(v)>1e4?2:5}))throw Error(tr.dataset.key)
+                       }
+                    }""",current_row)
                     for label, key in [("Core EBIT", "core"), ("Core EBITDA", "core_da")]:
-                        if beta.get(key) is None:
+                        if current_row.get(key) is None:
                             continue
                         line = page.locator("#op-core tr").filter(has=page.get_by_text(label, exact=True))
-                        assert beta[key + "_period"] in line.inner_text()
+                        assert current_row[key + "_period"] in line.inner_text()
                         assert line.locator("td").nth(1).inner_text() != "—"
-                    if beta["adjustments"]:
+                    if current_row["adjustments"]:
                         detail = page.locator("#op-bridge details").first
                         detail.locator("summary").click()
-                        assert beta["adjustments"][0]["label"] in detail.inner_text()
+                        assert current_row["adjustments"][0]["label"] in detail.inner_text()
             for tab in ["finance", "quality", "dividend", "history", "health", "ai"]:
                 page.click('nav a[href="#' + tab + '"]')
                 page.locator("#" + tab).wait_for()
