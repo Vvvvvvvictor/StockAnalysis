@@ -40,9 +40,10 @@
    const ratio=ref.startsWith('selected_')
    const strict=mode.value!=='ref'&&status==='VERIFIED'&&r[key]!=null&&(!ratio||r.ev_tiers?.verified[key]!=null)
    const value=strict?r[key]:mode.value==='strict'?null:r.beta[ref]
-   const date=strict?r.period:da?r.beta[key==='ebitda'?'ebitda_period':'core_da_period']:r.period
-   const basis=ratio?basisNames[strict?'verified':r.beta[key.split('_')[0]+'_basis']]:null
-   return {value,date,basis,status:value==null?'UNAVAILABLE':strict?'VERIFIED':r.beta.status[ref]||'PARTIAL'}
+   const formal=strict||mode.value==='strict'
+   const date=formal?r.period:da?r.beta[key==='ebitda'?'ebitda_period':'core_da_period']:r.period
+   const basis=ratio?basisNames[formal?'verified':r.beta[key.split('_')[0]+'_basis']]:null
+   return {value,date,basis,formal,status:value==null?'UNAVAILABLE':strict?'VERIFIED':r.beta.status[ref]||'PARTIAL'}
  }
  function selected(row){
    if(!row.beta)return row
@@ -59,13 +60,13 @@
    input.type='checkbox'
    input.checked=['total','beta_total','beta_coverage','quality','price','basis','ebit_yield','ebitda_yield','nopat_yield','coverage'].includes(k)
    wrap.append(label+'　')
-   node(el('filter'),'option',label).value=k
+   if(k!=='basis')node(el('filter'),'option',label).value=k
  }
  function draw(){
    const keys=Object.keys(columns).filter(k=>checks[k].checked&&!(mode?.value==='strict'&&k.startsWith('beta_'))&&!(mode?.value==='ref'&&['total','price','quality','coverage'].includes(k)))
    const filter=el('filter').value
    const rows=pool.map(selected).filter(r=>['min','max'].every(k=>!el(k).value || (r[filter]!=null && (k==='min'?r[filter]>=+el(k).value:r[filter]<=+el(k).value))))
-   rows.sort((a,b)=>a[sort]==null?Number(b[sort]!=null):b[sort]==null?-1:direction*(a[sort]-b[sort]))
+   rows.sort((a,b)=>a[sort]==null?Number(b[sort]!=null):b[sort]==null?-1:direction*(sort==='basis'?a[sort].localeCompare(b[sort]):a[sort]-b[sort]))
    el('table').replaceChildren()
    const t=table(el('table'),['公司',...keys.map(k=>columns[k])],rows.map(r=>['',...keys.map(k=>r[k])]))
    keys.forEach((k,i)=>{
@@ -77,6 +78,8 @@
  }
  for(const k of ['options','filter','min','max'])el(k).oninput=draw
  if(mode)mode.onchange=()=>{
+   sort=mode.value==='ref'?'beta_total':'total'
+   direction=-1
    draw()
    if(!op||!op.rows.length)return
    el('formal').hidden=mode.value==='ref'
@@ -124,29 +127,28 @@
    const p=r.period, end=b.core_da_period
    const matched=op.rows.find(t=>t.kind===r.kind&&t.period===end)
    const yearStart=(Number(p.slice(0,4))-1)+p.slice(4)
-   const evDate=(op.market_date||'无行情')+' / 期末 '+p
+   const evDate=(r.market!=null&&op.market_date||'无当时行情')+' / 期末 '+p
    node(box,'h3','核心经营利润 · 元')
    const display=[
-     ['标准 EBIT','ebit','ebit',p,null,'利润总额 + 费用化利息'],
-     ['标准 EBITDA','ebitda','ebitda',b.ebitda_period,null,'同期 EBIT + 折摊'],
-     ['Core EBIT','core','core',p,null,'标准 EBIT + 有符号调整'],
-     ['Core EBITDA','core_da','core_da',end,null,'同期 Core EBIT + 核心折摊假设'],
-     ['Core NOPAT','nopat','core_nopat',p,null,'核心 EBIT × (1 − 同期有效税率 '+fmt(b.tax_rate)+')'],
-     ['核心 EBIT 利润率','core_margin','core_margin',p,p,'Core EBIT / 收入'],
-     ['核心 EBITDA 利润率','core_da_margin','core_da_margin',end,end,'Core EBITDA / 同期收入']
+     ['标准 EBIT','ebit','利润总额 + 费用化利息'],
+     ['标准 EBITDA','ebitda','同期 EBIT + 折摊'],
+     ['Core EBIT','core','标准 EBIT + 有符号调整'],
+     ['Core EBITDA','core_da','同期 Core EBIT + 核心折摊','同期 Core EBIT + 参考折摊'],
+     ['Core NOPAT','nopat','核心 EBIT × (1 − 审核正常税率)','核心 EBIT × (1 − 同期有效税率 '+fmt(b.tax_rate)+')'],
+     ['核心 EBIT 利润率','core_margin','Core EBIT / 收入'],
+     ['核心 EBITDA 利润率','core_da_margin','Core EBITDA / 同期收入']
    ]
    if(r.kind==='TTM'){
-     display.push(['核心 ROIC','roic','core_roic',p,yearStart+' 至 '+p,'Core NOPAT / 平均资本，参考资本按权益减基础净现金'])
+     display.push(['核心 ROIC','roic','Core NOPAT / 平均投入资本','Core NOPAT / 平均资本，参考资本按权益减基础净现金'])
      for(const [label,key] of [['Core EBIT','ebit'],['Core EBITDA','ebitda'],['Core NOPAT','nopat']]){
-       for(const suffix of ['_yield','_multiple']){
-         const m=metric(r,key+suffix)
-         display.push([label+(suffix==='_yield'?' / EV':' 倍数'),key+suffix,null,m.date,evDate,m.basis||'无可用 EV'])
-       }
+       display.push([label+' / EV',key+'_yield'],[label+' 倍数',key+'_multiple'])
      }
    }
-   const summary=table(box,['指标','值','状态','分子截止','分母截止','公式或前提'],display.map(([label,key,ref,date,den,formula])=>{
+   const summary=table(box,['指标','值','状态','分子截止','分母截止','公式或前提'],display.map(([label,key,formula,reference])=>{
      const m=metric(r,key)
-     return [label,m.value,m.status,m.date||date,key.endsWith('_margin')?m.date:den,formula]
+     const den=key.endsWith('_margin')?m.date:key==='roic'?yearStart+' 至 '+p:formula?null:evDate
+     const dates=key.endsWith('_multiple')?[den,m.date]:[m.date,den]
+     return [label,m.value,m.status,...dates,m.basis||(m.formal?formula:reference||formula)||'无可用 EV']
    }))
    summary.id='op-core'
    if(r.ev_tiers){
@@ -157,7 +159,7 @@
      }
      table(box,['EV 口径','金额','EV 质量','Core EBIT / EV','倍数','Core EBITDA / EV','倍数','Core NOPAT / EV','倍数'],rows).id='op-ev'
      if(mode.value!=='strict'){
-       node(box,'p',(b.ev_blockers.length?'回退 Basic EV · '+b.ev_blockers.join('、'):'估算 Operating EV = Basic EV + 经营储备')+'。参考收益率为 PARTIAL。非正 EV 不计算收益率。')
+       node(box,'p',(b.ev_blockers.length?(b.basic==null?'无可用 EV · ':'回退 Basic EV · ')+b.ev_blockers.join('、'):'估算 Operating EV = Basic EV + 经营储备')+'。参考收益率为 PARTIAL。非正 EV 不计算收益率。')
        node(box,'p',b.ev_assumptions.join(''))
        table(box,['期末资本及储备依据','金额（元）'],Object.entries(b.capital_inputs).map(([key,v])=>[key==='reserve'?'必要经营储备':labels[key]||key,v]))
      }

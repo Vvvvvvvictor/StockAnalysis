@@ -241,6 +241,9 @@ def smoke(site):
                     if beta.get("core_da") is not None:
                         assert beta["core_da_period"] in page.locator("#op-chart button").last.get_attribute("title")
                     page.select_option("#op-mode", "strict")
+                    assert "Estimated Operating EV" not in page.inner_text("#op-core")
+                    assert "同期有效税率" not in page.inner_text("#op-core")
+                    assert "Verified Operating EV" in page.inner_text("#op-ev")
                     if op["latest"]["status"]["core"] != "VERIFIED":
                         assert page.locator("#op-core tr").nth(3).locator("td").nth(1).inner_text() == "—"
                     page.select_option("#op-mode", "auto")
