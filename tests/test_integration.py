@@ -65,7 +65,8 @@ def test_snapshot_and_build_failure(tmp_path, monkeypatch):
     assert len(load(db, s)["valuation_history"]) == 2
 
 
-def test_api(tmp_path, monkeypatch):
+@pytest.mark.parametrize("exported", [False, True])
+def test_api(tmp_path, monkeypatch, exported):
     from fastapi.testclient import TestClient
 
     from plugins.llm.api import server
@@ -88,9 +89,18 @@ def test_api(tmp_path, monkeypatch):
     )
     data = dict(symbol=s, task=next(iter(TASKS)), snapshot_id="bad")
     assert client.post("/research", headers=headers, json=data).status_code == 409
-    data["snapshot_id"] = load(db, s)["snapshot_id"]
+    snapshot = load(db, s)
+    page = json.loads(
+        (
+            tmp_path / "site" / "stocks" / s.replace(":", "-") / "research.json"
+        ).read_text()
+    )
+    assert page["source_snapshot_id"] == snapshot["snapshot_id"] != page["snapshot_id"]
+    data["snapshot_id"] = (page if exported else snapshot)["snapshot_id"]
 
     def fail(*args):
+        assert args[2]["snapshot_id"] == data["snapshot_id"]
+        assert ("op2" in args[2]) == exported
         raise RuntimeError("private")
 
     monkeypatch.setattr("plugins.llm.api.research", fail)

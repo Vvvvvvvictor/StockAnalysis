@@ -59,11 +59,17 @@ def server(cfg, data, site):
         if len(calls) >= params["requests_per_minute"]:
             raise HTTPException(429)
         calls.append(time.monotonic())
-        x = json.loads(
-            (site / "stocks" / s.replace(":", "-") / "research.json").read_text()
-        )
+        folder = site / "stocks" / s.replace(":", "-")
+        x = json.loads((folder / "research.json").read_text())
         check(x)
-        if x["snapshot_id"] != obj.get("snapshot_id"):
+        requested = obj.get("snapshot_id")
+        # The CLI uses the underlying valuation, the page uses its peer-enriched export.
+        if requested != x["snapshot_id"]:
+            if not requested or requested != x.get("source_snapshot_id"):
+                raise HTTPException(409)
+            x = json.loads((folder / (requested + ".json")).read_text())
+            check(x)
+        if x["snapshot_id"] != requested or x["company"]["symbol"] != s:
             raise HTTPException(409)
         if obj.get("history"):
             return [

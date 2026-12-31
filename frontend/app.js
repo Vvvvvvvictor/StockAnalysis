@@ -198,7 +198,7 @@ async function manual(){
  if(api)for(const id of ['request','previous'])$('#'+id).onclick=async()=>{
   $('#answer').textContent='处理中…'
   try{
-   const r=await fetch(api+'/research',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+$('#token').value,'Content-Type':'application/json'},body:JSON.stringify({symbol:snapshot.company.symbol,snapshot_id:snapshot.source_snapshot_id||snapshot.snapshot_id,task:$('#task').value,custom:$('#custom').value,history:id==='previous'})})
+   const r=await fetch(api+'/research',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+$('#token').value,'Content-Type':'application/json'},body:JSON.stringify({symbol:snapshot.company.symbol,snapshot_id:snapshot.snapshot_id,task:$('#task').value,custom:$('#custom').value,history:id==='previous'})})
    if(!r.ok)throw Error(r.status)
    $('#answer').textContent=JSON.stringify(await r.json(),null,2)
   }catch{$('#answer').textContent='请求失败，请检查服务、授权、预算和快照版本。'}
