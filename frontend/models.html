@@ -20,8 +20,8 @@
 <div class="scroll"><table><thead><tr>{% for col in ['模型','行业建议','悲观','基准','乐观','安全边际','涨跌空间','置信度','报告期','状态'] %}<th>{{col}}</th>{% endfor %}</tr></thead>
 <tbody>{% for m,v in x.valuation_models.items() %}
 <tr data-method="{{m}}"><td>{{m|zh}}{{' · 默认' if m==x.primary}}</td><td>{{'推荐' if v.recommended else '交叉参考'}}</td>
-{% if v.cases %}{% set b=v.cases.BASE_CASE %}<td>{{v.cases.BEAR_CASE.value|f}}</td><td>{{b.value|f}}</td><td>{{v.cases.BULL_CASE.value|f}}</td><td>{{b.mos|f(true)}}</td><td>{{b.upside|f(true)}}</td>
-{% else %}<td colspan="5" style="white-space:normal;min-width:18em">{{(v.reason)|zh}}</td>{% endif %}
+{% if v.cases %}{% set b=v.cases.BASE_CASE %}<td data-raw="{{v.cases.BEAR_CASE.value}}">{{v.cases.BEAR_CASE.value|f}}</td><td data-raw="{{b.value}}">{{b.value|f}}</td><td data-raw="{{v.cases.BULL_CASE.value}}">{{v.cases.BULL_CASE.value|f}}</td><td data-raw="{{b.mos}}">{{b.mos|f(true)}}</td><td data-raw="{{b.upside}}">{{b.upside|f(true)}}</td>
+{% else %}{% for i in range(5) %}<td data-raw="" title="{{v.reason|zh}}">{{v.reason|zh if i==1 else "—"}}</td>{% endfor %}{% endif %}
 <td>{{v.grade}} · {{(v.readiness.confidence)|zh}}<br>{{v.state}}</td><td>{{v.readiness.data_periods.latest or v.readiness.data_periods.expected or '无'}}</td><td>{{v.status|zh}}</td></tr>
 {% endfor %}</tbody></table></div>
 </section>

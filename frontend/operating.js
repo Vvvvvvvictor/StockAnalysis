@@ -2,9 +2,9 @@
  const el = key => document.getElementById('op-'+key)
  const read = key => JSON.parse(el(key)?.textContent || 'null')
  const op=read('data'), pool=read('pool').filter(r=>!op || (r.industry===op.industry && (r.kind==='累计')===op.bank))
- const columns={total:'综合经营评分',quality:'经营质量',price:'估值吸引力',old:'旧筛选',core:'Core EBIT',core_da:'Core EBITDA',nopat:'Core NOPAT',ebitda_yield:'核心 EBITDA 收益率',ebit_yield:'核心 EBIT 收益率',nopat_yield:'核心 NOPAT 收益率',fcff_yield:'企业自由现金流收益率',roic:'核心 ROIC',net_ratio:'超额净现金率',nwc_ratio:'净营运资本率',ccc:'现金转换天数',coverage:'权重覆盖率'}
+ const columns={total:'综合经营评分',quality:'经营质量',price:'估值吸引力',absolute:'绝对经营质量',relative:'行业相对',safety:'财务安全',growth:'成长稳定',old:'旧版完整分',core:'Core EBIT',core_da:'Core EBITDA',nopat:'Core NOPAT',ebitda_yield:'核心 EBITDA 收益率',ebit_yield:'核心 EBIT 收益率',nopat_yield:'核心 NOPAT 收益率',fcff_yield:'企业自由现金流收益率',roic:'核心 ROIC',net_ratio:'超额净现金率',nwc_ratio:'净营运资本率',ccc:'现金转换天数',coverage:'权重覆盖率'}
  const profits={ebit:'标准 EBIT',ebitda:'标准 EBITDA',core:'Core EBIT',core_da:'Core EBITDA'}
- const labels={broker_profit:"券商归母净利润",broker_roe_pct:"加权 ROE（%）",...read('names'),...columns,...profits,NETPROFIT:'合并净利润',interest_cover:'利息保障倍数',da:'损益折旧摊销',operating_da:'核心折旧摊销',subtotal:'收入减成本、销管研及附加税小计',other_cost:'减其他正常经营成本',recurring:'加经常性经营收益',reconstruction:'自上而下重构',gap:'无法解释差额',market:'普通股市值',debt:'＋ 有息负债',minority:'＋ 少数股东权益价值',preferred:'＋ 优先资本',gross:'扣现金前价值',excess:'− 超额现金',nonop:'− 其他非经营资产',ev:'经营性企业价值',traditional:'减货币资金后 EV',basic:'减现金等价物后 EV',net:'基础净现金',excess_net:'超额净现金',cash_gap:'货币资金与等价物差',asset_ratio:'非经营资产率',leverage:'有息负债倍数',net_leverage:'净债务倍数',capital:'投入资本',capital_gap:'资本桥接差额',nopat:'核心税后经营利润',fcf:'简单自由现金流',fcff:'正常化企业自由现金流',fcfe:'正常化股权自由现金流',owner:'所有者收益参考',lease_cash_fcf:'付租赁本息后自由现金流',conversion:'经营现金流 / 合并净利润',burden:'资本开支 / 经营现金流',capex_da:'资本开支 / 折旧摊销',capex_ebitda:'资本开支 / EBITDA',fcf_conversion:'FCF / 核心 EBITDA',fcf_nopat:'FCF / 核心 NOPAT',nwc:'经营净营运资本',nwc_delta:'营运资本同比增量',nwc_growth:'营运资本增量 / 收入增量',ar_ratio:'应收收入比',ap_ratio:'应付成本比',contract_ratio:'合同负债收入比',dso:'应收天数',dio:'存货天数',dpo:'应付天数',incremental:'增量资本回报率',spread:'资本回报率减加权资本成本',tangible_roic:'扣商誉回报率',turnover:'资本周转率',liquidity:'流动比率',sales_growth:'收入同比',core_growth:'核心利润同比',fcf_growth:'自由现金流同比',volatility:'核心利润率波动',cash_pe:'除现金市盈率',owner_yield:'归母所有者收益率',ordinary_roe:'普通股权益回报率',nim_pct:'净息差 %',npl_pct:'不良率 %',roa_pct:'总资产收益率 %',cost_income_pct:'成本收入比 %',coverage_pct:'拨备覆盖率 %',capital_pct:'资本充足率 %',credit_cost_pct:'信用成本 %',payout:'派息率估计',pe_ttm:'滚动市盈率',pb:'市净率',rim_upside:'剩余收益相对溢价',profit_growth:'普通股利润同比'}
+ const labels={gross_margin:"毛利率",net_margin:"净利率",capex_sales:"资本开支率",debt_ratio:"有息负债率",rd_return:"核心利润 / 研发费用",broker_profit:"券商归母净利润",broker_roe_pct:"加权 ROE（%）",...read('names'),...columns,...profits,NETPROFIT:'合并净利润',interest_cover:'利息保障倍数',da:'损益折旧摊销',operating_da:'核心折旧摊销',subtotal:'收入减成本、销管研及附加税小计',other_cost:'减其他正常经营成本',recurring:'加经常性经营收益',reconstruction:'自上而下重构',gap:'无法解释差额',market:'普通股市值',debt:'＋ 有息负债',minority:'＋ 少数股东权益价值',preferred:'＋ 优先资本',gross:'扣现金前价值',excess:'− 超额现金',nonop:'− 其他非经营资产',ev:'经营性企业价值',traditional:'减货币资金后 EV',basic:'减现金等价物后 EV',net:'基础净现金',excess_net:'超额净现金',cash_gap:'货币资金与等价物差',asset_ratio:'非经营资产率',leverage:'有息负债倍数',net_leverage:'净债务倍数',capital:'投入资本',capital_gap:'资本桥接差额',nopat:'核心税后经营利润',fcf:'简单自由现金流',fcff:'正常化企业自由现金流',fcfe:'正常化股权自由现金流',owner:'所有者收益参考',lease_cash_fcf:'付租赁本息后自由现金流',conversion:'经营现金流 / 合并净利润',burden:'资本开支 / 经营现金流',capex_da:'资本开支 / 折旧摊销',capex_ebitda:'资本开支 / EBITDA',fcf_conversion:'FCF / 核心 EBITDA',fcf_nopat:'FCF / 核心 NOPAT',nwc:'经营净营运资本',nwc_delta:'营运资本同比增量',nwc_growth:'营运资本增量 / 收入增量',ar_ratio:'应收收入比',ap_ratio:'应付成本比',contract_ratio:'合同负债收入比',dso:'应收天数',dio:'存货天数',dpo:'应付天数',incremental:'增量资本回报率',spread:'资本回报率减加权资本成本',tangible_roic:'扣商誉回报率',turnover:'资本周转率',liquidity:'流动比率',sales_growth:'收入同比',core_growth:'核心利润同比',fcf_growth:'自由现金流同比',volatility:'核心利润率波动',cash_pe:'除现金市盈率',owner_yield:'归母所有者收益率',ordinary_roe:'普通股权益回报率',nim_pct:'净息差 %',npl_pct:'不良率 %',roa_pct:'总资产收益率 %',cost_income_pct:'成本收入比 %',coverage_pct:'拨备覆盖率 %',capital_pct:'资本充足率 %',credit_cost_pct:'信用成本 %',payout:'派息率估计',pe_ttm:'滚动市盈率',pb:'市净率',rim_upside:'剩余收益相对溢价',profit_growth:'普通股利润同比'}
  for(const k of ['ebit','ebitda','nopat','fcff']) labels[k+'_multiple']=k.toUpperCase()+' 核心倍数'
  for(const k of [...Object.keys(profits),'nopat','fcf','owner']) labels[k+'_margin']=labels[k]+' / 收入'
  const fmt=v=>v==null?'—':typeof v==='number'?v.toLocaleString('zh-CN',{maximumFractionDigits:Math.abs(v)>1e4?2:5}):String(v)
@@ -21,7 +21,7 @@
    head.forEach(h=>node(tr,'th',h))
    for(const row of rows){
      const line=node(t,'tr')
-     row.forEach(v=>node(line,'td',fmt(v)))
+     row.forEach(v=>{const c=node(line,'td',fmt(v));if(typeof v==='number')c.dataset.raw=v})
    }
    return t
  }
@@ -41,7 +41,7 @@
    return {value:r[k],date:[date,market&&r.market!=null?'行情 '+r.market_date:null,market&&half?'资产 '+r.period:null].filter(Boolean).join(' · ')}
  }
  const checks={}
- let sort='total', direction=-1
+
  for(const [k,label] of Object.entries(columns)){
    const wrap=node(el('options'),'label')
    const input=checks[k]=node(wrap,'input')
@@ -54,15 +54,18 @@
    const keys=Object.keys(columns).filter(k=>checks[k].checked)
    const filter=el('filter').value
    const rows=pool.filter(r=>['min','max'].every(k=>!el(k).value || (r[filter]!=null && (k==='min'?r[filter]>=+el(k).value:r[filter]<=+el(k).value))))
-   rows.sort((a,b)=>a[sort]==null?Number(b[sort]!=null):b[sort]==null?-1:direction*(a[sort]-b[sort]))
    el('table').replaceChildren()
    const t=table(el('table'),['公司',...keys.map(k=>columns[k])],rows.map(r=>['',...keys.map(k=>r[k])]))
-   keys.forEach((k,i)=>{
-     const h=t.rows[0].cells[i+1]
-     h.textContent=''
-     node(h,'button',columns[k]+(sort===k?(direction===1?' ↑':' ↓'):'')).onclick=()=>{direction=k===sort?-direction:-1;sort=k;draw()}
+   t.dataset.key='operating'
+   t.dataset.default=keys.indexOf('total')+1
+   rows.forEach((r,i)=>{
+     const cells=t.rows[i+1].cells
+     node(cells[0],'a',r.name).href=(op?'../':'stocks/')+r.symbol.replace(':','-')+'/#operating'
+     keys.forEach((k,j)=>{
+       if(['total','absolute','relative','growth','price','safety','quality'].includes(k)&&r[k]!=null)
+         cells[j+1].textContent=r[k].toFixed(2)
+     })
    })
-   rows.forEach((r,i)=>node(t.rows[i+1].cells[0],'a',r.name).href=(op?'../':'stocks/')+r.symbol.replace(':','-')+'/#operating')
  }
  for(const k of ['options','filter','min','max'])el(k).oninput=draw
  draw()

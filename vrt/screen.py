@@ -1,5 +1,6 @@
 """Price-independent evidence and scoring for the candidate universe."""
 
+import json
 from statistics import median, pstdev
 
 from .bank import enrich
@@ -7,7 +8,7 @@ from .filings import reconcile
 from .models import metrics
 from .providers import STATEMENTS, quality
 from .regime import detect
-from .store import atomic, dump, now, rows
+from .store import ROOT, atomic, dump, now, rows
 
 
 def div(a, b):
@@ -299,11 +300,82 @@ def universe(db, cfg):
     return out
 
 
+def research_pool(db, cfg, stocks):
+    from .operating import analyze
+
+    candidates = universe(db, cfg)
+    policy = cfg["industry_valuation"]
+    operating = analyze(
+        stocks,
+        dict(
+            cfg["operating"],
+            filing_dir=db.cache.parent / "operating",
+            companies=policy["companies"],
+            industry_quality=cfg["industry_quality"],
+        ),
+    )
+    for symbol in stocks.keys() - {r["symbol"] for r in candidates}:
+        company = stocks[symbol]["company"]
+        candidates.append(
+            {
+                **company,
+                **stocks[symbol]["quality_screen"],
+                "candidate_group": company["industry"],
+                "risk_tags": [],
+                "fcf_yield": None,
+            }
+        )
+    cache = db.cache.parent / "industry_financials.json"
+    if not cache.exists():
+        cache = ROOT / "docs/industry/industry_financials.json"
+    annual = json.loads(cache.read_text()) if cache.exists() else {}
+    for r in candidates:
+        symbol = r["symbol"]
+        op = operating[symbol]
+        op["pool_relative"] = op["relative"]
+        op["peer_source"] = None
+        ref = annual.get("peers", {}).get(symbol.split(":")[1])
+        if (
+            ref
+            and op["latest"]
+            and annual["asof"] <= stocks[symbol]["generated_at"][:10]
+            and str(ref["year"]) + "-12-31" <= op["latest"]["period"]
+        ):
+            op["peer_source"] = {
+                **ref,
+                "asof": annual["asof"],
+                "benchmarks": annual["boards"][ref["board"]],
+            }
+            op["relative"] = ref["score"]
+        r.update(
+            subindustry=op["industry"],
+            legacy_score=r["score"],
+            score=op["total"],
+            op_score=op["total"],
+            op_coverage=op["coverage"],
+            verified=stocks[r["symbol"]]["rank_eligible"],
+            op_risks=op["risks"],
+        )
+    candidates.sort(key=lambda r: (r["op_score"] is None, -(r["op_score"] or 0)))
+
+    return candidates, operating
+
+
 def screen(db, cfg, folder):
-    results = universe(db, cfg)
+    from .backtest import history as validation_history
+    from .snapshot import snapshot
+
+    at = now()
+    validation = validation_history(db, at)
+    stocks = {
+        s: snapshot(db, cfg, s, validation, at)
+        for s in sorted(cfg["stocks"].keys() | cfg["candidates"].keys())
+    }
+    results, _ = research_pool(db, cfg, stocks)
     atomic(folder / "screen.json", dump(results))
     return dict(
         total=len(results),
+        scored=sum(r["score"] is not None for r in results),
         covered=sum(not r["issues"] for r in results),
         passed=sum(r["status"] == "PASS" for r in results),
     )
@@ -322,7 +394,7 @@ def overview(results, stocks, approved):
             or not review
             or review["snapshot_id"] != x["snapshot_id"]
             or not review["source"]
-            or r["score"] is None
+            or r.get("op_score", r["score"]) is None
         ):
             continue
         weights = review["weights"]
@@ -341,7 +413,7 @@ def overview(results, stocks, approved):
             points.append(
                 dict(
                     name=r["name"],
-                    score=r["score"],
+                    score=r.get("op_score", r["score"]),
                     mos=1 - x["market_price"]["price"] / value,
                     source=review["source"],
                 )
@@ -359,6 +431,13 @@ def overview(results, stocks, approved):
             dict(
                 name=name,
                 n=len(group),
+                total=median(scores)
+                if (
+                    scores := [
+                        r["op_score"] for r in group if r.get("op_score") is not None
+                    ]
+                )
+                else None,
                 coverage=len(valid) / len(group),
                 passed=div(sum(r["status"] == "PASS" for r in eligible), len(eligible)),
                 gross=mid("gross"),

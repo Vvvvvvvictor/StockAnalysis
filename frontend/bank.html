@@ -12,7 +12,7 @@
 {% if key in ('rwa','nsfr_pct') and evidence.pillar %}{% set evidence=evidence.pillar %}{% set page=evidence.pages.consolidated.get(key) %}{% else %}
 {% set page=evidence.get('pages',{}).get(key) %}{% endif %}
 {% set value=r.get('bank',{}).get(key) %}
-<td data-field="{{key}}" data-period="{{r.period}}" title="{{'东方财富财务指标或报表' if source else '监管及财报复核'}}">{% if page %}<a href="{{evidence.url}}#page={{page}}" title="{{evidence.published}} · 第 {{page}} 页">{{value|f}}</a>{% elif value!=none %}{{value|f}}{% else %}{{r.get('bank_na',{}).get(key,'东财该项为空' if source else '监管披露待核')}}{% endif %}</td>
+<td data-raw="{{value}}" data-field="{{key}}" data-period="{{r.period}}" title="{{'东方财富财务指标或报表' if source else '监管及财报复核'}}">{% if page %}<a href="{{evidence.url}}#page={{page}}" title="{{evidence.published}} · 第 {{page}} 页">{{value|f}}</a>{% elif value!=none %}{{value|f}}{% else %}{{r.get('bank_na',{}).get(key,'东财该项为空' if source else '监管披露待核')}}{% endif %}</td>
 {% endfor %}</tr>
 {% endfor %}</tbody></table></div>
 {% endfor %}

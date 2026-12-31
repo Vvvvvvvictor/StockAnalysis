@@ -1,0 +1,33 @@
+{% set u=x.industry_research %}
+<section id="study"><small>{{u.version}}　/　{{u.date}}　/　低可信 · 研究估算</small>
+<h2>{{u.sector}} · {{u.business_model}}</h2>
+<p>OP2 综合分 <b id="study-total" data-raw="{{op.total}}">{{op.total|f}}</b>　绝对经营质量 {{op.absolute|f}}　行业相对 {{op.relative|f}}　安全 {{op.safety|f}}　成长稳定 {{op.growth|f}}　估值吸引力 {{op.price|f}}</p>
+<p>收盘 {{u.price|f}} 元（{{q.period}}）　原主模型 {{u.old|f}} 元　正常化每股收益 {{u.eps|f}} 元。{% if u.field=='eps_ttm' %}银行基本每股收益滚动估算{% else %}{{'扣非归母' if u.field=='KCFJCXSYJLR_ttm' else '归母'}}同期滚动利润中位数 / 股数{% endif %}，截止 {{u.terms|join('、') or '未知'}}。游戏的每股收益、经营利润与资本回报率均取连续三年同期中位数。</p>
+<p>{% if not u.history %}行业历史分位未知，缺可核实的全行业历史样本。{% endif %}{{u.source}}。不改变默认估值。</p>
+{% if op.peer_source %}
+<details><summary>行业年报分布 · {{op.peer_source.board}} · 至 {{op.peer_source.year}} 年</summary>
+<p>按年末在市、上市日期可核实且已公告的样本统计，各公司年度等权。按数据源返回的板块归类，可能含历史修订。现金转化取经营净现金流 / 正归母净利润，波动取连续三年归母净利率总体标准差。金融企业单列。</p>
+<div class="scroll"><table><thead><tr>{% for h in ['指标','年数','公司年数','缺失','10%','中位','90%'] %}<th>{{h}}</th>{% endfor %}</tr></thead><tbody>
+{% for years,metrics in op.peer_source.benchmarks.items() %}{% for k,label in [('roe','净资产收益率'),('growth','营收增长'),('volatility','波动'),('gross','毛利率'),('net','归母净利率'),('liabilities','资产负债率'),('cash_conversion','现金转化'),('capex_sales','资本开支率')] if k in metrics and (not op.bank or k in ['roe','growth','volatility']) %}{% set d=metrics[k] %}<tr><td>{{label}}</td><td>{{years}}</td><td>{{d.n}}</td><td>{{d.missing}}</td>{% for v in [d.p10,d.p50,d.p90] %}<td data-raw="{{v}}">{{v|f(true)}}</td>{% endfor %}</tr>{% endfor %}{% endfor %}
+</tbody></table></div></details>
+{% endif %}
+{% if u.history %}
+<details><summary>行业历史分位 · 东方财富「{{u.history.board}}」板块代理 · {{u.history.members}} 家，其中亏损 {{u.history.losses}} 家</summary>
+<p>板块日度整体倍数，按非空正值计算当前值的历史分位。行业口径可能比主营范围宽，成分回溯修订无法排除。</p>
+<div class="scroll"><table><thead><tr>{% for n in ['指标','年数','起始','截止','有效日','排除日','当前','分位','10%','中位','90%'] %}<th>{{n}}</th>{% endfor %}</tr></thead><tbody>
+{% for metric,windows in u.history.windows.items() %}{% for years,w in windows.items() if w %}<tr><td>{{metric}}</td><td>{{years}}</td><td>{{w.start}}</td><td>{{w.end}}</td><td>{{w.n}}</td><td>{{w.excluded}}</td>{% for v in [w.current,w.rank,w.p10,w.p50,w.p90] %}<td data-raw="{{v}}">{{v|f(loop.index==2)}}</td>{% endfor %}</tr>{% endfor %}{% endfor %}</tbody></table></div></details>
+{% endif %}
+{% if u.sector in u.models %}
+<label>行业参数 <select id="anchor">{% for n in u.models %}<option {{'selected' if n==u.sector}}>{{n}}</option>{% endfor %}</select></label>
+<label>估值方法 <select id="method"><option value="">全部</option>{% for n in u.models[u.sector].cases %}<option>{{n}}</option>{% endfor %}</select></label>
+<p id="cost"></p>
+<div class="scroll"><table id="research-methods"><thead><tr>{% for n in ['估值方法','悲观 / 元','基准 / 元','乐观 / 元','安全边际','较原基准 / 元','缺项与回退'] %}<th>{{n}}</th>{% endfor %}</tr></thead>
+<tbody>{% for n,r in u.models[u.sector].cases.items() %}<tr><td>{{n}}</td>{% for v in r['values']+[r.mos,r.delta] %}<td data-raw="{{v}}">{{v|f(loop.index==4)}}</td>{% endfor %}<td>{{r.reason or '可计算'}}</td></tr>{% endfor %}</tbody></table></div>
+<script type="application/json" id="study-input">{{dict(models=u.models,parameters=policy.parameters,rate=u.rate,old=u.old)|tojson}}</script>
+<script defer src="../../industry.js"></script>
+{% else %}<p>未映射，沿用原主模型。</p>{% endif %}
+<details><summary>质量系数 {{u.factor|f}} · 贡献和假设</summary>
+<table><thead><tr><th>因素</th><th>组内均分</th><th>初始权重</th><th>系数贡献</th></tr></thead><tbody>{% for k,v in u.parts.items() %}<tr><td>{{k}}</td>{% for z in [v.score,v.weight,v.contribution] %}<td data-raw="{{z}}">{{z|f}}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+<p>组内有效项目均分，偏离 50 分的幅度除以 50，正向乘 0.6、负向乘 0.4，再按可用组权重归一。行业 PE × (1＋贡献和) × 正常化每股收益。切换行业只替换估值锚，保持本公司评分。安全边际＝1−收盘 / 估值。增长期仅作参考，未将滚动倍数用于预测利润。</p>
+<p>基本面 PE＝(1＋永续增速) × (1−永续增速 / ROE) / (Ke−永续增速)。经营价值用核心税后经营利润、ROIC 和 WACC 同法计算。企业价值扣回资本桥后除以股本。核心 EBIT 截止 {{op.latest.period}}，核心 EBITDA 截止 {{op.latest.core_da_period or '不适用'}}。单点模型仅给基准。产品集中度、续费和剩余运营年限尚缺统一证据。</p></details>
+{% include "industry_terms.html" %}</section>

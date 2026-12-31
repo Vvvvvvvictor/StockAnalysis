@@ -8,8 +8,8 @@ from .completeness import CORE
 from .models import FORMULA
 from .registry import classify, selection, validate_pool
 from .snapshot import model_rows
-from .web import fmt, slug
 from .terms import NAMES
+from .web import fmt, slug
 
 
 def ledger(snapshots):
@@ -217,7 +217,12 @@ def check_models(site, cfg, snapshots, home):
                     raise ValueError(f"{s} {m} arithmetic")
                 values.append(fmt(value))
             b = v["cases"]["BASE_CASE"]
-            if re.findall(r"<td>(.*?)</td>", row)[2:7] != values + [
+            raw = re.findall(r'<td data-raw="([^"]+)">', row)
+            if list(map(float, raw)) != [
+                v["cases"][k]["value"] for k in ("BEAR_CASE", "BASE_CASE", "BULL_CASE")
+            ] + [b["mos"], b["upside"]]:
+                raise ValueError(f"{s} {m} raw values")
+            if re.findall(r"<td[^>]*>(.*?)</td>", row)[2:7] != values + [
                 fmt(b["mos"], True),
                 fmt(b["upside"], True),
             ]:

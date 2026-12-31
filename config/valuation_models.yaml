@@ -2,6 +2,7 @@ source: VRT 示例情景，未经校准。Forward PE 优先采用有效次年机
 business_classes:
   growth: growth
   consumer: consumer
+  game: game
   utility: utility
   cyclical: cyclical
   holding: holding
@@ -22,6 +23,7 @@ recommendations:
   cyclical: [normalized_pe]
   holding: [sotp]
   consumer: [normalized_pe, historical_pe, pe_ttm, forward_pe, fcff, fcfe, ddm, dividend_reference]
+  game: [normalized_pe, historical_pe, pe_ttm, forward_pe, fcff, fcfe, ddm, dividend_reference]
 scenarios:
   BEAR_CASE: {growth: -0.05, pe: 12, ke: 0.12, g: 0.01, wacc: 0.10}
   BASE_CASE: {growth: 0.03, pe: 16, ke: 0.10, g: 0.02, wacc: 0.09}

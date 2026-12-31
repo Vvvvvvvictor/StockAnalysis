@@ -2,6 +2,10 @@
 
 面向个人研究的静态 A 股终端。行情、报表摘要、模型、导出、定时任务均无需 LLM。参数是未经校准的演示假设，输出仅供研究。仅模型测试使用虚构数字，生产环境只读取真实数据或保留缺失。
 
+## 行业研究与排序
+
+[OP2 评分、行业参数与回测边界](docs/industry/README.md) · [40 家前后对照](docs/industry/comparison.csv)。点击表头切换方向，按原值排序，空项始终置底。经营价值和质量筛选默认按 OP2 综合分降序。严格验证可选。个股行业估值切换不会改变原主模型。
+
 ## 多模型估值
 
 [3.2 盈利重建与估值资格](docs/OUTLOOK.md) · [40 家前后对比](docs/OUTLOOK_40.csv)
@@ -103,7 +107,7 @@ uv run vrt update --universe --offset 0 --limit 20
 uv run vrt screen
 ```
 
-候选股票池位于 `config/universe.yaml`（115 条配置中启用 39 家、停用 76 家），与 `config/watchlist.yaml` 的 9 家自选重叠 8 家。首页默认显示去重后的 40 家，可切换到“仅自选”。质量筛选页和行业统计以 39 家启用候选为范围。筛选阈值与评分权重位于 `config/screen.yaml`；人工复核的季报摘录位于 `config/quarterly.yaml`。历史估值使用 BaoStock 未复权数据（需安装 `baostock` 依赖），仅写入快照汇总分位，不嵌入原始日频表。静态站新增 `#screen`（质量筛选与二维散点图占位）、`#industries`（细分行业总览）、个股 `#latest`（最新季报 TTM）与 `#multiples`（历史估值分位，无有效窗口时自动隐藏）。当前已知缺口见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。
+候选股票池位于 `config/universe.yaml`（115 条配置中启用 39 家、停用 76 家），与 `config/watchlist.yaml` 的 9 家自选重叠 8 家。首页默认显示去重后的 40 家，可切换到“仅自选”。质量筛选与行业统计使用同一去重池。OP2 权重见 `config/operating.yaml` 和 `config/industry_quality.yaml`。旧版筛选规则保留在 `config/screen.yaml`。人工复核的季报摘录位于 `config/quarterly.yaml`。历史估值使用 BaoStock 未复权数据（需安装 `baostock` 依赖），仅写入快照汇总分位，不嵌入原始日频表。静态站新增 `#screen`（质量筛选与二维散点图占位）、`#industries`（细分行业总览）、个股 `#latest`（最新季报 TTM）与 `#multiples`（历史估值分位，无有效窗口时自动隐藏）。当前已知缺口见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。
 
 ## Phase 3 盈利与预测
 
@@ -132,7 +136,7 @@ uv run python -m vrt.audit --symbol SSE:600566 --dataset cash_details --budget 1
 
 ## 纯经营价值与企业质量分析
 
-在首页或个股选择「经营价值」。OP2 随 `vrt build` 离线重算，使用快照时点可见的东方财富合并报表，输出 `operating.json` 和 `operating/<市场-代码>.json`。不改默认模型、原筛选分、估值快照及发布门槛。原筛选器的年度杠杆分母保留为旧算法，仅用于旧分。
+在首页或个股选择「经营价值」。OP2 随 `vrt build` 离线重算，使用快照时点可见的东方财富合并报表，输出 `operating.json` 和 `operating/<市场-代码>.json`。保留默认模型选择和原始估值快照。发布门另核对 40 家评分及行业，导出的 research.json 包含全池计算后的 op2 和行业情景。原筛选器的年度杠杆分母保留为旧算法，仅用于旧分。
 
 可合理估算的经营指标直接进入统一评分。审核标记、未分类明细及勾稽差异用于说明质量。标准 EBIT 为利润总额加费用化利息，Core EBIT 逐项剥离非经营和一次性损益。EBITDA 用同一期现金流补充表折摊。季度 TTM 和半年 TTM 单独标日。默认 Operating EV 扣可识别金融资产，不强制现金储备。真实缺项列出具体科目，银行与券商单列。
 

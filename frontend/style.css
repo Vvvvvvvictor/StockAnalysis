@@ -93,3 +93,7 @@ tr:target,th:target{background:var(--tint);color:var(--a)}
 .op-bars button{position:relative;min-width:0;flex:1;padding:0;background:var(--bg);border:0}
 .op-bars button:hover{outline:1px solid var(--a)}
 .op-bars span{position:absolute;left:10%;right:10%}
+th .column-sort{background:none;border:0;color:inherit;font:inherit;padding:2px;white-space:nowrap;cursor:pointer}
+.column-sort::after{content:" ↕";opacity:.55}
+[aria-sort=ascending] .column-sort::after{content:" ↑";opacity:1;color:var(--a)}
+[aria-sort=descending] .column-sort::after{content:" ↓";opacity:1;color:var(--a)}

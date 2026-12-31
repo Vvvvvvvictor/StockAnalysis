@@ -9,13 +9,59 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
-from vrt.web import fmt
 from vrt.terms import NAMES
+from vrt.web import fmt
 
 
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
         pass
+
+
+def check_sorting(page):
+    page.evaluate("""() => {
+      for(const t of document.querySelectorAll('table')){
+        if(!t.rows.length || !t.rows[0].querySelector('th'))continue
+        for(const h of t.rows[0].cells){
+          const b=h.querySelector('.column-sort')
+          if(!b)throw Error('unsortable '+h.textContent)
+          b.click()
+          const direction=h.ariaSort
+          b.click()
+          if(!direction || direction===h.ariaSort)throw Error('direction '+h.textContent)
+        }
+      }
+      const t=document.createElement('table')
+      t.id='sort-probe'
+      t.innerHTML='<tr><th>排序</th></tr>'+['',0,-1,1.005,1.001].map(v=>'<tr><td data-raw="'+v+'">相同显示</td></tr>').join('')
+      document.body.append(t)
+    }""")
+    page.wait_for_selector("#sort-probe button", state="attached")
+    for expected in (
+        ["-1", "0", "1.001", "1.005", ""],
+        ["1.005", "1.001", "0", "-1", ""],
+    ):
+        page.eval_on_selector("#sort-probe button", "b=>b.click()")
+        assert (
+            page.eval_on_selector_all(
+                "#sort-probe td", "cells=>cells.map(c=>c.dataset.raw)"
+            )
+            == expected
+        )
+    page.eval_on_selector("#sort-probe", "t=>t.remove()")
+    page.reload()
+    assert (
+        page.locator("#pool tr").count() == page.locator(".overview tbody tr").count()
+    )
+    page.eval_on_selector(
+        "#pool-search",
+        "e=>{e.value='不存在的证券';e.dispatchEvent(new Event('input',{bubbles:true}))}",
+    )
+    assert page.locator("#pool tr:not([hidden])").count() == 0
+    page.eval_on_selector(
+        "#pool-search",
+        "e=>{e.value='';e.dispatchEvent(new Event('input',{bubbles:true}))}",
+    )
 
 
 def smoke(site):
@@ -40,6 +86,12 @@ def smoke(site):
         page.on("requestfailed", lambda r: errors.append(r.url))
         page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
         page.goto(url)
+        for selector in ("#pool", "#op-table table"):
+            assert page.eval_on_selector(
+                selector,
+                "e=>{const t=e.closest('table');return t.querySelector('[aria-sort]')?.getAttribute('aria-sort')==='descending'}",
+            )
+        check_sorting(page)
         stocks = sorted((site / "stocks").iterdir())
         assert page.locator(".stock").count() == len(stocks) > 0
         assert page.locator(".overview tbody tr:visible").count() == len(stocks)
@@ -55,6 +107,10 @@ def smoke(site):
         for folder in stocks:
             x = json.loads((folder / "research.json").read_text())
             ranked += x["rank_eligible"]
+            symbol = x["company"]["symbol"]
+            assert page.locator(
+                f'#pool tr[data-score][data-symbol="{symbol}"]'
+            ).get_attribute("data-score") == str(x["op2"]["total"])
             row = page.locator(f'.overview tr[data-symbol="{x["company"]["symbol"]}"]')
             cells = row.locator("td").all_inner_texts()
             available = [m for m, v in x["valuation_models"].items() if v["cases"]]
@@ -116,6 +172,17 @@ def smoke(site):
             ):
                 assert page.locator("#value svg").count()
             snapshot = json.loads((folder / "research.json").read_text())
+            assert page.locator("#study-total").inner_text() == fmt(
+                snapshot["op2"]["total"]
+            )
+            if page.locator("#anchor").count():
+                before = page.locator("#anchor").input_value()
+                assert before == snapshot["industry_research"]["sector"]
+                page.select_option("#method", label="行业调整 PE")
+                assert page.locator("#research-methods tbody tr:visible").count() == 1
+                page.select_option("#anchor", index=1)
+                page.select_option("#anchor", label=before)
+                page.select_option("#method", value="")
             original = page.locator("#model").input_value()
             assert original == (
                 snapshot["primary"] or snapshot["preferred_model"] or ""

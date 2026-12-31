@@ -7,10 +7,10 @@
 <script type="application/json" id="op-names">{{field_names|tojson}}</script>
 <p>{{op.latest.period}} {{op.latest.kind}}　{{op.industry}} · {{'金融专用' if op.bank else '重资产' if op.heavy else '一般企业'}}　<a href="../../operating/{{op.symbol|slug}}.json">明细与版本 ↗</a></p>
 <section id="op-formal"><div class="kpis">
-{% for label,key in [('综合经营评分','total'),('经营质量','quality'),('估值吸引力','price'),('旧筛选','old')] %}<div>{{label}}<b>{{op[key]|f}}</b></div>{% endfor %}</div>
+{% for label,key in [('综合经营评分','total'),('经营质量','quality'),('估值吸引力','price'),('旧版完整分','old'),('绝对经营质量','absolute'),('同行竞争力','relative'),('财务安全','safety'),('成长稳定','growth')] %}<div>{{label}}<b>{{op[key]|f}}</b></div>{% endfor %}</div>
 <p>{{op.grade or '不评级'}} · {{op.category or '暂不能判断价格与质量是否匹配'}} · 可信度{{op.confidence}} · {{op.details|length}} 项有效 · 权重覆盖 {{op.coverage|f(true)}}</p>
-{% for k,v in op.scores.items() %}<p>{{k}}　<progress value="{{v.score or 0}}" max="100"></progress>　{{v.score|f}}　<small>权重 {{op_config.weights[k]}}% · 覆盖 {{v.coverage|f(true)}}</small></p>{% endfor %}
-<small>按有效指标与维度权重归一。触发风险时综合分上限 {{op_config.risk_cap }}。</small>
+{% for k,v in op.scores.items() %}<p>{{k}}　{% if v.score!=none %}<progress value="{{v.score}}" max="100"></progress>{% endif %}　{{v.score|f}}　<small>权重 {{op_config.weights[k]}}% · 覆盖 {{v.coverage|f(true)}}</small></p>{% endfor %}
+<small>按有效指标与维度权重归一。风险提示独立。{% if op.peer_source %}同行竞争力按 {{op.peer_source.year}} 年东财「{{op.peer_source.board}}」同板块年报，剔除本公司，截至 {{op.peer_source.asof}}。具体项目有效样本数 {% for k,v in op.peer_source.details.items() %}{{{'gross':'毛利','net':'归母净利率','roe':'净资产收益率','growth':'收入增长','cash_conversion':'现金转化','liabilities':'资产负债率','volatility':'波动'}[k]}} {{v.n}}　{% endfor %}{% else %}行业相对以同期间池内同行代理，缺少可比样本时未知。{% endif %}</small>
 <div id="op-report"></div>
 <details><summary>指标得分、权重与缺口</summary><div class="scroll" id="op-grades"></div></details>
 </section>
@@ -28,7 +28,7 @@
 <details><summary>按原文公告日回放 · 待核候选</summary>
 <p>逐次读取当时已经公开的财报，仅使用可定位本期的配对金额。后续修订从更正公告日起可用。空白为原文提取或核对不足。这里不使用后来更新的接口值，也不作为交易信号。</p>
 <div class="scroll"><table><tr><th>公告日</th><th>期末</th><th>EBIT</th><th>折摊截止</th><th>折摊</th><th>EBITDA 截止</th><th>EBITDA</th><th>Core EBIT</th><th>Core EBITDA</th></tr>
-{% for v in op.filing_history|reverse %}<tr><td>{{v.asof}}</td><td>{{v.period}}</td><td>{{v.ebit|f}}</td><td>{{v.da_period or '—'}}</td><td>{{v.da|f}}</td><td>{{v.ebitda_period or '—'}}</td><td>{{v.ebitda|f}}</td><td>{{v.core|default(none)|f}}</td><td>{{v.core_da|default(none)|f}}</td></tr>{% endfor %}
+{% for v in op.filing_history|reverse %}<tr><td>{{v.asof}}</td><td>{{v.period}}</td><td data-raw="{{v.ebit}}">{{v.ebit|f}}</td><td>{{v.da_period or '—'}}</td><td data-raw="{{v.da}}">{{v.da|f}}</td><td>{{v.ebitda_period or '—'}}</td><td data-raw="{{v.ebitda}}">{{v.ebitda|f}}</td><td data-raw="{{v.core}}">{{v.core|default(none)|f}}</td><td data-raw="{{v.core_da}}">{{v.core_da|default(none)|f}}</td></tr>{% endfor %}
 </table></div></details>
 {% endif %}
 <section><h2>历史与桥接</h2>

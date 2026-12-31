@@ -20,3 +20,24 @@ byId('prev').onclick=()=>{page--;show()}
 byId('next').onclick=()=>{page++;show()}
 document.querySelector('.archive-filters').oninput=()=>{page=0;show()}
 show()
+const storageKey='archive:'+location.pathname
+let [field,direction]=JSON.parse(localStorage.getItem(storageKey)||'["date",-1]')
+function order(){
+ const get=r=>field==='title'?r.querySelector('a').textContent:r.dataset[field]
+ records.sort((a,b)=>{
+   const x=get(a),y=get(b)
+   return !x?Number(!!y):!y?-1:direction*x.localeCompare(y,'zh-CN',{numeric:true})
+ })
+ byId('documents').append(...records)
+ for(const b of byId('archive-sort').children){
+   b.textContent=b.textContent.replace(/[↑↓↕]/g,'')+(field===b.dataset.field?(direction===1?'↑':'↓'):'↕')
+   b.onclick=()=>{
+     direction=field===b.dataset.field?-direction:1
+     field=b.dataset.field
+     localStorage.setItem(storageKey,JSON.stringify([field,direction]))
+     order()
+   }
+ }
+ page=0;show()
+}
+order()

@@ -4,7 +4,7 @@ import itertools
 from math import isfinite
 from statistics import median, pstdev
 
-from .operating_beta import EXTRA, merge, depreciation, DEBT, WC_ASSETS, WC_LIABS
+from .operating_beta import DEBT, EXTRA, WC_ASSETS, WC_LIABS, depreciation, merge
 from .operating_core import adjustments, api_entries, bridge, enterprise_values
 from .operating_filings import evidence
 from .screen import div
@@ -433,6 +433,16 @@ def history(x, config):
             }.items()
             if a.get(k) is None
         }
+    for row in rows:
+        revenue = row.get("TOTAL_OPERATE_INCOME")
+        rd = row.get("RESEARCH_EXPENSE")
+        row.update(
+            gross_margin=div(sub(revenue, row.get("OPERATE_COST")), revenue),
+            net_margin=div(row.get("NETPROFIT"), revenue),
+            capex_sales=div(row.get("CONSTRUCT_LONG_ASSET"), revenue),
+            debt_ratio=div(row.get("debt"), row.get("TOTAL_ASSETS")),
+            rd_return=div(row.get("core"), rd) if rd and rd > 0 else None,
+        )
     return rows, {p: raw[p] for p in periods}, data, {}
 
 
@@ -584,6 +594,10 @@ def percentile(v, values):
     return sum((x < v) + 0.5 * (x == v) for x in values) / len(values)
 
 
+def weighted(pairs):
+    return sum(v * w for v, w in pairs) / sum(w for _, w in pairs)
+
+
 def score(item, peers, c):
     bank = item["bank"]
     heavy = item["heavy"]
@@ -591,6 +605,17 @@ def score(item, peers, c):
     if item.get("broker"):
         groups = c["broker"]
     limits = c["ranges"] | (c["heavy_ranges"] if heavy else {})
+    if item.get("limits"):
+        groups = {k: v.copy() for k, v in groups.items()}
+        groups["效率"].update(gross_margin=1, net_margin=1)
+        if "rd_return" in item["weights"]:
+            groups["效率"]["rd_return"] = 1
+        groups["现金"]["capex_sales"] = -1
+        groups["安全"]["debt_ratio"] = -2
+        for weights in groups.values():
+            for key in weights:
+                weights[key] = item["weights"].get(key, weights[key])
+        limits.update(item["limits"])
     a = item["latest"]
     past = [
         r
@@ -677,9 +702,26 @@ def score(item, peers, c):
     price = scores["价值"]["score"]
     total = combine(groups)
     category = None
-    if total is not None:
-        if flags:
-            total = min(c["risk_cap"], total)
+    item["risk_capped"] = (
+        min(c["risk_cap"], total) if flags and total is not None else total
+    )
+    for factor in ("absolute", "industry"):
+        components = []
+        for group, weights in groups.items():
+            if group == "价值":
+                continue
+            pairs = []
+            for key, weight in weights.items():
+                f = details.get(key, {}).get("factors", {}).get(factor)
+                if f is not None:
+                    pairs.append(((f if weight > 0 else 1 - f), abs(weight)))
+            if pairs:
+                components.append((weighted(pairs), c["weights"][group]))
+        item["absolute" if factor == "absolute" else "relative"] = (
+            100 * weighted(components) if components else None
+        )
+    item["safety"] = scores["安全"]["score"]
+    item["growth"] = scores["成长"]["score"]
     if price is not None and quality is not None:
         category = ("高质量" if quality >= 70 else "低质量") + (
             "、低估值" if price >= 70 else "、高估值"
@@ -723,11 +765,35 @@ def analyze(stocks, c):
         company = x["company"]
         bank = financial(company)
         rows, raw, data, _ = (banking(x), {}, {}, {}) if bank else history(x, c)
+        sector, business = c.get("companies", {}).get(
+            s.split(":")[-1], (company["industry"], "未映射")
+        )
+        profile = c.get("industry_quality", {})
+        bounds = profile.get("limits", {}).get(sector)
+        limits = {}
+        if bounds and not bank:
+            limits = {
+                k: [0, v]
+                for k, v in zip(
+                    (
+                        "core_margin",
+                        "gross_margin",
+                        "net_margin",
+                        "capex_sales",
+                        "debt_ratio",
+                    ),
+                    bounds,
+                )
+            }
+            limits["rd_return"] = [0, 5]
         out[s] = {
+            "business_model": business,
+            "limits": limits,
+            "weights": profile.get("weights", {}).get(sector, {}),
             "symbol": s,
             "name": company["name"],
             "market_date": (x.get("market_price") or {}).get("period"),
-            "industry": company["industry"],
+            "industry": sector,
             "bank": bank,
             "broker": company.get("type") == "broker",
             "heavy": company["industry"] in c["heavy"],

@@ -24,9 +24,25 @@ snapshots = [
     json.loads((site / "stocks" / slug(s) / "research.json").read_text())
     for s in sorted(symbols)
 ]
+totals = {
+    r["symbol"]: r["total"] for r in json.loads((site / "operating.json").read_text())
+}
+screen_totals = {
+    r["symbol"]: r["op_score"] for r in json.loads((site / "screen.json").read_text())
+}
+if set(totals) != symbols or screen_totals != totals:
+    raise ValueError("OP2 summary mismatch")
 for x in snapshots:
     symbol = x["company"]["symbol"]
     op = json.loads((site / "operating" / (slug(symbol) + ".json")).read_text())
+    if op["total"] != totals[symbol] or x["op2"]["total"] != op["total"]:
+        raise ValueError(f"{symbol} inconsistent OP2 score")
+    if (
+        op["total"] is None
+        or op["business_model"] == "未映射"
+        or op["industry"] not in x["industry_research"]["models"]
+    ):
+        raise ValueError(f"{symbol} missing score or industry")
     row = op["latest"]
     if row != x.get("operating"):
         raise ValueError(f"{symbol} inconsistent operating exports")
@@ -153,7 +169,7 @@ for tag in ("a", "section", "tr"):
     ):
         raise ValueError("navigation mismatch")
 screen = re.findall(r"<summary>[^<>]*?((?:SSE|SZSE):[0-9]{6})</summary>", home)
-if set(screen) != set(cfg["candidates"]) or len(screen) != len(cfg["candidates"]):
+if set(screen) != symbols or len(screen) != len(symbols):
     raise ValueError("screener mismatch")
 removed = sorted({c["symbol"] for c in cfg["universe"]["candidates"]} - symbols)
 if os.getenv("GITHUB_OUTPUT"):

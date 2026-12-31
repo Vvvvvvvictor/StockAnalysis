@@ -109,7 +109,7 @@ def test_no_standard_profit_score(heavy):
     assert item["total"] is not None
 
 
-def test_estimates_are_scored_and_risk_cap_applies():
+def test_estimates_are_scored_independently_of_risk():
     c = configure(ROOT / "config")["operating"]
     item = dict(
         bank=False,
@@ -120,5 +120,8 @@ def test_estimates_are_scored_and_risk_cap_applies():
     )
     score(item, [], c)
     assert (
-        item["total"] == c["risk_cap"] and item["details"]["ebit_yield"]["score"] == 100
+        item["total"] == 100
+        and item["risks"] == ["risk"]
+        and item["risk_capped"] == c["risk_cap"]
+        and item["details"]["ebit_yield"]["score"] == 100
     )

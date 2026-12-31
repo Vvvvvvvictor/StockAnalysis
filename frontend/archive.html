@@ -9,8 +9,9 @@
 <label>披露自 <input type="date" id="from"></label><label>至 <input type="date" id="to"></label>
 <label>标题 <input type="search" id="query" placeholder="输入关键词"></label></div>
 <p><button id="prev">上一页</button>　<span id="count" aria-live="polite"></span>　<button id="next">下一页</button></p>
-<div id="documents" data-filings="{{1 if filings else 0}}">{% for a in entries %}
-<section data-year="{{((a.period if filings else none) or a.date)[:4]}}" data-date="{{a.date[:10]}}" data-category="{{a.category}}">
+<div id="archive-sort">{% for k,n in [('date','披露日'),('year','年份'),('category','类型'),('version','版本'),('period','报告期'),('source','来源'),('title','标题')] %}<button data-field="{{k}}">{{n}}</button> {% endfor %}</div>
+<div id="documents"  data-filings="{{1 if filings else 0}}">{% for a in entries %}
+<section data-period="{{a.period or ''}}" data-version="{{a.version}}" data-source="{{a.source}}" data-year="{{((a.period if filings else none) or a.date)[:4]}}" data-date="{{a.date[:10]}}" data-category="{{a.category}}">
 <small>{{a.date}}　·　{{a.category}}　·　{{a.version}}　·　报告期 {{a.period or '标题未标明或不涉及'}}　·　{{a.source}}</small>
 <div><a href="{{a.official or a.url}}">{{a.title}} ↗</a>{% if a.official or a.extra %}　<a href="{{a.extra or a.url}}">东方财富详情</a>{% endif %}</div>
 </section>{% else %}<p>尚无可核实的链接，请检查采集记录。</p>{% endfor %}</div></main></body></html>

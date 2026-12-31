@@ -23,7 +23,7 @@ function filter(){
   const items=[...box.children]
   items.forEach((a,i)=>{a.dataset.order??=i;let d=a.dataset
    a.hidden=($('#strict').checked&&d.rank!=='1')||($('#scope').value==='watch'&&d.watch!=='1')||!(d.symbol+d.name).toLowerCase().includes($('#search').value.trim().toLowerCase())||!d.symbol.startsWith($('#market').value)||!!$('#industry').value&&$('#industry').value!==d.industry})
-  box.append(...items.sort((a,b)=>rank(b)-rank(a)||a.dataset.order-b.dataset.order))
+  if(box.tagName!=='TBODY')box.append(...items.sort((a,b)=>rank(b)-rank(a)||a.dataset.order-b.dataset.order))
  }
  const count=all('.stock:not([hidden])').length+' 家'
  $('#stock-count').textContent=count
@@ -91,11 +91,21 @@ function charts(){
   const model=$('#history-model').value, range=$('#range').value
   const rows=JSON.parse(t.dataset.history).map(r=>({date:r.date,market_price:r.market_price,...r.models?.[model]}))
   const end=Date.parse(rows.at(-1).date)
-  $('#model-records').replaceChildren(...rows.slice().reverse().map(r=>{
-   const p=document.createElement('p')
-   p.textContent=r.date.slice(0,19)+' · '+zh(model)+' · '+zh(r.model_status||'无记录')+' · 基准 '+(r.base_value?.toFixed(2)??'当期未算出')
-   return p
-  }))
+  const table=document.createElement('table')
+  const head=table.createTHead().insertRow()
+  for(const label of ['日期','模型','状态','收盘','悲观','基准','乐观']){
+    const th=document.createElement('th');th.textContent=label;head.append(th)
+  }
+  const body=table.createTBody()
+  for(const r of rows.slice().reverse()){
+    const row=body.insertRow()
+    for(const v of [r.date.slice(0,19),zh(model),zh(r.model_status||'无记录'),r.market_price,r.bear_value,r.base_value,r.bull_value]){
+      const cell=row.insertCell()
+      cell.dataset.raw=v??''
+      cell.textContent=typeof v==='number'?v.toFixed(2):v??'当期未算出'
+    }
+  }
+  $('#model-records').replaceChildren(table)
   plot(t,rows.filter(r=>range==='ALL'||end-Date.parse(r.date)<=parseInt(range)*(range.endsWith('M')?31:365)*86400000),['market_price','base_value','bear_value','bull_value'])
  }
 }
@@ -131,7 +141,7 @@ if($('#model')){
    let html='<table><tr><th>'+zh(g.y)+' ↓</th>'+xs.map(v=>'<th>'+v.toFixed(3)+'</th>').join('')+'</tr>'
    g.ys.forEach((_,j)=>{
     const y=b*(8+j)/10
-    html+='<tr><th scope="row">'+y.toFixed(3)+'</th>'
+    html+='<tr><th scope="row" data-raw="'+y+'">'+y.toFixed(3)+'</th>'
     xs.forEach(x=>{
      let v=x*y
      if(g.x==='revenue_growth')v=p.revenue*(1+x)*y/1e8
@@ -145,7 +155,7 @@ if($('#model')){
       if(!['ddm','dividend_reference'].includes(key))v/=p.shares
      }
      const ok=Number.isFinite(v)&&(g.x==='revenue_growth'?x>-1&&y<=1:v>0&&y>0&&(g.x==='g'?x>-1&&(x<y||p.exit_multiple):g.x==='roe'?y>p.g&&x>p.g:x>0))
-     html+='<td style="background:rgba(31,178,148,'+(ok?Math.min(.65,Math.abs(v/(g.values[2][2]||1))*.27):0)+')">'+(ok?v.toFixed(2):'无效')+'</td>'
+     html+='<td data-raw="'+(ok?v:"")+'" style="background:rgba(31,178,148,'+(ok?Math.min(.65,Math.abs(v/(g.values[2][2]||1))*.27):0)+')">'+(ok?v.toFixed(2):'无效')+'</td>'
     })
     html+='</tr>'
    })
@@ -188,7 +198,7 @@ async function manual(){
  if(api)for(const id of ['request','previous'])$('#'+id).onclick=async()=>{
   $('#answer').textContent='处理中…'
   try{
-   const r=await fetch(api+'/research',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+$('#token').value,'Content-Type':'application/json'},body:JSON.stringify({symbol:snapshot.company.symbol,snapshot_id:snapshot.snapshot_id,task:$('#task').value,custom:$('#custom').value,history:id==='previous'})})
+   const r=await fetch(api+'/research',{method:'POST',redirect:'error',headers:{Authorization:'Bearer '+$('#token').value,'Content-Type':'application/json'},body:JSON.stringify({symbol:snapshot.company.symbol,snapshot_id:snapshot.source_snapshot_id||snapshot.snapshot_id,task:$('#task').value,custom:$('#custom').value,history:id==='previous'})})
    if(!r.ok)throw Error(r.status)
    $('#answer').textContent=JSON.stringify(await r.json(),null,2)
   }catch{$('#answer').textContent='请求失败，请检查服务、授权、预算和快照版本。'}
@@ -197,12 +207,12 @@ async function manual(){
 if($('#manual'))manual().catch(()=>$('#feedback').textContent='资料读取失败，请通过 HTTP 服务访问。')
 if($('#pool')){
  const pool=$('#pool'),rows=[...pool.children]
- const number=(row,k)=>Number.isFinite(Number(row.dataset[k]))?Number(row.dataset[k]):-Infinity
+ $('#rank').onchange=e=>pool.closest('table').dispatchEvent(new CustomEvent('rank',{detail:({score:3,mos:8,roic:9,yield:10})[e.target.value]}))
  function screen(){
-  const key=$('#rank').value
+  const query=$('#pool-search').value.trim().toLowerCase()
   for(const row of rows){
    const d=row.dataset,cap=Number(d.capex),gross=Number(d.gross)
-   row.hidden=!!(($('#sector').value&&d.industry!==$('#sector').value)
+   row.hidden=!!(!row.querySelector('summary').textContent.toLowerCase().includes(query)||($('#verified').checked&&d.verified!=='1')||($('#sector').value&&d.industry!==$('#sector').value)
     ||($('#gross').value&&!(gross*100>=Number($('#gross').value)))
     ||($('#capex').value&&!(cap*100<=Number($('#capex').value)))
     ||($('#cycle').checked&&d.risk.includes('cyclical'))
@@ -210,9 +220,14 @@ if($('#pool')){
     ||($('#special').checked&&d.status==='SPECIAL_CATEGORY')
     ||($('#passed').checked&&d.status!=='PASS'))
   }
-  pool.append(...rows.sort((a,b)=>number(b,key)-number(a,key)))
+
   $('#hits').textContent=rows.filter(r=>!r.hidden).length+' 家'
  }
  $('#controls').oninput=screen
  screen()
 }
+
+$('#sort')?.addEventListener('change',e=>{
+ const i={mos:3,roe:10}[e.target.value]
+ if(i)document.querySelector('.overview table')?.dispatchEvent(new CustomEvent('rank',{detail:i}))
+})

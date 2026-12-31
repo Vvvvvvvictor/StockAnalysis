@@ -1,0 +1,5 @@
+<h2>行业估值参数 · {{policy.version}}</h2>
+<p>{{policy.date}}　{{policy.source}}，校准样本 {{policy.sample}}。仅适用正常化滚动十二个月盈利。金融业不适用企业倍数、自由现金流收益率和加权资本成本。</p>
+<div class="scroll"><table id="parameters"><thead><tr>{% for n in ['主营行业','悲观 PE','基准 PE','乐观 PE','权益贝塔','Ke','WACC','永续增长','成长年数','EV/EBIT','EV/EBITDA','FCF 收益率','目标 ROE','合理 PB'] %}<th>{{n}}</th>{% endfor %}</tr></thead>
+<tbody>{% for name,p in policy.parameters.items() %}<tr><td>{{name}}</td>{% for v in p %}<td data-raw="{{v}}">{{v|f(loop.index0 in [4,5,6,10,11]) if v!=none else '不适用'}}</td>{% endfor %}{% set pb=(p[11]-p[6])/(p[4]-p[6]) %}<td data-raw="{{pb}}">{{pb|f}}</td></tr>{% endfor %}</tbody></table></div>
+{% include "industry_terms.html" %}

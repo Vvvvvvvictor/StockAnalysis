@@ -19,7 +19,7 @@
 <tbody>
 {% for key,label in labels.items() if key in f.parent or key in f.consolidated %}
 <tr><td>{{label}}</td>
-{% for scope in ['consolidated','parent'] %}<td>
+{% for scope in ['consolidated','parent'] %}<td data-raw="{{f[scope][key]}}">
 {% if key in f[scope] %}{% set page=f.pages[scope][key] %}
 <span title="{{f[scope][key]}} 元">{{f[scope][key]|f}}</span> <a href="{{f.url}}#page={{page}}">p.{{page}}</a>
 {% else %}<small>未摘录</small>{% endif %}
@@ -35,9 +35,9 @@
 {% macro bridge(b) %}
 <h3>经营现金流到股权价值 · 年度参考口径</h3>
 <p>ROIC 估计 {{b.roic|f(true)}}　WACC {{b.wacc|f(true)}}　差额 {{'%.2f'|format(100*b.roic_spread)}} 个百分点</p>
-<div class="scroll"><table><tbody>
+<div class="scroll"><table><thead><tr><th>项目</th><th>金额</th></tr></thead><tbody>
 {% for key,label in [('nopat','估计税后经营利润'),('average_capital','平均投入资本'),('interest_tax_shield','扣减 · 估算利息税盾'),('cash_interest_after_tax','扣减 · 经营现金流中税后利息收现'),('fcff','扣除资本开支与以上两项后的 FCFF'),('net_debt','企业价值减 · 净债务'),('non_operating','加 · 四类投资账面价值'),('minority','减 · 少数股东权益账面价值'),('dividends_payable','减 · 期末应付股利')] %}
-<tr><td>{{label}}</td><td>{{b[key]|f}} 元</td></tr>
+<tr><td>{{label}}</td><td data-raw="{{b[key]}}">{{b[key]|f}} 元</td></tr>
 {% endfor %}</tbody></table></div>
 <p>有效税率 {{b.tax_rate|f(true)}}。假设利息支出在筹资活动列报，经营现金流中仅调减税盾。投资与少数股东权益实际价值可能偏离账面值。</p>
 {% endmacro %}

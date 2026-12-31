@@ -4,6 +4,7 @@ import re
 import shutil
 import tempfile
 import time
+from datetime import date
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, Undefined
@@ -15,10 +16,10 @@ from .bank import TABLES
 from .disclosures import archive
 from .fields import FIELD_NAMES, SCREEN, field_page, gap
 from .history import monthly
-from .operating import analyze
-from .screen import overview, universe
+from .industry import study
+from .screen import overview, research_pool
 from .snapshot import check, history, load, snapshot
-from .store import ROOT, dump, rows
+from .store import ROOT, digest, dump, rows
 from .terms import INPUT_UNITS, NAMES, TASK_NAMES, substitution
 
 
@@ -233,10 +234,25 @@ def build(db, cfg, site: Path, current=None):
                     f"[BUILD] Phase 3 | {len(stocks)}/{total} stocks | elapsed {time.monotonic() - begun:.1f}s",
                     flush=True,
                 )
-    candidates = universe(db, cfg)
-    operating = analyze(stocks, dict(cfg["operating"], filing_dir=db.cache.parent / "operating"))
+    policy = cfg["industry_valuation"]
+    candidates, operating = research_pool(db, cfg, stocks)
     summary_keys = (
-        "symbol", "name", "industry", "old", "total", "quality", "price", "coverage", "grade"
+        "symbol",
+        "name",
+        "industry",
+        "old",
+        "total",
+        "quality",
+        "price",
+        "coverage",
+        "grade",
+        "absolute",
+        "relative",
+        "growth",
+        "safety",
+        "business_model",
+        "confidence",
+        "risks",
     )
     summaries = [
         {**item["latest"], **{k: item[k] for k in summary_keys}}
@@ -245,6 +261,52 @@ def build(db, cfg, site: Path, current=None):
     industries, points = overview(
         candidates, stocks, cfg.get("approved_composites", {})
     )
+    rates = [
+        r
+        for x in stocks.values()
+        for r in x["macro_data"]
+        if r.get("EMM00166466") is not None
+    ]
+    cache = db.cache.parent / "industry_stats.json"
+    if not cache.exists():
+        cache = ROOT / "docs/industry/industry_stats.json"
+    stats = json.loads(cache.read_text()) if cache.exists() else {}
+    for symbol, x in stocks.items():
+        op = operating[symbol]
+        day = x["market_price"].get("period") or x["generated_at"][:10]
+        rate = max(
+            (
+                r
+                for r in rates
+                if r["period"] <= day
+                and r["published"] <= day
+                and 0
+                <= (date.fromisoformat(day) - date.fromisoformat(r["period"])).days
+                <= 30
+            ),
+            key=lambda r: r["period"],
+            default={},
+        )
+        x["op2"] = {k: op[k] for k in summary_keys}
+        x["industry_research"] = study(
+            x,
+            op,
+            policy,
+            rate,
+            stats.get("industries", {}) if stats.get("asof", "") <= day else {},
+        )
+        # The export includes same-build peers. Keep the original valuation addressable.
+        h = x["valuation_history"][-1]
+        if symbol in cfg["stocks"]:
+            h.setdefault("source_snapshot_id", x["snapshot_id"])
+            x.setdefault("source_snapshot_id", x["snapshot_id"])
+        h["data_snapshot_id"] = x["snapshot_id"] = digest(
+            {
+                k: v
+                for k, v in x.items()
+                if k not in ("snapshot_id", "valuation_history")
+            }
+        )
     runs = [
         json.loads(r[0])
         for r in db.execute(
@@ -265,10 +327,11 @@ def build(db, cfg, site: Path, current=None):
     with tempfile.TemporaryDirectory(dir=site.parent) as tmp:
         stage = Path(tmp) / "new"
         stage.mkdir()
-        for f in ["app.js", "archive.js", "style.css", "operating.js"]:
+        for f in ["app.js", "archive.js", "style.css", "operating.js", "sort.js", "industry.js"]:
             shutil.copy(ROOT / "frontend" / f, stage / f)
 
         (stage / "operating").mkdir()
+        (stage / "screen.json").write_text(dump(candidates))
         (stage / "operating.json").write_text(dump(summaries))
 
         def render(folder, x=None):
@@ -303,6 +366,7 @@ def build(db, cfg, site: Path, current=None):
             text = env.get_template("index.html").render(
                 op=operating[x["company"]["symbol"]] if x else None,
                 op_list=summaries,
+                policy=policy,
                 op_config=cfg["operating"],
                 charts=monthly(
                     rows(

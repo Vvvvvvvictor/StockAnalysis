@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{{x.company.name}} · 逐字段核查</title><link rel="stylesheet" href="../../style.css"></head>
+<title>{{x.company.name}} · 逐字段核查</title><link rel="stylesheet" href="../../style.css"><script defer src="../../sort.js"></script></head>
 <body><header><a href="./#health">← {{x.company.name}} · 数据健康</a><button id="theme">◐ 主题</button></header>
 <main><h1>逐期财务字段</h1><p>东方财富摘要及完整合并报表、财报复核摘录与本地派生指标。金额为人民币元，股数为股，每股数据为元/股。供应商百分比为百分点，派生比率为小数。空值不能证明企业未披露。</p>
 <div class="scroll"><table><thead><tr><th>来源</th><th>科目</th>{% for r in x.financial_metrics %}<th>{{r.period}}</th>{% endfor %}</tr></thead>
-<tbody>{% for ds,key,cells in matrix %}<tr id="{{ds}}-{{key}}"><td>{{ds|zh}}</td><th id="{{key}}">{{labels[key]}}</th>{% for day,value,reason in cells %}<td>{{reason or value|f}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></main>
+<tbody>{% for ds,key,cells in matrix %}<tr id="{{ds}}-{{key}}"><td>{{ds|zh}}</td><th id="{{key}}">{{labels[key]}}</th>{% for day,value,reason in cells %}<td data-raw="{{value}}">{{reason or value|f}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></main>
 <script>const button=document.querySelector('#theme');document.body.classList.toggle('light',localStorage.theme==='light');button.onclick=()=>{document.body.classList.toggle('light');localStorage.theme=document.body.className}</script></body></html>

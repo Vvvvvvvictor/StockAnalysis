@@ -12,7 +12,7 @@
 {% if h.windows %}<h2>历史估值 <small>BaoStock · 未复权 · {{h.as_of}}</small></h2>
 <p>当日倍数与同源正值比较，同值按半权。市现率（PCF）分母为现金及等价物净增加额。各排除比例按预期交易日计算。</p>
 <div class="scroll"><table><thead><tr>{% for t in ['指标','窗口','当前','分位','P10','P20','P50','P80','P90','有效起始','有效日','覆盖','非正','缺失','异常','停牌'] %}<th>{{t}}</th>{% endfor %}</tr></thead><tbody>
-{% for r in h.windows|sort(attribute='metric') %}<tr><td>{{(r.metric)|zh}}</td><td>{{r.window}}</td><td>{{r.current|f}}</td><td class="accent">{{r.percentile|f(true)}}</td>{% for v in r.levels %}<td>{{v|f}}</td>{% endfor %}<td>{{r.start}}</td><td>{{r.n}}</td>{% for k in ['coverage','nonpositive','missing','invalid','suspended'] %}<td>{{'%.2f%%'|format(r[k]*100)}}</td>{% endfor %}</tr>{% endfor %}
+{% for r in h.windows|sort(attribute='metric') %}<tr><td>{{(r.metric)|zh}}</td><td>{{r.window}}</td><td data-raw="{{r.current}}">{{r.current|f}}</td><td class="accent" data-raw="{{r.percentile}}">{{r.percentile|f(true)}}</td>{% for v in r.levels %}<td data-raw="{{v}}">{{v|f}}</td>{% endfor %}<td>{{r.start}}</td><td>{{r.n}}</td>{% for k in ['coverage','nonpositive','missing','invalid','suspended'] %}<td data-raw="{{r[k]}}">{{'%.2f%%'|format(r[k]*100)}}</td>{% endfor %}</tr>{% endfor %}
 </tbody></table></div>
 {% if h.excluded %}<h3>未计入的窗口</h3>{% for r in h.excluded %}<p>{{r.metric|zh if r.metric else '全部倍数'}} · {{r.window}} · {{r.reason}}{% if r.expected %} · 有效 {{r.n}} / {{r.expected}} 个交易日{% endif %}</p>{% endfor %}{% endif %}{% endif %}
 {% endmacro %}
