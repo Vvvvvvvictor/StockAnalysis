@@ -19,8 +19,12 @@
 <details><summary>旧版评分规则与权重 · {{rules.version}}</summary>通过得该项满分。缺失不计分，不重分配。覆盖率为已知项目权重之和除以 100。特殊组单独观察。<pre>{{rules|tojson(indent=2)}}</pre></details>
 <h2>质量与综合估值</h2>
 {% if points %}<svg viewBox="0 0 600 270" aria-label="质量与安全边际"><path d="M45 10V230H580" stroke="currentColor" fill="none"/>
-{% set lo=[points|map(attribute="mos")|min,0]|min %}{% for p in points %}<circle cx="{{50+520*(p.mos-lo)/(1-lo)}}" cy="{{230-2.1*p.score}}" r="5" fill="var(--a)"><title>{{p.name}} {{p.score}} · {{p.mos|f(true)}} {{p.source}}</title></circle>{% endfor %}
+{% set lo=[points|map(attribute="mos")|min,0]|min %}{% for i in range(5) %}{% set pos=230-52.5*i %}<path d="M45 {{pos}} H580 M{{50+130*i}} 20 V230" stroke="var(--edge)"/>{% if i in (1,2,3) %}<g fill="currentColor" font-size="11"><text x="14" y="{{pos}}">{{i*25}}</text><text x="{{50+130*i}}" y="248">{{(lo+(1-lo)*i/4)|f(true)}}</text></g>{% endif %}{% endfor %}
+<text fill="currentColor" x="48" y="14" font-size="12">OP2 综合评分（分）</text>
+{% for p in points %}<circle tabindex="0" data-tip="{{p.name}} · {{p.period}} · OP2 综合评分 {{p.score|f}} 分 · 综合安全边际 {{p.mos|f(true)}} · {{p.source}}" cx="{{50+520*(p.mos-lo)/(1-lo)}}" cy="{{230-2.1*p.score}}" r="5" fill="var(--a)"><title>{{p.name}} {{p.score}} · {{p.mos|f(true)}} {{p.source}}</title></circle>{% endfor %}
 <g fill="currentColor" font-size="11"><text x="4" y="25">100</text><text x="20" y="230">0</text><text x="45" y="248">{{lo|f(true)}}</text><text x="540" y="248">100%</text><text x="260" y="260">综合安全边际</text></g></svg>
 {% else %}<p>暂无同时具备OP2 综合分与已审核综合估值的样本（尚未配置经复核的综合权重，不强行绘制）。</p>{% endif %}</article>
-<article id="industries"><h1>细分行业总览</h1><p>覆盖率按七个财务模块均有效统计。通过率仅计可判定的普通企业，预警按出现变化的企业数计。</p>
+<article id="industries"><h1>细分行业总览</h1>
+<details><summary>公司综合评分与行业排名</summary><div class="scroll"><table id="sector-members"><thead><tr><th>行业</th><th>公司</th><th>OP2 综合分</th><th>行业排名</th><th>有效样本</th><th>研究池排名</th></tr></thead>
+<tbody>{% for s,v in stocks.items() %}{% set o=v.op2 %}<tr data-symbol="{{s}}"><td>{{o.industry}}</td><td><a href="stocks/{{s|slug}}/#operating">{{o.name}}</a></td><td data-raw="{{o.total}}">{{o.total|f}}</td><td>{{o.industry_rank or '—'}}</td><td>{{o.industry_size}}</td><td>{{o.pool_rank or '—'}}</td></tr>{% endfor %}</tbody></table></div></details><p>覆盖率按七个财务模块均有效统计。通过率仅计可判定的普通企业，预警按出现变化的企业数计。</p>
 <div class="scroll"><table><thead><tr><th>细分行业</th><th>OP2 综合中位</th><th>候选数</th><th>财报覆盖</th><th>通过率</th><th>毛利率中位</th><th>ROIC 中位</th><th>资本开支率中位</th><th>经营预警</th></tr></thead><tbody>{% for r in industries %}<tr><td>{{r.name}}</td><td data-raw="{{r.total}}">{{r.total|f}}</td><td>{{r.n}}</td>{% for k in ['coverage','passed','gross','roic','capex'] %}<td data-raw="{{r[k]}}">{{r[k]|f(true) if r[k]!=none else '有效样本不足'}}</td>{% endfor %}<td>{{r.warnings}}</td></tr>{% endfor %}</tbody></table></div>{% include "parameters.html" %}</article>

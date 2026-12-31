@@ -289,6 +289,8 @@ def ratios(row, rolling):
             row[k + "_period"] = src["period"]
             row[k + "_terms"] = src["terms"]
         row["da_parts"] = src["da_parts"]
+        if src.get("da_evidence"):
+            row["assumptions"].extend(src["da_evidence"])
         row["matched_core"] = src["core"]
         row["matched_ebit"] = src["ebit"]
         row["assumptions"].append(
@@ -384,6 +386,14 @@ def history(x, config):
                 if all(map(number, parts)):
                     amount = sum(w * v for w, v in zip(row["terms"].values(), parts))
                     if amount >= 0:
+                        evidence_items = [
+                            f"{t} · {a['label']} · {a.get('excerpt', a['value'])} · p.{a['page']}"
+                            for t in row["terms"]
+                            for a in raw[t].get("document", {}).get("items", [])
+                            if a["field"] in ("SUPPLEMENT_DA", "COMBINED_DA")
+                        ]
+                        if evidence_items:
+                            row["da_evidence"] = evidence_items
                         row.update(
                             da=amount, da_period=p, ebitda=add(row["ebit"], amount)
                         )
@@ -443,6 +453,9 @@ def history(x, config):
             debt_ratio=div(row.get("debt"), row.get("TOTAL_ASSETS")),
             rd_return=div(row.get("core"), rd) if rd and rd > 0 else None,
         )
+    payout = x.get("analysis", {}).get("parameters", {}).get("payout", {})
+    if rows and "dividends" in payout.get("data_sources", []):
+        rows[0]["payout"] = payout["value"]
     return rows, {p: raw[p] for p in periods}, data, {}
 
 
@@ -610,6 +623,8 @@ def score(item, peers, c):
         groups["效率"].update(gross_margin=1, net_margin=1)
         if "rd_return" in item["weights"]:
             groups["效率"]["rd_return"] = 1
+        if "payout" in item["weights"]:
+            groups["现金"]["payout"] = item["weights"]["payout"]
         groups["现金"]["capex_sales"] = -1
         groups["安全"]["debt_ratio"] = -2
         for weights in groups.values():
@@ -701,6 +716,16 @@ def score(item, peers, c):
     quality = combine([k for k in groups if k != "价值"])
     price = scores["价值"]["score"]
     total = combine(groups)
+    valid_weight = sum(c["weights"][k] for k, part in scores.items() if part["score"] is not None)
+    for key, part in scores.items():
+        included = part["score"] is not None
+        part["weight"] = c["weights"][key]
+        part["effective"] = part["weight"] / valid_weight if included else 0
+        part["contribution"] = part["score"] * part["effective"] if included else None
+    item["before_normalization"] = (
+        sum(part["contribution"] or 0 for part in scores.values())
+        * valid_weight / sum(c["weights"].values()) if valid_weight else None
+    )
     category = None
     item["risk_capped"] = (
         min(c["risk_cap"], total) if flags and total is not None else total

@@ -112,7 +112,7 @@ def smoke(site):
                 f'#pool tr[data-score][data-symbol="{symbol}"]'
             ).get_attribute("data-score") == str(x["op2"]["total"])
             row = page.locator(f'.overview tr[data-symbol="{x["company"]["symbol"]}"]')
-            cells = row.locator("td").all_inner_texts()
+            cells = row.evaluate("r=>[...r.cells].filter(c=>c.dataset.field!=='symbol').map(c=>c.innerText)")
             available = [m for m, v in x["valuation_models"].items() if v["cases"]]
             if x["preferred_model"] in available:
                 assert x["primary"] == x["preferred_model"]
@@ -227,9 +227,7 @@ def smoke(site):
                     assert page.locator("#bank-trend rect").count() == len(ratios)
                     if ratios:
                         assert (
-                            page.locator("#bank-trend rect title")
-                            .last.text_content()
-                            .endswith(f"% {ratios[0]:.2f}")
+                            f"{ratios[0]:.2f}%" in page.locator("#bank-trend rect").last.get_attribute("data-tip")
                         )
                 if "--live" in sys.argv:
                     for freq in ["quarter", "ttm"]:
@@ -306,7 +304,7 @@ def smoke(site):
                     }""", current_row)
                     page.select_option("#op-series", "core_da")
                     if current_row.get("core_da") is not None:
-                        assert current_row["core_da_period"] in page.locator("#op-chart button").last.get_attribute("title")
+                        assert current_row["core_da_period"] in page.locator("#op-chart rect").last.get_attribute("data-tip")
                     assert "Operating EV" in page.inner_text("#op-ev")
                     page.evaluate("""r=>{
                        for(const tr of document.querySelectorAll('#op-bridge tr[data-key]')){

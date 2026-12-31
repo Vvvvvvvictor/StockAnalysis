@@ -188,6 +188,19 @@ def statement_fields(k, kind):
     return fields
 
 
+def hk_capital(raw, code, day, shares, price, rate):
+    """Tencent HK supplies issued shares and HK shares separately."""
+    if (len(raw) < 76 or raw[2] != code or raw[75] != "HKD"
+            or raw[30][:10].replace("/", "-") != day
+            or float(raw[69]) != shares):
+        raise SchemaError("HK quote date or share mismatch")
+    h, close = float(raw[70]), float(raw[3])
+    if not (0 < h < shares and close > 0 and rate > 0):
+        raise SchemaError("HK shares, price or FX")
+    return dict(code=code, day=day, shares=h, price=close, cny_per_hkd=rate,
+                mainland=shares-h, cap=(shares-h)*price+h*close*rate)
+
+
 class Provider:
     def __init__(self, cfg):
         self.cfg = cfg
@@ -209,6 +222,7 @@ class Provider:
         self.targets = {}
         self.partial = set()
         self.macro = None
+        self.hk_rates = {}
         self.peers = {}
         self.batch = {}
 
@@ -224,6 +238,22 @@ class Provider:
             ),
             self.budget,
         )
+
+    def hk_quote(self, url, code, day, data):
+        source = "https://www.safe.gov.cn/AppStructured/hlw/RMBQuery.do"
+        try:
+            if day not in self.hk_rates:
+                content = self.get(source).content.decode("utf-8")
+                for row in re.findall(r"<tr[^>]*>(.*?)</tr>", content, re.S | re.I):
+                    cells = re.findall(r"<td[^>]*>\s*([^<]*?)\s*</td>", row, re.I)
+                    if len(cells) >= 5 and cells[0] == day:
+                        self.hk_rates[day] = float(cells[4]) / 100
+                        break
+            raw = self.get(url + "hk" + code).content.decode("gbk").split('"')[1].split("~")
+            pair = hk_capital(raw, code, day, data["shares"], data["price"], self.hk_rates[day])
+            return dict(pair, source=source)
+        except (requests.RequestException, IndexError, KeyError, ValueError):
+            return dict(code=code, reason="缺同日港价、汇率或股本不匹配，暂按 A 价乘总股本估算")
 
     def prefetch(self, k, symbols):
         self.partial.clear()
@@ -407,6 +437,9 @@ class Provider:
                     pb=None,
                     shares=None,
                 )
+            hk = self.cfg.get("hk_listings", {}).get(s)
+            if hk and p == "tencent" and data["shares"]:
+                data["hk"] = self.hk_quote(url, hk, str(t.date()), data)
             if data["price"] <= 0 or t.hour < 15:
                 raise SchemaError("no closing quote")
             return [

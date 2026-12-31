@@ -5,6 +5,7 @@ from urllib.parse import urljoin
 
 from playwright.sync_api import sync_playwright
 
+from vrt.store import ROOT, configure
 from vrt.web import fmt
 
 
@@ -23,11 +24,13 @@ def verify(base):
 
         summary = read("operating.json")
         scores = {r["symbol"]: r["total"] for r in summary}
-        assert len(scores) == len(summary) == 40 and None not in scores.values()
+        cfg = configure(ROOT / "config")
+        assert set(scores) == cfg["stocks"].keys() | cfg["candidates"].keys()
+        assert len(scores) == len(summary) and None not in scores.values()
         assert scores == {r["symbol"]: r["score"] for r in read("screen.json")}
         page.goto(base + "#screen", wait_until="domcontentloaded")
         page.wait_for_selector("#pool tr")
-        assert page.locator("#parameters tbody tr").count() == 28
+        assert page.locator("#parameters tbody tr").count() == len(cfg["industry_valuation"]["parameters"])
         assert page.eval_on_selector_all(
             "#pool tr", "rows=>rows.map(r=>Number(r.dataset.score))"
         ) == sorted(scores.values(), reverse=True)
@@ -48,8 +51,8 @@ def verify(base):
             assert total == x["op2"]["total"] == op["total"]
             assert op["industry"] == x["industry_research"]["sector"]
             assert page.locator(
-                f'.overview tr[data-symbol="{symbol}"] td'
-            ).last.text_content() == fmt(total)
+                f'.overview tr[data-symbol="{symbol}"] td[data-field="total"]'
+            ).text_content() == fmt(total)
             assert page.locator(f'#pool tr[data-symbol="{symbol}"] td').nth(
                 3
             ).text_content() == fmt(total)

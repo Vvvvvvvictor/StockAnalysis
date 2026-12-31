@@ -246,6 +246,9 @@ def snapshot(db, cfg, s, validation=None, at=None):
     }
     reconcile_cancellation(data, conf.get("share_events", {}).get(s), at)
     quote = next(iter(data[PRICE]), {})
+    market_cap = quote.get("hk", {}).get("cap")
+    if market_cap is None and quote.get("price") and quote.get("shares"):
+        market_cap = quote["price"] * quote["shares"]
     data["broker"] = c["type"] == "broker"
     data["bank"] = c["type"] == "bank"
     fin = data["metrics"] = metrics(data)
@@ -388,7 +391,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
             ):
                 r["fcf_coverage"] = r["fcf"] / sum(a["total"] for a in paid)
         if not data["bank"] and quote and r.get("fcf") is not None and quote["shares"]:
-            r["fcf_yield"] = r["fcf"] / (quote["shares"] * quote["price"])
+            r["fcf_yield"] = r["fcf"] / market_cap
     if quote:
         start = (date.fromisoformat(quote["period"]) - timedelta(days=365)).isoformat()
         trailing = [
@@ -484,9 +487,7 @@ def snapshot(db, cfg, s, validation=None, at=None):
         generated_at=at,
         company=c,
         market_price=quote,
-        market_cap=quote["price"] * quote["shares"]
-        if quote.get("price") and quote.get("shares")
-        else None,
+        market_cap=market_cap,
         financial_statements={
             k: data[k]
             for k in [

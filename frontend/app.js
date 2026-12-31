@@ -31,60 +31,37 @@ function filter(){
  charts()
 }
 all('aside select').forEach(s=>{const seen=new Set();[...s.options].forEach(o=>seen.has(o.value)?o.remove():seen.add(o.value))})
-all('aside input,aside select').forEach(e=>e.oninput=filter)
-function plot(el,rows,keys){
- const vals=rows.flatMap(r=>keys.map(k=>r[k])).filter(Number.isFinite)
- if(!vals.length){el.textContent='缺少可绘制的数据，请查看数据健康。';return}
- const w=el.clientWidth||600,h=205,lo=Math.min(0,...vals),hi=Math.max(...vals,1)
- const x=i=>44+(w-64)*(i+.5)/rows.length,y=v=>h-24-(h-42)*(v-lo)/(hi-lo)
- let svg='<svg role="img" viewBox="0 0 '+w+' '+h+'">'
- for(let i=0;i<=4;i++){
-  const v=lo+(hi-lo)*i/4
-  svg+='<path stroke="var(--edge)" d="M42 '+y(v)+' H'+w+'"/><text x="0" y="'+(y(v)+4)+'" fill="var(--muted)" font-size="10">'+v.toFixed(1)+'</text>'
- }
- keys.forEach((k,n)=>{
-  let prev=null
-  rows.forEach((r,i)=>{
-   const v=r[k],a=x(i),b=y(v),width=(w-64)/rows.length*.57,c=['var(--a)','var(--gold)','#8a98ff','#8a98ff'][n]
-   if(!n&&i%Math.ceil(rows.length*(r.label?75:44)/w)===0)svg+='<text x="'+a+'" y="200" text-anchor="middle" fill="var(--muted)" font-size="10">'+(r.label||(r.period||r.date).slice(0,r.period?4:10))+'</text>'
-   if(!Number.isFinite(v)){prev=null;return}
-   const title='<title>'+(r.period||r.date)+' '+(k==='v'?'亿元':k)+' '+v.toFixed(2)+'</title>'
-   if(keys.length===1)svg+='<rect rx="3" opacity=".82" x="'+(a-width/2)+'" y="'+Math.min(b,y(0))+'" width="'+width+'" height="'+Math.abs(b-y(0))+'" fill="'+c+'">'+title+'</rect>'
-   else{
-    if(prev)svg+='<path stroke="'+c+'" stroke-width="2" d="M'+prev+' L'+a+' '+b+'"/>'
-    svg+='<circle fill="'+c+'" cx="'+a+'" cy="'+b+'" r="3">'+title+'</circle>';prev=a+' '+b
-   }
-  })
- })
- el.innerHTML=svg+'</svg>'
-}
+all('aside input:not(#columns *),aside select:not(#columns *)').forEach(e=>e.oninput=filter)
 function charts(){
  if($('#analysis')?.offsetWidth){
   const rows=JSON.parse($('#value [data-series]').dataset.series).slice(0,16).reverse()
   for(const [id,keys,scale] of [
-    ['earnings',['reported_earnings_ttm','statutory_adjusted_earnings_ttm','normalized_operating_earnings_ttm'],1e-8],
-    ['sales',['TOTALOPERATEREVE_quarter'],1e-8],
+    ['earnings',['reported_earnings_ttm','statutory_adjusted_earnings_ttm','normalized_operating_earnings_ttm'],1],
+    ['sales',['TOTALOPERATEREVE_quarter'],1],
     ['rates',['SALE_EXPENSE_rate','MANAGE_EXPENSE_rate','RESEARCH_EXPENSE_rate'],100]]){
    plot($('[data-analysis="'+id+'"]'),rows.map(r=>{
     const v={period:r.period,label:r.period.slice(0,7)}
     for(const k of keys)if(r[k]!=null)v[k]=r[k]*scale
     return v
-   }),keys)
+   }),keys,{basis:id==='earnings'?'季度 TTM':'单季度',unit:id==='rates'?'%':'元',names:{
+     reported_earnings_ttm:'归母净利润',statutory_adjusted_earnings_ttm:'扣非归母净利润',normalized_operating_earnings_ttm:'正常化经营盈利',
+     TOTALOPERATEREVE_quarter:'营业总收入',SALE_EXPENSE_rate:'销售费用率',MANAGE_EXPENSE_rate:'管理费用率',RESEARCH_EXPENSE_rate:'研发费用率'
+   }})
   }
  }
- for(const el of all('[data-monthly]'))if(el.clientWidth)plot(el,JSON.parse(el.dataset.monthly),['value','gap'])
+ for(const el of all('[data-monthly]'))if(el.clientWidth)plot(el,JSON.parse(el.dataset.monthly),['value'],{line:true,names:{value:el.dataset.metric},basis:'月中位数 · ≥5 个有效日',unit:'倍'})
  for(const el of all('.chart')){
   if(!el.clientWidth)continue
   const finance=el.closest('#finance'),freq=finance?$('#frequency').value:'year'
   const k=finance?$('#series').value+(freq==='year'?'':'_'+freq):'PARENTNETPROFIT'
   const rows=JSON.parse(finance?$("#value [data-series]").dataset.series:el.dataset.series).filter(r=>freq!=='year'||r.period.endsWith('12-31')).reverse()
-  plot(el,rows.map(r=>({period:r.period,label:freq==='year'?null:r.period.slice(0,7),v:r[k]==null?null:r[k]/1e8})),['v'])
+  plot(el,rows.map(r=>({period:r.period,label:freq==='year'?null:r.period.slice(0,7),v:r[k]})),['v'],{names:{v:finance?$('#series').selectedOptions[0].text:'归母净利润'},unit:'元',basis:{year:'年度',quarter:'单季度',ttm:'季度 TTM'}[freq]})
  }
  const bank=$('#bank-trend')
  if(bank?.clientWidth){
   const key=$('#bank-series').value
   const rows=JSON.parse($('#value [data-series]').dataset.series).reverse()
-  plot(bank,rows.map(r=>({period:r.period,label:r.period.slice(0,7),'%':r.bank?.[key]})),['%'])
+  plot(bank,rows.map(r=>({period:r.period,label:r.period.slice(0,7),'%':r.bank?.[key]})),['%'],{names:{'%':$('#bank-series').selectedOptions[0].text},unit:'%',basis:'报告期披露值'})
  }
  const t=$('#trend')
  if(t&&t.clientWidth){
@@ -106,7 +83,7 @@ function charts(){
     }
   }
   $('#model-records').replaceChildren(table)
-  plot(t,rows.filter(r=>range==='ALL'||end-Date.parse(r.date)<=parseInt(range)*(range.endsWith('M')?31:365)*86400000),['market_price','base_value','bear_value','bull_value'])
+  plot(t,rows.filter(r=>range==='ALL'||end-Date.parse(r.date)<=parseInt(range)*(range.endsWith('M')?31:365)*86400000),['market_price','base_value','bear_value','bull_value'],{basis:zh(model)+' · 估值快照',unit:'元/股',names:{market_price:'收盘价',base_value:'基准估值',bear_value:'悲观估值',bull_value:'乐观估值'}})
  }
 }
 function tab(){
@@ -228,6 +205,6 @@ if($('#pool')){
 }
 
 $('#sort')?.addEventListener('change',e=>{
- const i={mos:3,roe:10}[e.target.value]
+ const i={mos:'margin_of_safety',roe:'ROEJQ'}[e.target.value]
  if(i)document.querySelector('.overview table')?.dispatchEvent(new CustomEvent('rank',{detail:i}))
 })

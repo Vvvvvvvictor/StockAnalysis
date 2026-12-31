@@ -140,6 +140,13 @@ def depreciation(values, raw, keys):
         ):
             return sum(values[k] for k in keys[:-1] if k in values)
         return None
+    reported = [i for i in items if i["field"] == "SUPPLEMENT_DA"]
+    if len(reported) == 1 and not any(k in values for k in keys[1:3]):
+        base = reported[0]["value"]
+        lease = reported[0]["lease"]
+        if (base > 0 and lease >= 0 and values.get(keys[0], base) == base
+                and values.get(keys[-1]) == lease):
+            return base + lease
     # The provider's FA_IR_DEPR already includes investment property.
     if all(k in values for k in keys[:2]) and all(values.get(k, 0) >= 0 for k in keys):
         fa, ir = values.get("OILGAS_BIOLOGY_DEPR"), values.get("IR_DEPR")

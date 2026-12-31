@@ -17,6 +17,7 @@ from .disclosures import archive
 from .fields import FIELD_NAMES, SCREEN, field_page, gap
 from .history import monthly
 from .industry import study
+from .overview import FIELDS, values
 from .screen import overview, research_pool
 from .snapshot import check, history, load, snapshot
 from .store import ROOT, digest, dump, rows
@@ -250,6 +251,10 @@ def build(db, cfg, site: Path, current=None):
         "relative",
         "growth",
         "safety",
+        "pool_rank",
+        "pool_size",
+        "industry_rank",
+        "industry_size",
         "business_model",
         "confidence",
         "risks",
@@ -327,7 +332,7 @@ def build(db, cfg, site: Path, current=None):
     with tempfile.TemporaryDirectory(dir=site.parent) as tmp:
         stage = Path(tmp) / "new"
         stage.mkdir()
-        for f in ["app.js", "archive.js", "style.css", "operating.js", "sort.js", "industry.js"]:
+        for f in ["app.js", "charts.js", "columns.js", "archive.js", "style.css", "operating.js", "sort.js", "industry.js"]:
             shutil.copy(ROOT / "frontend" / f, stage / f)
 
         (stage / "operating").mkdir()
@@ -365,6 +370,9 @@ def build(db, cfg, site: Path, current=None):
 
             text = env.get_template("index.html").render(
                 op=operating[x["company"]["symbol"]] if x else None,
+                focus=cfg["valuation_models"]["research_focus"],
+                fields=FIELDS,
+                overview=None if x else {s: values(v, operating[s]) for s, v in stocks.items()},
                 op_list=summaries,
                 policy=policy,
                 op_config=cfg["operating"],

@@ -9,6 +9,8 @@ from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 
+from vrt.store import ROOT, configure
+
 
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *args):
@@ -91,7 +93,8 @@ def verify(site, output):
             assert page.evaluate("document.body.scrollWidth<=innerWidth")
             writer.writerow([folder.name, *counts, n, "通过"])
             out.flush()
-        assert i == 39 and not errors, errors
+        cfg = configure(ROOT / "config")
+        assert i + 1 == len(cfg["providers"]["types"]) and not errors, errors
         browser.close()
         server.shutdown()
 

@@ -26,6 +26,16 @@ limits:
   医美: [0.6, 0.95, 0.5, 0.1, 0.3]
   检验检测: [0.25, 0.6, 0.2, 0.25, 0.45]
   快递物流: [0.12, 0.25, 0.08, 0.2, 0.6]
+  动力电池: [0.2, 0.32, 0.16, 0.25, 0.5]
+  高端白酒: [0.75, 0.95, 0.56, 0.09, 0.28]
+  智能安防: [0.22, 0.55, 0.18, 0.1, 0.4]
+  新能源汽车: [0.1, 0.26, 0.08, 0.23, 0.55]
+  汽车电子: [0.12, 0.28, 0.1, 0.16, 0.45]
+  电子制造与AI服务器: [0.07, 0.12, 0.06, 0.08, 0.5]
+  光伏逆变器与储能: [0.19, 0.38, 0.15, 0.15, 0.5]
+  速冻食品: [0.13, 0.31, 0.11, 0.17, 0.38]
+  品牌服装: [0.18, 0.52, 0.14, 0.09, 0.42]
+  电信运营商: [0.2, 0.35, 0.16, 0.28, 0.4]
 weights:
   白色家电: {turnover: 5, roic: 6, nwc_ratio: -4, conversion: 5, ccc: -4}
   游戏: {core_margin: 6, net_ratio: 5, core_volatility: -5, rd_return: 3}
@@ -33,3 +43,13 @@ weights:
   金融信息软件: *software
   水电: &power {interest_cover: 5, roic: 7, core_volatility: -5, owner_margin: 5}
   核电: *power
+  动力电池: {roic: 7, capex_sales: -5, turnover: 4, rd_return: 4}
+  高端白酒: {contract_ratio: 5, core_margin: 7, conversion: 5, sales_growth: 4}
+  智能安防: {rd_return: 6, nwc_ratio: -5, ccc: -5, conversion: 4}
+  新能源汽车: {net_margin: 6, capex_sales: -5, turnover: 5, roic: 5}
+  汽车电子: {rd_return: 6, sales_growth: 6, nwc_ratio: -4}
+  电子制造与AI服务器: {turnover: 8, sales_growth: 5, conversion: 5, ccc: -4}
+  光伏逆变器与储能: {sales_growth: 5, core_volatility: -6, conversion: 6}
+  速冻食品: {core_margin: 6, ccc: -5, turnover: 5, sales_growth: 4}
+  品牌服装: {ccc: -7, nwc_ratio: -4, conversion: 6, payout: 5}
+  电信运营商: {capex_sales: -5, owner_margin: 6, payout: 5, roic: 6}

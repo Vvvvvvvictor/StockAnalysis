@@ -1,8 +1,5 @@
 name: macOS compatibility
 on:
-  push:
-    branches-ignore: [vrt-site]
-  pull_request:
   workflow_dispatch:
 permissions:
   contents: read

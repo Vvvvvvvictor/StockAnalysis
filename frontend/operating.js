@@ -86,22 +86,13 @@
  function show(){
    const r=op.rows[+el('period').value], k=el('series').value
    const hist=op.rows.filter(t=>t.kind===r.kind).reverse()
-   const vs=hist.map(t=>metric(t,k).value).filter(v=>v!=null)
-   const chart=el('chart')
-   chart.replaceChildren()
-   const max=Math.max(...vs,0),min=Math.min(...vs,0),range=max-min||1
-   const bars=node(chart,'div')
-   bars.className='op-bars'
-   for(const t of hist){
-     const b=node(bars,'button')
-     const m=metric(t,k), v=m.value
-     b.title=[t.period,fmt(v),m.date].filter(Boolean).join(' · ')
-     b.setAttribute('aria-label',b.title)
-     b.onclick=()=>{el('period').value=op.rows.indexOf(t);show()}
-     const fill=node(b,'span')
-     fill.style.cssText='bottom:'+((Math.min(v||0,0)-min)/range*100)+'%;height:'+(Math.abs(v||0)/range*100)+'%;background:var('+(v<0?'--gold':'--a')+')'
-   }
-   node(chart,'small',hist[0].period+' 至 '+hist.at(-1).period+' · '+labels[k]+' '+fmt(metric(r,k).value)+' · '+metric(r,k).date+' · 空位无值或为零')
+   const half=/^(da$|ebitda|core_da|leverage|net_leverage|fcf_conversion|capex_ebitda|maintenance|owner)/.test(k)
+   const money=[...capital,...earnings,'da','reconstruction','gap','difference','nwc','fcf','fcff','maintenance','owner','broker_profit']
+   const unit=money.includes(k)?'元':k.endsWith('_pct')?'%':/^(ccc|dso|dio|dpo)$/.test(k)?'天':/(_multiple|leverage|interest_cover|turnover|liquidity|pe_ttm|pb|rd_return)$/.test(k)?'倍':'比率'
+   const basis=capital.includes(k)?'报告期末':r.kind==='TTM'?(half?'季度观察 · 半年 TTM':'季度 TTM'):r.kind
+   plot(el('chart'),hist.map(t=>({period:t.period,label:t.period.slice(0,7),v:t[k],note:'截止 '+metric(t,k).date,t})),['v'],{
+     names:{v:labels[k]},unit,basis,select:({t})=>{el('period').value=op.rows.indexOf(t);show()}
+   })
    const box=el('bridge')
    box.replaceChildren()
    if(op.bank){if(r.profit_basis)node(box,'p',r.profit_basis);table(box,['金融专用指标','值'],keys.map(k=>[labels[k],r[k]]));return}
@@ -135,5 +126,10 @@
    node(box,'p','未单列的融资及营运资本科目 · '+[...r.omitted_debt,...r.omitted_nwc].map(k=>names[k]||k).join('、'))
  }
  el('period').onchange=el('series').onchange=show
+ let width=el('chart').clientWidth
+ new ResizeObserver(()=>{
+   const next=el('chart').clientWidth
+   if(next&&next!==width){width=next;show()}
+ }).observe(el('chart'))
  show()
 })()

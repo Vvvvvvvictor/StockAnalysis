@@ -158,7 +158,8 @@ if good * 3 < len(symbols) * 2:
     json.dumps(report, ensure_ascii=False, sort_keys=True)
 )
 check(home, symbols)
-if len(symbols) != 40:
+enabled = [c["symbol"] for c in cfg["universe"]["candidates"] if c["enabled"]]
+if len(enabled) != len(set(enabled)) or symbols != set(enabled) | set(stocks):
     raise ValueError("unexpected active pool")
 for tag in ("a", "section", "tr"):
     items = re.findall(rf'<{tag} data-watch="([01])" data-symbol="([^"]+)"', home)

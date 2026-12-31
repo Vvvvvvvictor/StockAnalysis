@@ -7,10 +7,10 @@
 <section><h2>经营结构 <small>{{(a.regime.status)|zh}} {{a.regime.interpretation or ""}}</small></h2>
 <p>{{(a.regime.flags|join(' · ') or '暂无额外信号')|zh}}　单季收入同比 {{a.regime.quarter_yoy|f(true)}}　TTM 同比 {{a.regime.ttm_yoy|f(true)}}</p>
 <details><summary>统计审核信号</summary><pre>{{a.regime.statistics|default({})|tojson(indent=2)}}</pre></details>
-<h3>滚动盈利 · 亿元</h3>
+<h3>滚动盈利</h3>
 <p><span class="accent">归母</span>　<span style="color:var(--gold)">扣非</span>　<span style="color:#8a98ff">正常化</span>　无获批调整时正常化线与归母线重叠，持续性仍待核实。</p>
 <div data-analysis="earnings"></div>
-<h3>单季度收入 · 亿元</h3><div data-analysis="sales"></div>
+<h3>单季度收入</h3><div data-analysis="sales"></div>
 <h3>单季度费用率 · %</h3><p><span class="accent">销售</span>　<span style="color:var(--gold)">管理</span>　<span style="color:#8a98ff">研发</span></p><div data-analysis="rates"></div>
 <details><summary>最近八季数据</summary>{{table(x.financial_metrics[:8],[('period','期间'),('reported_earnings_ttm','归母 TTM'),('statutory_adjusted_earnings_ttm','扣非 TTM'),('normalized_operating_earnings_ttm','正常化 TTM'),('TOTALOPERATEREVE_quarter','季收入'),('SALE_EXPENSE_quarter','季销售费用')])}}</details>
 <h3>调整审核</h3>
@@ -24,7 +24,7 @@
 {% for k,title in [('profit','归母净利润'),('direct','经营现金流 · 直接法'),('indirect','经营现金流 · 间接法'),('cash','现金及等价物净增加额')] %}
 {% set b=r[k] %}<h3>{{title}}</h3>
 {% if b.parts %}<div class="waterfall">
-{% for label,left,width,v in waterfall(b) %}<div><span>{{label|zh}}</span><i><b style="left:{{left}}%;width:{{width}}%;background:var(--{{'gold' if v<0 else 'a'}})"></b></i><strong>{{v|f}}</strong></div>{% endfor %}
+{% for label,left,width,v in waterfall(b) %}<div><span>{{label|zh}}</span><i tabindex="0" data-tip="{{title}} · {{label|zh}} · {{mode|zh}} · {{r.period}} 对 {{r.prior}} 同比贡献" data-money="{{v}}"><b style="left:{{left}}%;width:{{width}}%;background:var(--{{'gold' if v<0 else 'a'}})"></b></i><strong>{{v|f}}</strong></div>{% endfor %}
 </div>
 {% if b.missing %}<small>缺少可比值 · {{(b.missing|join(' · '))|zh}}</small>{% endif %}
 {% else %}<p>{{(b.reason or '缺少可比明细')|zh}}</p>{% endif %}

@@ -1,0 +1,551 @@
+代码,公司,模型,状态,原因
+SSE:600025,华能水电,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600025,华能水电,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600025,华能水电,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:600025,华能水电,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600025,华能水电,forward_pe,REFERENCE_ONLY,
+SSE:600025,华能水电,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:600025,华能水电,normalized_pe,INSUFFICIENT_DATA,需普通股利润桥接及其他权益工具分配 · 缺少 scenarios.cycle_eps
+SSE:600025,华能水电,pb_roe,REFERENCE_ONLY,
+SSE:600025,华能水电,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:600025,华能水电,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600025,华能水电,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600036,招商银行,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600036,招商银行,dividend_reference,REFERENCE_ONLY,
+SSE:600036,招商银行,fcfe,INSUFFICIENT_DATA,金融负债涉及经营资金，缺少经复核的经营与融资拆分及资本约束现金流桥接 · 缺少 scenarios.fcfe
+SSE:600036,招商银行,fcff,INSUFFICIENT_DATA,"金融负债涉及经营资金，缺少经复核的经营与融资拆分及资本约束现金流桥接 · 缺少 fcff_filings.approval, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600036,招商银行,forward_pe,REFERENCE_ONLY,
+SSE:600036,招商银行,historical_pe,REFERENCE_ONLY,
+SSE:600036,招商银行,normalized_pe,INSUFFICIENT_DATA,无适用经营样本 · 缺少 scenarios.cycle_eps
+SSE:600036,招商银行,pb_roe,REFERENCE_ONLY,
+SSE:600036,招商银行,pe_ttm,REFERENCE_ONLY,
+SSE:600036,招商银行,rim,REFERENCE_ONLY,
+SSE:600036,招商银行,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600276,恒瑞医药,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600276,恒瑞医药,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600276,恒瑞医药,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:600276,恒瑞医药,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600276,恒瑞医药,forward_pe,REFERENCE_ONLY,
+SSE:600276,恒瑞医药,historical_pe,REFERENCE_ONLY,
+SSE:600276,恒瑞医药,normalized_pe,REFERENCE_ONLY,
+SSE:600276,恒瑞医药,pb_roe,REFERENCE_ONLY,
+SSE:600276,恒瑞医药,pe_ttm,REFERENCE_ONLY,
+SSE:600276,恒瑞医药,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600276,恒瑞医药,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600398,海澜之家,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600398,海澜之家,dividend_reference,REFERENCE_ONLY,
+SSE:600398,海澜之家,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:600398,海澜之家,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600398,海澜之家,forward_pe,REFERENCE_ONLY,
+SSE:600398,海澜之家,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:600398,海澜之家,normalized_pe,REFERENCE_ONLY,
+SSE:600398,海澜之家,pb_roe,REFERENCE_ONLY,
+SSE:600398,海澜之家,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:600398,海澜之家,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600398,海澜之家,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600406,国电南瑞,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600406,国电南瑞,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600406,国电南瑞,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:600406,国电南瑞,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600406,国电南瑞,forward_pe,REFERENCE_ONLY,
+SSE:600406,国电南瑞,historical_pe,REFERENCE_ONLY,
+SSE:600406,国电南瑞,normalized_pe,REFERENCE_ONLY,
+SSE:600406,国电南瑞,pb_roe,REFERENCE_ONLY,
+SSE:600406,国电南瑞,pe_ttm,REFERENCE_ONLY,
+SSE:600406,国电南瑞,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600406,国电南瑞,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600519,贵州茅台,ddm,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600519,贵州茅台,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600519,贵州茅台,fcfe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.fcfe
+SSE:600519,贵州茅台,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600519,贵州茅台,forward_pe,REFERENCE_ONLY,
+SSE:600519,贵州茅台,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:600519,贵州茅台,normalized_pe,REFERENCE_ONLY,
+SSE:600519,贵州茅台,pb_roe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SSE:600519,贵州茅台,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:600519,贵州茅台,rim,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600519,贵州茅台,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600566,济川药业,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600566,济川药业,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600566,济川药业,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:600566,济川药业,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600566,济川药业,forward_pe,REFERENCE_ONLY,
+SSE:600566,济川药业,historical_pe,REFERENCE_ONLY,
+SSE:600566,济川药业,normalized_pe,REFERENCE_ONLY,
+SSE:600566,济川药业,pb_roe,REFERENCE_ONLY,
+SSE:600566,济川药业,pe_ttm,REFERENCE_ONLY,
+SSE:600566,济川药业,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600566,济川药业,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600570,恒生电子,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600570,恒生电子,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600570,恒生电子,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:600570,恒生电子,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600570,恒生电子,forward_pe,REFERENCE_ONLY,
+SSE:600570,恒生电子,historical_pe,REFERENCE_ONLY,
+SSE:600570,恒生电子,normalized_pe,REFERENCE_ONLY,
+SSE:600570,恒生电子,pb_roe,REFERENCE_ONLY,
+SSE:600570,恒生电子,pe_ttm,REFERENCE_ONLY,
+SSE:600570,恒生电子,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600570,恒生电子,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600690,海尔智家,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600690,海尔智家,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600690,海尔智家,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:600690,海尔智家,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600690,海尔智家,forward_pe,REFERENCE_ONLY,
+SSE:600690,海尔智家,historical_pe,REFERENCE_ONLY,
+SSE:600690,海尔智家,normalized_pe,REFERENCE_ONLY,
+SSE:600690,海尔智家,pb_roe,REFERENCE_ONLY,
+SSE:600690,海尔智家,pe_ttm,REFERENCE_ONLY,
+SSE:600690,海尔智家,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600690,海尔智家,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600750,华润江中,ddm,INSUFFICIENT_DATA,"注销已核对，需同股本的权益或分红桥接 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600750,华润江中,dividend_reference,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接 · 缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600750,华润江中,fcfe,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接 · 缺少 scenarios.fcfe
+SSE:600750,华润江中,fcff,INSUFFICIENT_DATA,"注销已核对，需同股本的权益或分红桥接 · 尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600750,华润江中,forward_pe,REFERENCE_ONLY,
+SSE:600750,华润江中,historical_pe,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接
+SSE:600750,华润江中,normalized_pe,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接
+SSE:600750,华润江中,pb_roe,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接
+SSE:600750,华润江中,pe_ttm,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接
+SSE:600750,华润江中,rim,INSUFFICIENT_DATA,"注销已核对，需同股本的权益或分红桥接 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600750,华润江中,sotp,INSUFFICIENT_DATA,"注销已核对，需同股本的权益或分红桥接 · 缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600763,通策医疗,ddm,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600763,通策医疗,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600763,通策医疗,fcfe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.fcfe
+SSE:600763,通策医疗,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600763,通策医疗,forward_pe,INSUFFICIENT_DATA,发生合并追溯，需同范围完整四季及重述桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SSE:600763,通策医疗,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:600763,通策医疗,normalized_pe,INSUFFICIENT_DATA,发生合并追溯，需同范围完整四季及重述桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.cycle_eps
+SSE:600763,通策医疗,pb_roe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SSE:600763,通策医疗,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:600763,通策医疗,rim,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600763,通策医疗,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600887,伊利股份,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600887,伊利股份,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600887,伊利股份,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:600887,伊利股份,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600887,伊利股份,forward_pe,REFERENCE_ONLY,
+SSE:600887,伊利股份,historical_pe,REFERENCE_ONLY,
+SSE:600887,伊利股份,normalized_pe,REFERENCE_ONLY,
+SSE:600887,伊利股份,pb_roe,REFERENCE_ONLY,
+SSE:600887,伊利股份,pe_ttm,REFERENCE_ONLY,
+SSE:600887,伊利股份,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600887,伊利股份,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600900,长江电力,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600900,长江电力,dividend_reference,REFERENCE_ONLY,
+SSE:600900,长江电力,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:600900,长江电力,fcff,REFERENCE_ONLY,
+SSE:600900,长江电力,forward_pe,REFERENCE_ONLY,
+SSE:600900,长江电力,historical_pe,REFERENCE_ONLY,
+SSE:600900,长江电力,normalized_pe,REFERENCE_ONLY,
+SSE:600900,长江电力,pb_roe,REFERENCE_ONLY,
+SSE:600900,长江电力,pe_ttm,REFERENCE_ONLY,
+SSE:600900,长江电力,rim,INSUFFICIENT_DATA,缺少 bank.rim + capital_ddm
+SSE:600900,长江电力,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:600941,中国移动,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:600941,中国移动,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:600941,中国移动,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:600941,中国移动,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:600941,中国移动,forward_pe,REFERENCE_ONLY,
+SSE:600941,中国移动,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:600941,中国移动,normalized_pe,REFERENCE_ONLY,
+SSE:600941,中国移动,pb_roe,REFERENCE_ONLY,
+SSE:600941,中国移动,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:600941,中国移动,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:600941,中国移动,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:601138,工业富联,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:601138,工业富联,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:601138,工业富联,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:601138,工业富联,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:601138,工业富联,forward_pe,REFERENCE_ONLY,
+SSE:601138,工业富联,historical_pe,REFERENCE_ONLY,
+SSE:601138,工业富联,normalized_pe,REFERENCE_ONLY,
+SSE:601138,工业富联,pb_roe,REFERENCE_ONLY,
+SSE:601138,工业富联,pe_ttm,REFERENCE_ONLY,
+SSE:601138,工业富联,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:601138,工业富联,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:601985,中国核电,ddm,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:601985,中国核电,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:601985,中国核电,fcfe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.fcfe
+SSE:601985,中国核电,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:601985,中国核电,forward_pe,INSUFFICIENT_DATA,需普通股利润桥接及其他权益工具分配 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SSE:601985,中国核电,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:601985,中国核电,normalized_pe,INSUFFICIENT_DATA,需普通股利润桥接及其他权益工具分配 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.cycle_eps
+SSE:601985,中国核电,pb_roe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SSE:601985,中国核电,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:601985,中国核电,rim,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:601985,中国核电,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:603195,公牛集团,ddm,INSUFFICIENT_DATA,"注销已核对，需同股本的权益或分红桥接 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:603195,公牛集团,dividend_reference,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接 · 缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:603195,公牛集团,fcfe,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接 · 缺少 scenarios.fcfe
+SSE:603195,公牛集团,fcff,INSUFFICIENT_DATA,"注销已核对，需同股本的权益或分红桥接 · 尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:603195,公牛集团,forward_pe,REFERENCE_ONLY,
+SSE:603195,公牛集团,historical_pe,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接
+SSE:603195,公牛集团,normalized_pe,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接
+SSE:603195,公牛集团,pb_roe,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接
+SSE:603195,公牛集团,pe_ttm,INSUFFICIENT_DATA,注销已核对，需同股本的权益或分红桥接
+SSE:603195,公牛集团,rim,INSUFFICIENT_DATA,"注销已核对，需同股本的权益或分红桥接 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:603195,公牛集团,sotp,INSUFFICIENT_DATA,"注销已核对，需同股本的权益或分红桥接 · 缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:603259,药明康德,ddm,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:603259,药明康德,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:603259,药明康德,fcfe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.fcfe
+SSE:603259,药明康德,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:603259,药明康德,forward_pe,REFERENCE_ONLY,
+SSE:603259,药明康德,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:603259,药明康德,normalized_pe,REFERENCE_ONLY,
+SSE:603259,药明康德,pb_roe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SSE:603259,药明康德,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:603259,药明康德,rim,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:603259,药明康德,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:603288,海天味业,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:603288,海天味业,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:603288,海天味业,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:603288,海天味业,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:603288,海天味业,forward_pe,REFERENCE_ONLY,
+SSE:603288,海天味业,historical_pe,REFERENCE_ONLY,
+SSE:603288,海天味业,normalized_pe,REFERENCE_ONLY,
+SSE:603288,海天味业,pb_roe,REFERENCE_ONLY,
+SSE:603288,海天味业,pe_ttm,REFERENCE_ONLY,
+SSE:603288,海天味业,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:603288,海天味业,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:603345,安井食品,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:603345,安井食品,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:603345,安井食品,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:603345,安井食品,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:603345,安井食品,forward_pe,REFERENCE_ONLY,
+SSE:603345,安井食品,historical_pe,REFERENCE_ONLY,
+SSE:603345,安井食品,normalized_pe,REFERENCE_ONLY,
+SSE:603345,安井食品,pb_roe,REFERENCE_ONLY,
+SSE:603345,安井食品,pe_ttm,REFERENCE_ONLY,
+SSE:603345,安井食品,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:603345,安井食品,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:603444,吉比特,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:603444,吉比特,dividend_reference,REFERENCE_ONLY,
+SSE:603444,吉比特,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:603444,吉比特,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:603444,吉比特,forward_pe,REFERENCE_ONLY,
+SSE:603444,吉比特,historical_pe,REFERENCE_ONLY,
+SSE:603444,吉比特,normalized_pe,REFERENCE_ONLY,
+SSE:603444,吉比特,pb_roe,REFERENCE_ONLY,
+SSE:603444,吉比特,pe_ttm,REFERENCE_ONLY,
+SSE:603444,吉比特,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:603444,吉比特,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:603605,珀莱雅,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:603605,珀莱雅,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:603605,珀莱雅,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:603605,珀莱雅,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:603605,珀莱雅,forward_pe,REFERENCE_ONLY,
+SSE:603605,珀莱雅,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:603605,珀莱雅,normalized_pe,INSUFFICIENT_DATA,需普通股利润桥接及其他权益工具分配 · 缺少 scenarios.cycle_eps
+SSE:603605,珀莱雅,pb_roe,REFERENCE_ONLY,
+SSE:603605,珀莱雅,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SSE:603605,珀莱雅,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:603605,珀莱雅,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:605499,东鹏饮料,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:605499,东鹏饮料,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:605499,东鹏饮料,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SSE:605499,东鹏饮料,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:605499,东鹏饮料,forward_pe,REFERENCE_ONLY,
+SSE:605499,东鹏饮料,historical_pe,REFERENCE_ONLY,
+SSE:605499,东鹏饮料,normalized_pe,REFERENCE_ONLY,
+SSE:605499,东鹏饮料,pb_roe,REFERENCE_ONLY,
+SSE:605499,东鹏饮料,pe_ttm,REFERENCE_ONLY,
+SSE:605499,东鹏饮料,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:605499,东鹏饮料,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SSE:688111,金山办公,ddm,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SSE:688111,金山办公,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SSE:688111,金山办公,fcfe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.fcfe
+SSE:688111,金山办公,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SSE:688111,金山办公,forward_pe,REFERENCE_ONLY,
+SSE:688111,金山办公,historical_pe,REFERENCE_ONLY,
+SSE:688111,金山办公,normalized_pe,REFERENCE_ONLY,
+SSE:688111,金山办公,pb_roe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SSE:688111,金山办公,pe_ttm,REFERENCE_ONLY,
+SSE:688111,金山办公,rim,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SSE:688111,金山办公,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:000333,美的集团,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:000333,美的集团,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:000333,美的集团,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:000333,美的集团,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:000333,美的集团,forward_pe,REFERENCE_ONLY,
+SZSE:000333,美的集团,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:000333,美的集团,normalized_pe,INSUFFICIENT_DATA,需普通股利润桥接及其他权益工具分配 · 缺少 scenarios.cycle_eps
+SZSE:000333,美的集团,pb_roe,REFERENCE_ONLY,
+SZSE:000333,美的集团,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:000333,美的集团,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:000333,美的集团,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:000538,云南白药,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:000538,云南白药,dividend_reference,REFERENCE_ONLY,
+SZSE:000538,云南白药,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:000538,云南白药,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:000538,云南白药,forward_pe,REFERENCE_ONLY,
+SZSE:000538,云南白药,historical_pe,REFERENCE_ONLY,
+SZSE:000538,云南白药,normalized_pe,REFERENCE_ONLY,
+SZSE:000538,云南白药,pb_roe,REFERENCE_ONLY,
+SZSE:000538,云南白药,pe_ttm,REFERENCE_ONLY,
+SZSE:000538,云南白药,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:000538,云南白药,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:000682,东方电子,ddm,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:000682,东方电子,dividend_reference,REFERENCE_ONLY,
+SZSE:000682,东方电子,fcfe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.fcfe
+SZSE:000682,东方电子,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:000682,东方电子,forward_pe,REFERENCE_ONLY,
+SZSE:000682,东方电子,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:000682,东方电子,normalized_pe,REFERENCE_ONLY,
+SZSE:000682,东方电子,pb_roe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SZSE:000682,东方电子,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:000682,东方电子,rim,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:000682,东方电子,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:000915,华特达因,ddm,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:000915,华特达因,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:000915,华特达因,fcfe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.fcfe
+SZSE:000915,华特达因,fcff,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 fcff_filings.approval, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:000915,华特达因,forward_pe,INSUFFICIENT_DATA,现金流或最新扣非盈利不足，需独立恢复路径 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SZSE:000915,华特达因,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:000915,华特达因,normalized_pe,INSUFFICIENT_DATA,现金流或最新扣非盈利不足，需独立恢复路径 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.cycle_eps
+SZSE:000915,华特达因,pb_roe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SZSE:000915,华特达因,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:000915,华特达因,rim,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 bank.rim + capital_ddm
+SZSE:000915,华特达因,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:000963,华东医药,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:000963,华东医药,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:000963,华东医药,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:000963,华东医药,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:000963,华东医药,forward_pe,REFERENCE_ONLY,
+SZSE:000963,华东医药,historical_pe,REFERENCE_ONLY,
+SZSE:000963,华东医药,normalized_pe,REFERENCE_ONLY,
+SZSE:000963,华东医药,pb_roe,REFERENCE_ONLY,
+SZSE:000963,华东医药,pe_ttm,REFERENCE_ONLY,
+SZSE:000963,华东医药,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:000963,华东医药,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:000999,华润三九,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:000999,华润三九,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:000999,华润三九,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:000999,华润三九,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:000999,华润三九,forward_pe,REFERENCE_ONLY,
+SZSE:000999,华润三九,historical_pe,REFERENCE_ONLY,
+SZSE:000999,华润三九,normalized_pe,REFERENCE_ONLY,
+SZSE:000999,华润三九,pb_roe,REFERENCE_ONLY,
+SZSE:000999,华润三九,pe_ttm,REFERENCE_ONLY,
+SZSE:000999,华润三九,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:000999,华润三九,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:002027,分众传媒,ddm,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:002027,分众传媒,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:002027,分众传媒,fcfe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.fcfe
+SZSE:002027,分众传媒,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:002027,分众传媒,forward_pe,REFERENCE_ONLY,
+SZSE:002027,分众传媒,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:002027,分众传媒,normalized_pe,REFERENCE_ONLY,
+SZSE:002027,分众传媒,pb_roe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SZSE:002027,分众传媒,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:002027,分众传媒,rim,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:002027,分众传媒,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:002028,思源电气,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:002028,思源电气,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:002028,思源电气,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:002028,思源电气,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:002028,思源电气,forward_pe,REFERENCE_ONLY,
+SZSE:002028,思源电气,historical_pe,REFERENCE_ONLY,
+SZSE:002028,思源电气,normalized_pe,REFERENCE_ONLY,
+SZSE:002028,思源电气,pb_roe,REFERENCE_ONLY,
+SZSE:002028,思源电气,pe_ttm,REFERENCE_ONLY,
+SZSE:002028,思源电气,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:002028,思源电气,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:002223,鱼跃医疗,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:002223,鱼跃医疗,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:002223,鱼跃医疗,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:002223,鱼跃医疗,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:002223,鱼跃医疗,forward_pe,REFERENCE_ONLY,
+SZSE:002223,鱼跃医疗,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:002223,鱼跃医疗,normalized_pe,REFERENCE_ONLY,
+SZSE:002223,鱼跃医疗,pb_roe,REFERENCE_ONLY,
+SZSE:002223,鱼跃医疗,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:002223,鱼跃医疗,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:002223,鱼跃医疗,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:002415,海康威视,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:002415,海康威视,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:002415,海康威视,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:002415,海康威视,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:002415,海康威视,forward_pe,REFERENCE_ONLY,
+SZSE:002415,海康威视,historical_pe,REFERENCE_ONLY,
+SZSE:002415,海康威视,normalized_pe,REFERENCE_ONLY,
+SZSE:002415,海康威视,pb_roe,REFERENCE_ONLY,
+SZSE:002415,海康威视,pe_ttm,REFERENCE_ONLY,
+SZSE:002415,海康威视,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:002415,海康威视,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:002555,三七互娱,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:002555,三七互娱,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:002555,三七互娱,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:002555,三七互娱,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:002555,三七互娱,forward_pe,REFERENCE_ONLY,
+SZSE:002555,三七互娱,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:002555,三七互娱,normalized_pe,REFERENCE_ONLY,
+SZSE:002555,三七互娱,pb_roe,REFERENCE_ONLY,
+SZSE:002555,三七互娱,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:002555,三七互娱,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:002555,三七互娱,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:002558,巨人网络,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:002558,巨人网络,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:002558,巨人网络,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:002558,巨人网络,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:002558,巨人网络,forward_pe,REFERENCE_ONLY,
+SZSE:002558,巨人网络,historical_pe,REFERENCE_ONLY,
+SZSE:002558,巨人网络,normalized_pe,REFERENCE_ONLY,
+SZSE:002558,巨人网络,pb_roe,REFERENCE_ONLY,
+SZSE:002558,巨人网络,pe_ttm,REFERENCE_ONLY,
+SZSE:002558,巨人网络,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:002558,巨人网络,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:002594,比亚迪,ddm,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:002594,比亚迪,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:002594,比亚迪,fcfe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.fcfe
+SZSE:002594,比亚迪,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:002594,比亚迪,forward_pe,INSUFFICIENT_DATA,需普通股利润桥接及其他权益工具分配 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SZSE:002594,比亚迪,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:002594,比亚迪,normalized_pe,INSUFFICIENT_DATA,需普通股利润桥接及其他权益工具分配 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.cycle_eps
+SZSE:002594,比亚迪,pb_roe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SZSE:002594,比亚迪,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:002594,比亚迪,rim,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:002594,比亚迪,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:002920,德赛西威,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:002920,德赛西威,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:002920,德赛西威,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:002920,德赛西威,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:002920,德赛西威,forward_pe,REFERENCE_ONLY,
+SZSE:002920,德赛西威,historical_pe,REFERENCE_ONLY,
+SZSE:002920,德赛西威,normalized_pe,REFERENCE_ONLY,
+SZSE:002920,德赛西威,pb_roe,REFERENCE_ONLY,
+SZSE:002920,德赛西威,pe_ttm,REFERENCE_ONLY,
+SZSE:002920,德赛西威,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:002920,德赛西威,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:002967,广电计量,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:002967,广电计量,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:002967,广电计量,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:002967,广电计量,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:002967,广电计量,forward_pe,REFERENCE_ONLY,
+SZSE:002967,广电计量,historical_pe,REFERENCE_ONLY,
+SZSE:002967,广电计量,normalized_pe,REFERENCE_ONLY,
+SZSE:002967,广电计量,pb_roe,REFERENCE_ONLY,
+SZSE:002967,广电计量,pe_ttm,REFERENCE_ONLY,
+SZSE:002967,广电计量,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:002967,广电计量,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300012,华测检测,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300012,华测检测,dividend_reference,REFERENCE_ONLY,
+SZSE:300012,华测检测,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:300012,华测检测,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300012,华测检测,forward_pe,REFERENCE_ONLY,
+SZSE:300012,华测检测,historical_pe,REFERENCE_ONLY,
+SZSE:300012,华测检测,normalized_pe,REFERENCE_ONLY,
+SZSE:300012,华测检测,pb_roe,REFERENCE_ONLY,
+SZSE:300012,华测检测,pe_ttm,REFERENCE_ONLY,
+SZSE:300012,华测检测,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300012,华测检测,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300015,爱尔眼科,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300015,爱尔眼科,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:300015,爱尔眼科,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:300015,爱尔眼科,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300015,爱尔眼科,forward_pe,REFERENCE_ONLY,
+SZSE:300015,爱尔眼科,historical_pe,REFERENCE_ONLY,
+SZSE:300015,爱尔眼科,normalized_pe,REFERENCE_ONLY,
+SZSE:300015,爱尔眼科,pb_roe,REFERENCE_ONLY,
+SZSE:300015,爱尔眼科,pe_ttm,REFERENCE_ONLY,
+SZSE:300015,爱尔眼科,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300015,爱尔眼科,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300033,同花顺,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300033,同花顺,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:300033,同花顺,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:300033,同花顺,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300033,同花顺,forward_pe,REFERENCE_ONLY,
+SZSE:300033,同花顺,historical_pe,REFERENCE_ONLY,
+SZSE:300033,同花顺,normalized_pe,REFERENCE_ONLY,
+SZSE:300033,同花顺,pb_roe,REFERENCE_ONLY,
+SZSE:300033,同花顺,pe_ttm,REFERENCE_ONLY,
+SZSE:300033,同花顺,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300033,同花顺,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300059,东方财富,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300059,东方财富,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:300059,东方财富,fcfe,INSUFFICIENT_DATA,金融负债涉及经营资金，缺少经复核的经营与融资拆分及资本约束现金流桥接 · 缺少 scenarios.fcfe
+SZSE:300059,东方财富,fcff,INSUFFICIENT_DATA,"金融负债涉及经营资金，缺少经复核的经营与融资拆分及资本约束现金流桥接 · 尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300059,东方财富,forward_pe,REFERENCE_ONLY,
+SZSE:300059,东方财富,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:300059,东方财富,normalized_pe,INSUFFICIENT_DATA,无适用经营样本 · 缺少 scenarios.cycle_eps
+SZSE:300059,东方财富,pb_roe,REFERENCE_ONLY,
+SZSE:300059,东方财富,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:300059,东方财富,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300059,东方财富,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300124,汇川技术,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300124,汇川技术,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:300124,汇川技术,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:300124,汇川技术,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300124,汇川技术,forward_pe,REFERENCE_ONLY,
+SZSE:300124,汇川技术,historical_pe,REFERENCE_ONLY,
+SZSE:300124,汇川技术,normalized_pe,REFERENCE_ONLY,
+SZSE:300124,汇川技术,pb_roe,REFERENCE_ONLY,
+SZSE:300124,汇川技术,pe_ttm,REFERENCE_ONLY,
+SZSE:300124,汇川技术,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300124,汇川技术,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300274,阳光电源,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300274,阳光电源,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:300274,阳光电源,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:300274,阳光电源,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300274,阳光电源,forward_pe,REFERENCE_ONLY,
+SZSE:300274,阳光电源,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:300274,阳光电源,normalized_pe,REFERENCE_ONLY,
+SZSE:300274,阳光电源,pb_roe,REFERENCE_ONLY,
+SZSE:300274,阳光电源,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:300274,阳光电源,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300274,阳光电源,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300529,健帆生物,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300529,健帆生物,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:300529,健帆生物,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:300529,健帆生物,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300529,健帆生物,forward_pe,REFERENCE_ONLY,
+SZSE:300529,健帆生物,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:300529,健帆生物,normalized_pe,INSUFFICIENT_DATA,需普通股利润桥接及其他权益工具分配 · 缺少 scenarios.cycle_eps
+SZSE:300529,健帆生物,pb_roe,REFERENCE_ONLY,
+SZSE:300529,健帆生物,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:300529,健帆生物,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300529,健帆生物,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300750,宁德时代,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300750,宁德时代,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:300750,宁德时代,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:300750,宁德时代,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300750,宁德时代,forward_pe,REFERENCE_ONLY,
+SZSE:300750,宁德时代,historical_pe,REFERENCE_ONLY,
+SZSE:300750,宁德时代,normalized_pe,REFERENCE_ONLY,
+SZSE:300750,宁德时代,pb_roe,REFERENCE_ONLY,
+SZSE:300750,宁德时代,pe_ttm,REFERENCE_ONLY,
+SZSE:300750,宁德时代,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300750,宁德时代,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300760,迈瑞医疗,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300760,迈瑞医疗,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:300760,迈瑞医疗,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:300760,迈瑞医疗,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300760,迈瑞医疗,forward_pe,REFERENCE_ONLY,
+SZSE:300760,迈瑞医疗,historical_pe,REFERENCE_ONLY,
+SZSE:300760,迈瑞医疗,normalized_pe,REFERENCE_ONLY,
+SZSE:300760,迈瑞医疗,pb_roe,REFERENCE_ONLY,
+SZSE:300760,迈瑞医疗,pe_ttm,REFERENCE_ONLY,
+SZSE:300760,迈瑞医疗,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300760,迈瑞医疗,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300832,新产业,ddm,INSUFFICIENT_DATA,"母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300832,新产业,dividend_reference,REFERENCE_ONLY,
+SZSE:300832,新产业,fcfe,INSUFFICIENT_DATA,缺少 scenarios.fcfe
+SZSE:300832,新产业,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300832,新产业,forward_pe,REFERENCE_ONLY,
+SZSE:300832,新产业,historical_pe,REFERENCE_ONLY,
+SZSE:300832,新产业,normalized_pe,REFERENCE_ONLY,
+SZSE:300832,新产业,pb_roe,REFERENCE_ONLY,
+SZSE:300832,新产业,pe_ttm,REFERENCE_ONLY,
+SZSE:300832,新产业,rim,INSUFFICIENT_DATA,"缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300832,新产业,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"
+SZSE:300896,爱美客,ddm,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 母公司支付能力未核实 · 缺少 scenarios.ddm, scenarios.parent_verified"
+SZSE:300896,爱美客,dividend_reference,INSUFFICIENT_DATA,缺少 近三年同股本且盈利覆盖的已除息 DPS
+SZSE:300896,爱美客,fcfe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 scenarios.fcfe
+SZSE:300896,爱美客,fcff,INSUFFICIENT_DATA,"尚未复核年度财报及权益桥接 · 经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 annual_filings, fcff_filings.approval, annual_filings.cfo, annual_filings.capex, annual_filings.pretax, annual_filings.tax, annual_filings.interest_expense, annual_filings.cfo_interest_received, annual_filings.debt, annual_filings.cash, annual_filings.minority, annual_filings.payable_dividends, annual_filings.debt_investments, annual_filings.long_equity, annual_filings.other_equity, annual_filings.other_financial, bridge.fcff, bridge.net_debt, bridge.non_operating, bridge.minority, bridge.dividends_payable"
+SZSE:300896,爱美客,forward_pe,REFERENCE_ONLY,
+SZSE:300896,爱美客,historical_pe,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:300896,爱美客,normalized_pe,REFERENCE_ONLY,
+SZSE:300896,爱美客,pb_roe,INSUFFICIENT_DATA,经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景
+SZSE:300896,爱美客,pe_ttm,INSUFFICIENT_DATA,TTM 盈利失真、持续性或普通股归属待核，禁止外推
+SZSE:300896,爱美客,rim,INSUFFICIENT_DATA,"经营结构变化信号，暂停历史外推，需核对披露后预测原文或独立审核情景 · 缺少 bank.rim + capital_ddm, annual_filings, quarterly_filings"
+SZSE:300896,爱美客,sotp,INSUFFICIENT_DATA,"缺少 scenarios.parts, scenarios.assets, scenarios.debt, scenarios.minority, scenarios.discount"

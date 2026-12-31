@@ -90,6 +90,9 @@ def collect(db, folder, symbol, http, since, cache=None, kind=None, events=()):
                     in {
                         "FIN_INTEREST_COST",
                         "FIN_FEE_COST",
+                        "COMBINED_DA",
+                        "SUPPLEMENT_DA",
+                        "LONG_ASSET_DA",
                         "OTHER_NONCURRENT_ASSET",
                         "NONCURRENT_DEPOSITS",
                         "MATURING_PRODUCTS",

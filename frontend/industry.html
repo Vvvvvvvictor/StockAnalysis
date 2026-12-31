@@ -18,6 +18,7 @@
 {% for metric,windows in u.history.windows.items() %}{% for years,w in windows.items() if w %}<tr><td>{{metric}}</td><td>{{years}}</td><td>{{w.start}}</td><td>{{w.end}}</td><td>{{w.n}}</td><td>{{w.excluded}}</td>{% for v in [w.current,w.rank,w.p10,w.p50,w.p90] %}<td data-raw="{{v}}">{{v|f(loop.index==2)}}</td>{% endfor %}</tr>{% endfor %}{% endfor %}</tbody></table></div></details>
 {% endif %}
 {% if u.sector in u.models %}
+{% if u.sector in focus %}<p>主营行业重点复核 · {{focus[u.sector]|join('、')}}。{{'派息率用历史除息年度 DPS / EPS 中位数估算。' if 'payout' in op.weights}}</p>{% endif %}
 <label>行业参数 <select id="anchor">{% for n in u.models %}<option {{'selected' if n==u.sector}}>{{n}}</option>{% endfor %}</select></label>
 <label>估值方法 <select id="method"><option value="">全部</option>{% for n in u.models[u.sector].cases %}<option>{{n}}</option>{% endfor %}</select></label>
 <p id="cost"></p>

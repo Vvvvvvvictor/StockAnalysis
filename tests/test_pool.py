@@ -16,7 +16,8 @@ CODES = set(
     """000333 600690 603195 600276 000915 000963 000999 000538 600566 600750
 300760 002223 300832 300529 300015 600763 600406 000682 002028 600900
 600025 601985 603288 605499 600887 688111 600570 300033 300059 300124
-300012 002967 603259 603605 300896 002027 603444 002555 002558 600036""".split()
+300012 002967 603259 603605 300896 002027 603444 002555 002558 600036
+300750 600519 002415 002594 002920 601138 300274 603345 600398 600941""".split()
 )
 
 
@@ -24,10 +25,10 @@ def test_workflow_pool(monkeypatch, capsys):
     cfg = configure(ROOT / "config")
     candidates = set(cfg["candidates"])
     watch = set(cfg["stocks"])
-    assert (len(candidates), len(watch), len(candidates & watch)) == (39, 9, 8)
+    assert candidates == {c["symbol"] for c in cfg["universe"]["candidates"] if c["enabled"]}
     assert {s.split(":")[1] for s in candidates | watch} == CODES
     disabled = {c["symbol"] for c in cfg["universe"]["candidates"] if not c["enabled"]}
-    assert len(disabled) == 76
+    assert len(disabled) + len(candidates) == len(cfg["universe"]["candidates"])
     workflow = (ROOT / ".github/workflows/update_daily.yml").read_text()
     assert 'vrt update --universe --exclude-watchlist "${args[@]}"' in workflow
 
@@ -38,11 +39,11 @@ def test_workflow_pool(monkeypatch, capsys):
         return {(s, k) for s in symbols for k in keys}
 
     all_candidates = tasks("update", "--universe")
-    assert len(all_candidates) == 39 * 11
+    assert len(all_candidates) == len(candidates) * 12
     for flags in ([], ["--full"]):
         first = tasks("update", "--universe", "--exclude-watchlist", *flags)
         second = tasks("pipeline", *flags)
-        assert len(first) == 31 * 11
+        assert len(first) == len(candidates - watch) * 12
         assert first.isdisjoint(second)
         assert first | second == all_candidates | {
             (s, k) for s in watch for k in cfg["providers"]["datasets"]

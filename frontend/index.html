@@ -3,7 +3,7 @@
 {% from "filings.html" import annual,bridge %}
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{x.company.name if x else '研究总览'}} · VRT</title>
-<link rel="stylesheet" href="{{prefix}}style.css"><script defer src="{{prefix}}app.js"></script><script defer src="{{prefix}}sort.js"></script></head>
+<link rel="stylesheet" href="{{prefix}}style.css"><script defer src="{{prefix}}charts.js"></script><script defer src="{{prefix}}app.js"></script><script defer src="{{prefix}}sort.js"></script></head>
 <body data-names='{{names|tojson}}'><header><a href="{{prefix}}" class="brand"><svg width="31" height="31" viewBox="0 0 32 32"><path d="M2 5L14 27 29 5M11 5L15 13 20 5" stroke="currentColor" stroke-width="4" fill="none"/></svg>VRT</a><span>估值研究终端</span><small>● &nbsp; A 股研究 &nbsp; / &nbsp; CNY</small><button id="theme">◐ 主题</button></header>
 <div class="layout">
 <aside><a class="home" href="{{prefix}}">▦　研究总览</a><a class="home" href="{{prefix}}#screen">企业质量筛选</a><a class="home" href="{{prefix}}#industries">行业总览</a><h3>股票池 <small id="stock-count">{{stocks|length}} 家</small></h3>
@@ -13,6 +13,14 @@
 {% for v in stocks.values() %}{% set val=v.company.symbol.split(':')[0] if field=='market' else v.company.industry %}<option>{{val}}</option>{% endfor %}</select>{% endfor %}</div>
 <label><input type="checkbox" id="strict"> 仅严格验证排名</label>
 <select id="sort" aria-label="排序"><option value="">自选优先</option><option value="mos">安全边际 ↓</option><option value="roe">ROE ↓</option></select>
+{% if not x %}<details id="columns"><summary>表格显示设置</summary>
+<select aria-label="列组合" id="preset"></select>
+<button id="select-all">全选</button> <button id="clear-columns">取消选择</button> <button id="reset-columns">恢复默认</button>
+<div id="groups"></div><details><summary>调整列顺序</summary><div id="order"></div></details>
+<input id="view-name" aria-label="组合名称" placeholder="组合名称" maxlength="32"><button id="save-view">保存组合</button> <button id="delete-view">删除组合</button>
+<p><button id="csv-view">导出当前列</button> <button id="csv-all">全部 CSV</button></p>
+<small>公司和代码固定。CSV 导出筛选后的行，金额单位元，百分比保留原始比例。行业合理价为未校准研究情景。</small></details>
+<script defer src="columns.js"></script>{% endif %}
 {% macro attrs(v) %}data-watch="{{1 if v.company.symbol in watchlist else 0}}" data-symbol="{{v.company.symbol}}" data-rank="{{1 if v.rank_eligible else 0}}" data-industry="{{v.company.industry}}" data-name="{{v.company.name}}" data-mos="{{v.valuation_history[-1].margin_of_safety}}" data-roe="{{v.financial_metrics[0].ROEJQ if v.financial_metrics}}"{% endmacro %}
 <div class="listed">{% for s,v in stocks.items() %}<a {{attrs(v)}} class="stock {{'active' if x and s==x.company.symbol}}" href="{{prefix}}stocks/{{s|slug}}/"><strong>{{v.company.name}} <b>{{v.market_price.price|f}}</b></strong><small>{{s}} <b>{{(v.market_price.change_pct|f ~ '%') if v.market_price.change_pct!=none and v.market_price.change_pct is defined else '涨幅缺失'}}</b></small><small>{{(v.data_quality.daily_prices.status)|zh}} <b>{{'边际 ' ~ (v.valuation_history[-1].margin_of_safety|f(true)) if v.primary else '估值条件不足'}}</b></small></a>{% endfor %}</div>
 </aside>
@@ -23,15 +31,26 @@
 <nav><a href="#value">全部股票</a><a href="#screen">质量筛选</a><a href="#industries">行业总览</a><a href="#operating">经营价值</a></nav>
 <article id="value"><h1>研究总览 <small id="stock-hits">{{stocks|length}} 家</small></h1>
 <p>自选 {{watchlist|length}} 家 · 其余为候选企业，缺失数据保留显示 · 优先展示原指定模型 · C 级为未验证参考，D 级无可用估值 · 严格排名仅含已验证的 A / B 级</p>
-<section class="scroll overview"><table><thead><tr>{% for n in ['公司','收盘价','基准','安全边际','模型','滚动市盈率','市净率','报告期','营收（累计）','归母净利润（累计）','净资产收益率 %','股息率','行情','悲观','乐观','基准变化','预测市盈率','OP2 综合分'] %}<th>{{n}}</th>{% endfor %}</tr></thead>
-<tbody class="listed">{% for s,v in stocks.items() %}{% set q=v.market_price %}{% set h=v.valuation_history[-1] %}<tr {{attrs(v)}}><td><a href="stocks/{{s|slug}}/">{{v.company.name}}</a><small> {{s}}</small></td><td data-raw="{{q.price}}">{{q.price|f}}</td><td data-raw="{{h.base_value}}">{{h.base_value|f}}</td><td class="accent" data-raw="{{h.margin_of_safety}}">{{h.margin_of_safety|f(true)}}</td><td>{{v.primary|zh if v.primary else '计算失败'}} · {{v.grade}}{% if v.fallback_model %} · {{'PE-TTM 低可信回退' if v.primary=='pe_ttm' else '替代'}}（{{v.preferred_model|zh ~ ' 不可用' if v.preferred_model else '未指定'}}）{% elif not v.primary %} · {{(v.preferred_model or '未指定')|zh}} 无可用结果{% if v.preferred_model %}<small>{{v.valuation_models[v.preferred_model].reason.split(' · ')[0]|zh}}</small>{% endif %}{% endif %}{{' · 未验证' if v.grade=='C'}}</td><td data-raw="{{q.pe_ttm}}">{{q.pe_ttm|f}}</td><td data-raw="{{q.pb}}">{{q.pb|f}}</td>{% set fin=v.financial_metrics[0] if v.financial_metrics else {} %}<td data-raw="{{fin.period}}">{{fin.period|f}}</td><td data-raw="{{fin.TOTALOPERATEREVE}}">{{fin.TOTALOPERATEREVE|f}}</td><td data-raw="{{fin.PARENTNETPROFIT}}">{{fin.PARENTNETPROFIT|f}}</td><td data-raw="{{fin.ROEJQ}}">{{v.financial_metrics[0].ROEJQ|f if v.financial_metrics else '缺财报'}}</td><td data-raw="{{q.yield}}">{{q.yield|f(true) if q.yield is defined else '未取得近一年除息额'}}</td><td>{{(v.data_quality.daily_prices.status)|zh}}</td><td data-raw="{{h.bear_value}}">{{h.bear_value|f}}</td><td data-raw="{{h.bull_value}}">{{h.bull_value|f}}</td><td data-raw="{{h.delta_base_value}}">{{h.delta_base_value|f}}</td><td data-raw="{{q.price/v.valuation_models.forward_pe.cases.BASE_CASE.forward_eps if 'forward_pe' in v.available_models}}">{{(q.price/v.valuation_models.forward_pe.cases.BASE_CASE.forward_eps)|f if 'forward_pe' in v.available_models else '不适用'}}</td><td data-raw="{{v.op2.total}}">{{v.op2.total|f}}</td></tr>{% endfor %}</tbody></table></section>
-<h2>年度归母净利润 <small>亿元 · 最近十年</small></h2>
+<section class="scroll overview"><table data-key="overview"><thead><tr>
+{% for key,label,group,unit in fields %}<th data-field="{{key}}" data-group="{{group}}" data-unit="{{unit}}">{{label}}</th>{% endfor %}</tr></thead>
+<tbody class="listed">{% for s,v in stocks.items() %}{% set row=overview[s] %}<tr {{attrs(v)}}>
+{% for key,label,group,unit in fields %}{% set val=row.get(key) %}<td data-field="{{key}}"{% if key not in ['model','health'] %} data-raw="{{val if val is not none else ''}}"{% endif %}>
+{%- if key=='name' -%}<a href="stocks/{{s|slug}}/">{{val}}</a>
+{%- elif key=='model' -%}{{v.primary|zh if v.primary else '计算失败'}} · {{v.grade}}{% if v.fallback_model %} · {{'PE-TTM 低可信回退' if v.primary=='pe_ttm' else '替代'}}（{{v.preferred_model|zh ~ ' 不可用' if v.preferred_model else '未指定'}}）{% elif not v.primary %} · {{(v.preferred_model or '未指定')|zh}} 无可用结果{% if v.preferred_model %}<small>{{v.valuation_models[v.preferred_model].reason.split(' · ')[0]|zh}}</small>{% endif %}{% endif %}{{' · 未验证' if v.grade=='C'}}
+{%- elif key=='health' -%}{{val|zh}}
+{%- elif key=='forward' and val is none -%}不适用
+{%- elif key=='yield' and val is none -%}未取得近一年除息额
+{%- elif key in ['pool_rank','industry_rank','industry_size'] and val is not none -%}{{val}}
+{%- else -%}{{val|f(unit=='%')}}{{' '~unit if val is not none and unit in ['倍','天']}}
+{%- endif -%}</td>{% endfor %}</tr>{% endfor %}</tbody></table></section>
+<h2>年度归母净利润 <small> 最近十年</small></h2>
 <div class="tiles listed">{% for s,v in stocks.items() %}<section {{attrs(v)}}><a href="stocks/{{s|slug}}/">{{v.company.name}} ↗</a><small>{{v.company.industry}} · {{v.market_price.period or '暂无行情'}}</small><div class="chart" data-series='{{annual_profits(v)|tojson}}'></div></section>{% endfor %}</div></article>
 {% include "screen.html" %}
 {% else %}
 {% set h=x.valuation_history[-1] %}{% set q=x.market_price %}
 <small>研究档案　 /　 {{x.company.symbol}}　 /　 {{x.company.industry}}</small>
 {{archives()}}<h1>{{x.company.name}}　<span>¥ {{q.price|f}}</span> <small>{{(q.change_pct|f ~ '%') if q.change_pct!=none and q.change_pct is defined else '涨幅缺失'}}　 {{q.period or '无有效行情'}}　{{(x.data_quality.daily_prices.status)|zh}}</small></h1>
+{% if q.hk %}<p>两地上市 · {{q.hk.code}}.HK　{% if q.hk.cap %}A 股 {{q.hk.mainland|int}} 股 × {{q.price|f}} 元 + 港股 {{q.hk.shares|int}} 股 × {{q.hk.price|f}} 港元 × <a href="{{q.hk.source}}">同日中间价 {{q.hk.cny_per_hkd|round(6)}}</a> = {{x.market_cap|f}} 元。{% else %}{{q.hk.reason}}。{% endif %}历史期末市值按 A 股价格及当期总股本估算。每股估值沿用合并口径。</p>{% endif %}
 <nav>{% for id,title in [('value','估值'),('finance','财报'), ('operating','经营价值'),('analysis','盈利与预测'),('quality','盈利质量'),('dividend','分红'),('history','实算历史'),('health','数据健康'),('ai','智能研究')] %}<a href="#{{id}}">{{title}}</a>{% if id=='history' and charts %}<a href="#multiples">历史估值</a>{% endif %}{% endfor %}</nav>
 <article id="value">{% include "industry.html" %}<section><h2>选择模型 <select id="model">{% if not (x.primary or x.preferred_model) %}<option value="" selected>请选择模型</option>{% endif %}{% for m in x.valuation_models %}<option value="{{m}}" {{'selected' if m==(x.primary or x.preferred_model)}}>{{m|zh}}</option>{% endfor %}</select></h2>
 <p>未经校准的参考情景 · 首页默认 {{x.primary|zh if x.primary else '无可用结果'}} · 切换仅影响本页</p><a href="#history">查看所选模型实算历史 ↗</a>
@@ -57,14 +76,14 @@
 {% if v.sensitivity %}<details><summary>高级详情 · 敏感性原始数据</summary><pre>{{v.sensitivity|tojson(indent=2)}}</pre></details>{% endif %}
 {% if m in x.reverse_valuation %}隐含现金流年增速 {{x.reverse_valuation[m]|f(true)}}{% endif %}
 {% if m in x.sensitivity_analysis %}<h3>敏感性分析 · 临时情景</h3><div class="grid" data-grid='{{x.sensitivity_analysis[m]|tojson}}' data-params='{{v.cases.BASE_CASE.inputs|tojson}}'></div>{% endif %}{% endif %}</div>{% endfor %}</section>
-{{latest(x)}}<section><h2>年度归母净利润 <small>亿元 · 最近十年</small></h2><div class="chart" data-series='{{chart_rows(x)|tojson}}'></div></section>
+{{latest(x)}}<section><h2>年度归母净利润 <small> 最近十年</small></h2><div class="chart" data-series='{{chart_rows(x)|tojson}}'></div></section>
 {% include 'models.html' %}
 {% include 'outlook.html' %}
 {% if x.sensitivity_analysis.get('operations') %}<section><h2>营收增长与营业利润率</h2><p>临时情景 · 以最新 TTM 营收为基数，显示下一年营业利润（亿元）。</p><div class="grid" data-grid='{{x.sensitivity_analysis.operations|tojson}}' data-params='{{x.sensitivity_analysis.operations.inputs|tojson}}'></div></section>{% endif %}</article>
 {% if x.analysis %}{% include 'analysis.html' %}{% endif %}
 {% set is_bank=x.company.type=='bank' %}
 <article id="finance">{{archives()}}{% if not is_bank %}{{annual(x)}}{% endif %}<h2>合并财报摘要 <small>东方财富 · 元 · 年内累计 / TTM</small></h2><select id="frequency" aria-label="财务频率"><option value="year">年度</option><option value="quarter">单季度</option><option value="ttm">滚动十二个月</option></select>
-<select id="series" aria-label="财务科目"><option value="PARENTNETPROFIT">归母净利润</option><option value="TOTALOPERATEREVE">营收</option><option value="NETCASH_OPERATE">经营现金流</option>{% if not is_bank %}<option value="fcf">简单自由现金流</option>{% endif %}</select> <small>图表单位 · 亿元</small><div class="chart"></div>
+<select id="series" aria-label="财务科目"><option value="PARENTNETPROFIT">归母净利润</option><option value="TOTALOPERATEREVE">营收</option><option value="NETCASH_OPERATE">经营现金流</option>{% if not is_bank %}<option value="fcf">简单自由现金流</option>{% endif %}</select> <small>金额按规模换算</small><div class="chart"></div>
 {% if is_bank %}
 <h2>银行指标趋势 <small>各期披露值 · % · 空缺保留</small></h2>
 <select id="bank-series" aria-label="银行指标">{% for key,label in bank_labels.items() if key.endswith('_pct') %}<option value="{{key}}">{{label}}</option>{% endfor %}</select>
@@ -93,7 +112,7 @@
 <article id="dividend"><h2>分红记录 <small>近一年税前股息率 {{q.yield|f(true) if q.yield is defined else "东财未取得近一年有效除息额"}}</small></h2><p>{{x.warnings[-2]|zh}} <a href="#finance">核对母公司报表 ↗</a></p>{{table(x.dividends,[('period','报告期'),('published','公告'),('EX_DIVIDEND_DATE','除息'),('PRETAX_BONUS_RMB','每十股派息'),('TOTAL_SHARES','分红股本'),('dps','元 / 股'),('total','总额估算'),('ASSIGN_PROGRESS','进度'),('payment_status','付款核实')])}}<h3>年度覆盖</h3>{{table(x.financial_metrics|selectattr('payout','defined'),[('period','年报'),('dps','每股'),('payout','支付率'),('fcf_coverage','FCF 覆盖')])}}</article>
 <article id="history"><h2>实算历史 <small>按模型分列 · 收盘 · 基准 · 悲观 / 乐观</small></h2><select id="history-model">{% if not (x.primary or x.preferred_model) %}<option value="">选择历史模型</option>{% endif %}{% for m in x.valuation_models %}<option value="{{m}}" {{'selected' if m==(x.primary or x.preferred_model)}}>{{m|zh}}</option>{% endfor %}</select><select id="range">{% for t in ['ALL','1M','3M','6M','1Y','3Y','5Y'] %}<option value="{{t}}">{{"全部" if t=="ALL" else t|replace("M","个月")|replace("Y","年")}}</option>{% endfor %}</select><div id="trend" data-history='{{x.valuation_history|tojson}}'></div>
 <div id="model-records" class="scroll"></div><details><summary>首页估值历史</summary>{% for a in x.valuation_history|reverse %}<p>{% if a.compact %}{{a.date[:19]}}{% else %}<a href="{{(a.source_snapshot_id or a.data_snapshot_id) ~ '.json' if x.company.symbol in watchlist else 'research.json'}}">{{a.date[:19]}}</a>{% endif %}　{{(a.model|f)|zh}}{% if a.repair_source %} · 据当期模型修复 {{a.repair_source[:12]}}{% endif %}　基准 {{a.base_value|f}}　价格 {{a.market_price|f}}　边际 {{a.margin_of_safety|f(true)}}　{{(a.changes|join(' · '))|zh}}</p>{% endfor %}</details><h3>财报与分红事件</h3>{{table(x.financial_metrics,[('published','公告日期'),('period','报告期'),('dps','年度每股分红')])}}</article>
-{% if charts %}<article id="multiples">{{multiples(x.historical_valuation)}}{% for key,series in charts|dictsort %}<section><h3>{{(key)|zh}} <small>月中位数 · 至少五个有效日</small></h3><div data-monthly='{{series|tojson}}'></div></section>{% endfor %}</article>{% endif %}
+{% if charts %}<article id="multiples">{{multiples(x.historical_valuation)}}{% for key,series in charts|dictsort %}<section><h3>{{(key)|zh}} <small>月中位数 · 至少五个有效日</small></h3><div data-metric="{{key|zh}}" data-monthly='{{series|tojson}}'></div></section>{% endfor %}</article>{% endif %}
 <article id="health"><h2>数据健康</h2><a href="fields.html">逐字段核查 · 期间、来源与缺口 ↗</a>
 {% if is_bank %}<details><summary>银行指标覆盖 · 可用期数 / 适用期数</summary>
 {% for key,c in x.data_quality.financial_ratios.get('bank_coverage',{}).items() %}<p>{{bank_labels[key]}}　{{c.available}} / {{c.applicable}}</p>{% endfor %}</details>{% endif %}{% if x.historical_valuation %}<details><summary>历史窗口排除原因 {{(x.historical_valuation.reason)|zh}}</summary><pre>{{x.historical_valuation.excluded|default([])|tojson(indent=2)}}</pre></details>{% endif %}{{table(x.data_quality.values(),[('dataset','模块'),('network_status','网络'),('fetch_status','采集'),('freshness','时效'),('schema_status','结构'),('status','状态'),('period','日期'),('provider','来源'),('retained','保留旧值'),('error','错误'),('ms','耗时 ms'),('success_rate','成功率 · 小数'),('attempts','请求批次'),('success_at','最近成功')])}}<h3>财报字段覆盖 · 上市后最近十年</h3>

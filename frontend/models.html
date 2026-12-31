@@ -7,14 +7,18 @@
 {% set scale=namespace(top=x.market_price.price) %}
 {% for m in x.available_models %}{% for c in x.valuation_models[m].cases.values() %}{% set scale.top=[scale.top,c.value]|max %}{% endfor %}{% endfor %}
 <p>虚线为收盘价 {{x.market_price.price|f}}　● 悲观　<em style="color:var(--a)">● 基准</em>　<em style="color:var(--gold)">● 乐观</em></p>
-<svg role="img" aria-label="估值区间与收盘价" viewBox="0 0 570 {{36*x.available_models|length+24}}" style="width:100%">
+<svg role="img" aria-label="估值区间与收盘价" viewBox="0 0 590 {{36*x.available_models|length+48}}" style="width:100%">
+{% for tick in range(5) %}{% set pos=155+390*tick/4 %}
+<path stroke="var(--edge)" d="M{{pos}} 0 v{{36*x.available_models|length+12}}"/>
+<text x="{{pos}}" y="{{36*x.available_models|length+32}}" text-anchor="middle" fill="currentColor" font-size="12">{{(scale.top*tick/4)|f}}</text>{% endfor %}
+<text x="0" y="{{36*x.available_models|length+32}}" fill="currentColor">估值（元/股）</text>
 {% set price=155+390*x.market_price.price/scale.top %}
 <path stroke="currentColor" stroke-dasharray="4 4" d="M{{price}} 0 v{{36*x.available_models|length+12}}"/>
 {% for m in x.available_models %}{% set y=loop.index0*36+24 %}{% set cases=x.valuation_models[m].cases %}
 <text fill="currentColor" font-size="13" x="0" y="{{y+4}}">{{m|zh}}</text>
 <path stroke="var(--muted)" stroke-width="3" d="M{{155+390*cases.BEAR_CASE.value/scale.top}} {{y}} H{{155+390*cases.BULL_CASE.value/scale.top}}"/>
 {% for k,color in [('BEAR_CASE','currentColor'),('BASE_CASE','var(--a)'),('BULL_CASE','var(--gold)')] %}
-<circle cx="{{155+390*cases[k].value/scale.top}}" cy="{{y}}" r="6" fill="{{color}}"><title>{{m|zh}} {{(k)|zh}} {{cases[k].value|f}}</title></circle>
+<circle tabindex="0" data-tip="{{m|zh}} · {{k|zh}} · {{cases[k].value|f}} 元/股 · {{x.market_price.period}} 收盘 {{x.market_price.price|f}} 元/股 · {{x.financial_metrics[0].period if x.financial_metrics}} 财报" cx="{{155+390*cases[k].value/scale.top}}" cy="{{y}}" r="6" fill="{{color}}"><title>{{m|zh}} {{(k)|zh}} {{cases[k].value|f}}</title></circle>
 {% endfor %}{% endfor %}</svg>
 {% endif %}
 <div class="scroll"><table><thead><tr>{% for col in ['模型','行业建议','悲观','基准','乐观','安全边际','涨跌空间','置信度','报告期','状态'] %}<th>{{col}}</th>{% endfor %}</tr></thead>

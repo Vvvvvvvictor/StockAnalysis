@@ -12,6 +12,18 @@ business_classes:
   hospital: growth
   service: growth
   broker: securities
+# 细分行业重点复核的研究情景，不改变独立估值选择
+research_focus:
+  动力电池: [经营价值, 核心 EBIT 倍数]
+  高端白酒: [行业调整 PE, 基本面 PE]
+  智能安防: [核心 EBIT 倍数, 行业调整 PE]
+  新能源汽车: [经营价值, 核心 EBITDA 倍数]
+  汽车电子: [行业调整 PE, 经营价值]
+  电子制造与AI服务器: [核心 EBIT 倍数, 经营价值]
+  光伏逆变器与储能: [经营价值, 核心 EBIT 倍数]
+  速冻食品: [行业调整 PE, 核心 EBITDA 倍数]
+  品牌服装: [基本面 PE, 核心 EBIT 倍数]
+  电信运营商: [经营价值, 基本面 PE]
 additional_models:
   SZSE:000915: [sotp]  # independently sourced subsidiary equity required
 recommendations:

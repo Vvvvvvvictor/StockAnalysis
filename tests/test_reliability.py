@@ -375,3 +375,16 @@ def test_derived_invalidation(cfg, tmp_path):
     assert cached(db, "test", ["v1", 2], lambda: 4) == 4
     db.code_version = "upgrade"
     assert cached(db, "test", ["v1", 2], lambda: 5) == 5
+
+
+def test_dual_listing_issued_shares():
+    from vrt.providers import hk_capital, SchemaError
+
+    fields = [""] * 76
+    fields[2], fields[3], fields[30] = "01234", "20", "2020/01/02 16:00:00"
+    fields[69], fields[70], fields[75] = "1000", "700", "HKD"
+    calc = hk_capital(fields, "01234", "2020-01-02", 1000, 10, 0.8)
+    assert calc["cap"] == 300 * 10 + 700 * 20 * 0.8
+    for day, shares in [("2020-01-03", 1000), ("2020-01-02", 700)]:
+        with pytest.raises(SchemaError):
+            hk_capital(fields, "01234", day, shares, 10, 0.8)

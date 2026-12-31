@@ -80,7 +80,7 @@ def main():
             or a.valuation_history
             or k
             in STATEMENTS
-            | {PRICE, "announcements", "historical_valuation", "dividends"}
+            | {PRICE, "announcements", "historical_valuation", "dividends", "earnings_forecasts"}
         )
         and (not a.quotes_only or k == PRICE)
         and (not a.financials or k != PRICE)

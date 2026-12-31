@@ -18,7 +18,7 @@ def test_industry_coverage():
         )
         if sector not in ("银行", "券商"):
             assert sector in CFG["industry_quality"]["limits"]
-    assert len(POLICY["parameters"]) == 28
+    assert set(POLICY["parameters"]) == set(POLICY["boards"])
     for p in POLICY["parameters"].values():
         assert 0 < p[0] < p[1] < p[2] and p[4] > p[6] and p[11] > p[6]
     for code in ("002558", "603444", "002555"):
@@ -120,3 +120,14 @@ def test_financial_peers_exclude_self_and_unavailable_values():
     assert result["details"]["roe"]["n"] == 1
     assert result["score"] == 75
     assert "volatility" not in result["details"]
+
+
+def test_contribution_and_missing_dimension():
+    item = dict(bank=False, heavy=False, rows=[], alerts=["风险提示"],
+                latest=dict(core_margin=0.2, roic=0.21, ebit_yield=0.12))
+    score(item, [], CFG["operating"])
+    parts = item["scores"].values()
+    assert sum(d["effective"] for d in parts) == 1
+    assert sum(d["contribution"] or 0 for d in parts) == item["total"]
+    assert item["before_normalization"] < item["total"]
+    assert item["risk_capped"] == CFG["operating"]["risk_cap"] < item["total"]

@@ -358,6 +358,15 @@ def research_pool(db, cfg, stocks):
         )
     candidates.sort(key=lambda r: (r["op_score"] is None, -(r["op_score"] or 0)))
 
+    scored = [op for op in operating.values() if op["total"] is not None]
+    for op in operating.values():
+        peers = [p for p in scored if p["industry"] == op["industry"]]
+        for prefix, sample in (("pool", scored), ("industry", peers)):
+            op[prefix + "_size"] = len(sample)
+            op[prefix + "_rank"] = (
+                1 + sum(p["total"] > op["total"] for p in sample)
+                if op["total"] is not None else None
+            )
     return candidates, operating
 
 
@@ -415,6 +424,7 @@ def overview(results, stocks, approved):
                     name=r["name"],
                     score=r.get("op_score", r["score"]),
                     mos=1 - x["market_price"]["price"] / value,
+                    period=r.get("period"),
                     source=review["source"],
                 )
             )

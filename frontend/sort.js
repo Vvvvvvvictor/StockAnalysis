@@ -19,7 +19,7 @@
      if(i<0 || !cols[i])return
      current=i;direction=d
      const rows=[...t.rows].slice(1).filter(r=>r.cells.length===cols.length&&r.parentNode.tagName!=='TFOOT')
-     const data=rows.map(r=>[r,value(r.cells[i])])
+     const data=rows.map(r=>[r,value(r.cells[cols[i].cellIndex])])
      data.sort(([,a],[,b])=>a==null?Number(b!=null):b==null?-1:d*(typeof a==='number'&&typeof b==='number'?a-b:collator.compare(a,b)))
      for(const [r] of data)r.parentNode.append(r)
      cols.forEach(h=>h.removeAttribute('aria-sort'))
@@ -33,7 +33,7 @@
      b.onclick=()=>apply(i,current===i?-direction:1,true)
    })
    t.addEventListener('resort',()=>apply(current,direction,false))
-   t.addEventListener('rank',e=>apply(e.detail,-1,true))
+   t.addEventListener('rank',e=>apply(cols.findIndex(h=>h.dataset.field===e.detail),-1,true))
    let label,d
    try{[label,d]=JSON.parse(localStorage.getItem(key)||'[]')}catch{localStorage.removeItem(key)}
    apply(labels.includes(label)?labels.indexOf(label):Number(t.dataset.default),d||-1,false)

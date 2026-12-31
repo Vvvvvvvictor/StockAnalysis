@@ -24,7 +24,8 @@ def test_frozen_valuation():
 
     fixed = read("fixed")
     site = Path(root) / "fixed/site"
-    assert len(fixed) == 40
+    cfg = configure(ROOT / "config")
+    assert set(fixed) == cfg["stocks"].keys() | cfg["candidates"].keys()
     check_models(
         site,
         configure(ROOT / "config"),

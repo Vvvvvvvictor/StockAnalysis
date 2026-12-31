@@ -44,6 +44,7 @@ def test_ubuntu_only_deployment_chain():
     core = ci["jobs"]["core"]
     assert core["runs-on"] == "ubuntu-latest"
     mac = yaml.load((workflows / "macos.yml").read_text(), Loader=yaml.BaseLoader)
+    assert set(mac["on"]) == {"workflow_dispatch"}
     compatibility = mac["jobs"]["compatibility"]
     assert compatibility["runs-on"] == "macos-latest"
     assert core["steps"][-1]["uses"] == compatibility["steps"][-1]["uses"]

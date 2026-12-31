@@ -16,6 +16,16 @@
 
 个股页对照收盘价和各模型的三情景区间。选择模型查看参数、公式、敏感性及独立实算历史。切换只影响当前页。候选企业在构建时追加轻量历史，旧自选快照保留。升级后依次执行 `uv run vrt valuate`、`uv run vrt build`。发布检查使用 `uv run python scripts/gate.py site`，可用第二个位置参数指定上次成功站点的 coverage.json。空库只做构建和浏览器测试。
 
+## 研究总览与评分
+
+[扩池验收与逐股数据](docs/expansion/README.md) · [上市、行情与三表](docs/expansion/sources.csv) · [逐模型状态](docs/expansion/status.csv)
+
+侧边栏展开「表格显示设置」，按分组勾选或应用预设。在「调整列顺序」拖动，触屏也可用上下箭头。公司和代码固定。命名后可保存多组选择，当前顺序、组合和表头排序保存在本浏览器。两个 CSV 入口均沿用当前行筛选和顺序，原始金额为元、比率为小数，ROE 列为财报百分点。行业合理价格与独立模型基准分列。
+
+经营价值顶部显示后台 OP2 综合分、行业与研究池并列排名、评级、覆盖率和分项贡献。同行竞争力按板块年报样本计算，行业排名按池内同细分行业有效企业计算。风险情景独立展示。图表可悬停、点击或触摸，经营图可点选期间。历史柱是时间序列，无统计分箱。日常候选采集包括盈利预测，沿用每周检查、公告断点和按公告编号缓存的 PDF 附注。两地价格和汇率核验见验收报告。
+
+Ubuntu push CI 执行完整测试。macOS 仅保留手动入口。
+
 ## Linux / macOS
 
 使用 Python 3.11 和 [uv](https://docs.astral.sh/uv/getting-started/installation/)。在空目录执行，把 URL 替换成自己的 Fork。
@@ -32,11 +42,11 @@ uv run vrt serve
 
 打开 http://127.0.0.1:8000/ 。没有 uv 时可用 Python 3.11 执行 `bash scripts/bootstrap.sh`，然后通过 `.venv/bin/vrt pipeline` 和 `.venv/bin/vrt serve` 运行。已有 site 可直接用 `python3 -m http.server 8000 --bind 127.0.0.1 --directory site`。项目采用源码目录可编辑安装，异地调用可使用 `uv run --project /path/to/checkout vrt doctor`。自定义输出路径请使用绝对路径。请把 SQLite 放在本地单机磁盘，避免共享挂载上并发写入。
 
-首次运行先更新 31 家非自选候选，再采集 9 家自选股最近最多 40 期财务摘要，可能因海外访问超时耗时数分钟。仅收录有收盘时间戳的报价。盘中首次运行可能没有收盘价，收盘后再试。命令退出 1 表示关键失败或所有目标核心模块失败。部分成功请查看 data/pipeline_summary.json 和个股数据健康。可先离线运行 `uv run vrt valuate && uv run vrt build` 查看缺失原因。站点路径为 site/stocks/交易所-代码/。
+首次运行先更新 40 家非自选候选，再采集 9 家自选股最近最多 40 期财务摘要，可能因海外访问超时耗时数分钟。仅收录有收盘时间戳的报价。盘中首次运行可能没有收盘价，收盘后再试。命令退出 1 表示关键失败或所有目标核心模块失败。部分成功请查看 data/pipeline_summary.json 和个股数据健康。可先离线运行 `uv run vrt valuate && uv run vrt build` 查看缺失原因。站点路径为 site/stocks/交易所-代码/。
 
 ## 更新成本与历史保留
 
-单独运行 `vrt update --universe` 覆盖全部 39 家启用候选。紧接着运行自选流水线时，在候选命令加 `--exclude-watchlist`，避免重叠 8 家重复采集。按当前配置，两步合计 31 × 11 + 9 × 16 = 485 个逻辑任务，含本地复核数据、共享请求与可跳过的任务。单独运行 `vrt pipeline` 只采集自选股。
+单独运行 `vrt update --universe` 覆盖全部 49 家启用候选。紧接着运行自选流水线时，在候选命令加 `--exclude-watchlist`，避免重叠 8 家重复采集。按当前配置，两步合计 40 × 12 + 9 × 16 = 624 个逻辑任务，含本地复核数据、共享请求与可跳过的任务。单独运行 `vrt pipeline` 只采集自选股。
 
 日常默认增量。先检查公告，按修订期间或新增期间采集，每周复查近期窗口，周内财务指标通常只取最近两期。缺失、过期、正式披露或修订尚未反映时会重查。仅需强制重拉时使用 `--full`。停用时将对应名单的 `enabled` 改为 false，另一份名单仍启用的公司会保留。重建会整体替换托管站点，SQLite 和私有归档不清理，重新启用可继续读取已有记录。历史回测按当时冻结的样本计算。
 
@@ -107,7 +117,7 @@ uv run vrt update --universe --offset 0 --limit 20
 uv run vrt screen
 ```
 
-候选股票池位于 `config/universe.yaml`（115 条配置中启用 39 家、停用 76 家），与 `config/watchlist.yaml` 的 9 家自选重叠 8 家。首页默认显示去重后的 40 家，可切换到“仅自选”。质量筛选与行业统计使用同一去重池。OP2 权重见 `config/operating.yaml` 和 `config/industry_quality.yaml`。旧版筛选规则保留在 `config/screen.yaml`。人工复核的季报摘录位于 `config/quarterly.yaml`。历史估值使用 BaoStock 未复权数据（需安装 `baostock` 依赖），仅写入快照汇总分位，不嵌入原始日频表。静态站新增 `#screen`（质量筛选与二维散点图占位）、`#industries`（细分行业总览）、个股 `#latest`（最新季报 TTM）与 `#multiples`（历史估值分位，无有效窗口时自动隐藏）。当前已知缺口见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。
+候选股票池位于 `config/universe.yaml`（124 条配置中启用 49 家、停用 75 家），与 `config/watchlist.yaml` 的 9 家自选重叠 8 家。首页默认显示去重后的 50 家，可切换到“仅自选”。质量筛选与行业统计使用同一去重池。OP2 权重见 `config/operating.yaml` 和 `config/industry_quality.yaml`。旧版筛选规则保留在 `config/screen.yaml`。人工复核的季报摘录位于 `config/quarterly.yaml`。历史估值使用 BaoStock 未复权数据（需安装 `baostock` 依赖），仅写入快照汇总分位，不嵌入原始日频表。静态站新增 `#screen`（质量筛选与二维散点图占位）、`#industries`（细分行业总览）、个股 `#latest`（最新季报 TTM）与 `#multiples`（历史估值分位，无有效窗口时自动隐藏）。当前已知缺口见 [KNOWN_ISSUES.md](KNOWN_ISSUES.md)。
 
 ## Phase 3 盈利与预测
 
@@ -116,7 +126,7 @@ uv run vrt screen
 
 ## 财务完整性和运行诊断
 
-先运行离线检查。审计仅覆盖启用的 40 家、七个季度报表模块，计划按指标、现金明细、利润与资产明细、其余摘要排序。默认请求预算为零。
+先运行离线检查。审计仅覆盖启用的公司、七个季度报表模块，计划按指标、现金明细、利润与资产明细、其余摘要排序。默认请求预算为零。
 
 ```sh
 uv run python -m vrt.audit
@@ -136,7 +146,7 @@ uv run python -m vrt.audit --symbol SSE:600566 --dataset cash_details --budget 1
 
 ## 纯经营价值与企业质量分析
 
-在首页或个股选择「经营价值」。OP2 随 `vrt build` 离线重算，使用快照时点可见的东方财富合并报表，输出 `operating.json` 和 `operating/<市场-代码>.json`。保留默认模型选择和原始估值快照。发布门另核对 40 家评分及行业，导出的 research.json 包含全池计算后的 op2 和行业情景。原筛选器的年度杠杆分母保留为旧算法，仅用于旧分。
+在首页或个股选择「经营价值」。OP2 随 `vrt build` 离线重算，使用快照时点可见的东方财富合并报表，输出 `operating.json` 和 `operating/<市场-代码>.json`。保留默认模型选择和原始估值快照。发布门另核对全池评分及行业，导出的 research.json 包含全池计算后的 op2 和行业情景。原筛选器的年度杠杆分母保留为旧算法，仅用于旧分。
 
 可合理估算的经营指标直接进入统一评分。审核标记、未分类明细及勾稽差异用于说明质量。标准 EBIT 为利润总额加费用化利息，Core EBIT 逐项剥离非经营和一次性损益。EBITDA 用同一期现金流补充表折摊。季度 TTM 和半年 TTM 单独标日。默认 Operating EV 扣可识别金融资产，不强制现金储备。真实缺项列出具体科目，银行与券商单列。
 

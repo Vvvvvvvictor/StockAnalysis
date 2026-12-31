@@ -1,4 +1,5 @@
 verified: '2026-12-25'
+expansion_verified: '2026-12-31'
 source: BaoStock query_stock_basic
 future: ['02273.HK 固生堂','832982 锦波生物']
 candidates:
@@ -75,7 +76,7 @@ candidates:
   - {symbol: 'SSE:601985', exchange: SSE, name: 中国核电, listed: '2015-06-10', status: listed, industry: 电力, subindustry: 核电, business_type: utility, candidate_group: 重资产公用事业特殊观察组, valuation_models: [forward_pe, fcff, ddm], risk_tags: [heavy], enabled: true}
   - {symbol: 'SZSE:003816', exchange: SZSE, name: 中国广核, listed: '2019-08-26', status: listed, industry: 电力, subindustry: 核电, business_type: utility, candidate_group: 重资产公用事业特殊观察组, valuation_models: [forward_pe, fcff, ddm], risk_tags: [heavy], enabled: false}
   - {symbol: 'SSE:600674', exchange: SSE, name: 川投能源, listed: '1993-09-24', status: listed, industry: 电力, subindustry: 水电, business_type: utility, candidate_group: 重资产公用事业特殊观察组, valuation_models: [forward_pe, fcff, ddm], risk_tags: [heavy], enabled: false}
-  - {symbol: 'SSE:600519', exchange: SSE, name: 贵州茅台, listed: '2001-08-27', status: listed, industry: 食品饮料, subindustry: 白酒, business_type: consumer, candidate_group: 食品饮料与必选消费, valuation_models: [forward_pe, fcff], risk_tags: [], enabled: false}
+  - {symbol: 'SSE:600519', exchange: SSE, name: 贵州茅台, listed: '2001-08-27', status: listed, industry: 食品饮料, subindustry: 白酒, business_type: consumer, candidate_group: 食品饮料与必选消费, valuation_models: [forward_pe, fcff], risk_tags: [], enabled: true}
   - {symbol: 'SZSE:000858', exchange: SZSE, name: 五粮液, listed: '1998-04-27', status: listed, industry: 食品饮料, subindustry: 白酒, business_type: consumer, candidate_group: 食品饮料与必选消费, valuation_models: [forward_pe, fcff], risk_tags: [], enabled: false}
   - {symbol: 'SZSE:000568', exchange: SZSE, name: 泸州老窖, listed: '1994-05-09', status: listed, industry: 食品饮料, subindustry: 白酒, business_type: consumer, candidate_group: 食品饮料与必选消费, valuation_models: [forward_pe, fcff], risk_tags: [], enabled: false}
   - {symbol: 'SSE:600809', exchange: SSE, name: 山西汾酒, listed: '1994-01-06', status: listed, industry: 食品饮料, subindustry: 白酒, business_type: consumer, candidate_group: 食品饮料与必选消费, valuation_models: [forward_pe, fcff], risk_tags: [], enabled: false}
@@ -117,3 +118,12 @@ candidates:
   - {symbol: 'SZSE:002555', exchange: SZSE, name: 三七互娱, listed: '2011-03-02', status: listed, industry: 游戏, subindustry: 游戏, business_type: game, candidate_group: 游戏研发与发行, valuation_models: [forward_pe, fcff], risk_tags: [], enabled: true}
   - {symbol: 'SZSE:002517', exchange: SZSE, name: 恺英网络, listed: '2010-12-07', status: listed, industry: 品牌与知识产权, subindustry: 游戏, business_type: consumer, candidate_group: 品牌消费与其他知识产权业务, valuation_models: [forward_pe, fcff], risk_tags: [], enabled: false}
   - {symbol: 'SZSE:002558', exchange: SZSE, name: 巨人网络, listed: '2011-03-02', status: listed, industry: 游戏, subindustry: 游戏, business_type: game, candidate_group: 游戏研发与发行, valuation_models: [forward_pe, fcff], risk_tags: [], enabled: true}
+  - {symbol: 'SZSE:300750', exchange: SZSE, name: 宁德时代, listed: '2018-06-11', status: listed, industry: 电力设备, subindustry: 动力电池, business_type: growth, candidate_group: 电力设备, valuation_models: [forward_pe, fcff], risk_tags: [manual_review], enabled: true}
+  - {symbol: 'SZSE:002415', exchange: SZSE, name: 海康威视, listed: '2010-05-28', status: listed, industry: 电子, subindustry: 智能安防, business_type: equipment, candidate_group: 电子, valuation_models: [forward_pe, fcff], risk_tags: [manual_review], enabled: true}
+  - {symbol: 'SZSE:002594', exchange: SZSE, name: 比亚迪, listed: '2011-06-30', status: listed, industry: 汽车, subindustry: 新能源汽车, business_type: growth, candidate_group: 汽车, valuation_models: [forward_pe, fcff], risk_tags: [manual_review], enabled: true}
+  - {symbol: 'SZSE:002920', exchange: SZSE, name: 德赛西威, listed: '2017-12-26', status: listed, industry: 汽车, subindustry: 汽车电子, business_type: growth, candidate_group: 汽车, valuation_models: [forward_pe, fcff], risk_tags: [manual_review], enabled: true}
+  - {symbol: 'SSE:601138', exchange: SSE, name: 工业富联, listed: '2018-06-08', status: listed, industry: 电子, subindustry: 电子制造与AI服务器, business_type: equipment, candidate_group: 电子, valuation_models: [forward_pe, fcff], risk_tags: [manual_review], enabled: true}
+  - {symbol: 'SZSE:300274', exchange: SZSE, name: 阳光电源, listed: '2011-11-02', status: listed, industry: 电力设备, subindustry: 光伏逆变器与储能, business_type: growth, candidate_group: 电力设备, valuation_models: [forward_pe, fcff], risk_tags: [manual_review], enabled: true}
+  - {symbol: 'SSE:603345', exchange: SSE, name: 安井食品, listed: '2017-02-22', status: listed, industry: 食品饮料, subindustry: 速冻食品, business_type: consumer, candidate_group: 食品饮料, valuation_models: [forward_pe, fcff], risk_tags: [manual_review], enabled: true}
+  - {symbol: 'SSE:600398', exchange: SSE, name: 海澜之家, listed: '2000-12-28', status: listed, industry: 纺织服饰, subindustry: 品牌服装, business_type: consumer, candidate_group: 纺织服饰, valuation_models: [forward_pe, fcff], risk_tags: [manual_review], enabled: true}
+  - {symbol: 'SSE:600941', exchange: SSE, name: 中国移动, listed: '2022-01-05', status: listed, industry: 通信, subindustry: 电信运营商, business_type: utility, candidate_group: 通信, valuation_models: [forward_pe, fcff], risk_tags: [manual_review], enabled: true}

@@ -98,6 +98,8 @@ NOTES = {
     "长期待摊费用摊销": "LPE_AMORTIZE",
     "折旧和摊销": "COMBINED_DA",
     "折旧及摊销": "COMBINED_DA",
+    "折旧与摊销": "COMBINED_DA",
+    "长期资产的折旧与摊销": "LONG_ASSET_DA",
     "长期股权投资减值损失": "EQUITY_IMPAIRMENT",
     "权益法核算的长期股权投资收益": "EQUITY_METHOD_INCOME",
     "利息费用": "FE_INTEREST_EXPENSE",
@@ -134,7 +136,7 @@ UNIT = re.compile(r"(?:单位[：:为]?|人民币)(?:人民币)?(百万|万|千|
 SCALE = {None: 1, "百万": 1000000, "千": 1000, "万": 10000, "亿": 100000000}
 
 
-def extract(text, period):
+def statement_items(text, period):
     section = None
     unit = None
     remaining = 0
@@ -293,6 +295,28 @@ def extract(text, period):
             )
             if section == "非经常性损益":
                 section = None
+    return items
+
+
+def extract(text, period):
+    items = statement_items(text, period)
+    # Some supplements leave both amortisation rows blank after a separate lease row.
+    # Preserve the reported subtotal and the blank-row evidence, never add share payments.
+    for item in items.copy():
+        if item["field"] != "USERIGHT_ASSET_AMORTIZE" or not item["paired"]:
+            continue
+        page = text.split("\f")[item["page"] - 1]
+        if not re.search(r"(?m)^\s*无形资产摊销[ \t—-]*\n[ \t]*长期待摊费用摊销[ \t—-]*$", page):
+            continue
+        amounts = [a for a in items if a["page"] == item["page"]
+                   and a["field"] in ("FA_IR_DEPR", "LONG_ASSET_DA")
+                   and a["paired"] and a["scale"] and a["scale"] == item["scale"]]
+        if len(amounts) == 1:
+            base = amounts[0]
+            items.append(dict(base, field="SUPPLEMENT_DA", label=base["label"],
+                              excerpt=base["excerpt"] + " / " + item["excerpt"] +
+                              " / 无形资产摊销及长期待摊费用摊销栏空白或横线",
+                              lease=item["value"]))
     return items
 
 

@@ -49,9 +49,10 @@ def core_comparison(before, site, out):
             ]
         )
         for path in sorted((site / "operating").glob("*.json")):
+            prior = before / "stocks" / path.stem / "research.json"
             snaps = [
-                json.loads((root / "stocks" / path.stem / "research.json").read_text())
-                for root in (before, site)
+                json.loads(prior.read_text()) if prior.exists() else {"valuation_models": {}, "primary": None},
+                json.loads((site / "stocks" / path.stem / "research.json").read_text()),
             ]
             for m in sorted(set().union(*(x["valuation_models"] for x in snaps))):
                 pair = [x["valuation_models"].get(m, {}) for x in snaps]
@@ -68,6 +69,8 @@ def core_comparison(before, site, out):
                     ]
                 )
             for tag, root in [("发布", before), ("修复", site)]:
+                if root == before and not prior.exists():
+                    continue
                 op = json.loads((root / "operating" / path.name).read_text())
                 if op["bank"]:
                     continue
@@ -256,7 +259,8 @@ def ledger(folder, before, site, out):
         )
         for f in sorted((site / "operating").glob("*.json")):
             cur = json.loads(f.read_text())
-            old = json.loads((before / "operating" / f.name).read_text())
+            prior = before / "operating" / f.name
+            old = json.loads(prior.read_text()) if prior.exists() else None
             symbol = cur["symbol"]
             dates = {}
             cnt = Counter()
@@ -359,6 +363,8 @@ def ledger(folder, before, site, out):
             totals.update(cnt)
             totals["events"] += len(events)
             for name, x in [("前", old), ("后", cur)]:
+                if x is None:
+                    continue
                 for key, score in x["scores"].items():
                     totals[name + key] += int(score["score"] is not None)
                 for key in (

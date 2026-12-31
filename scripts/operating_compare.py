@@ -45,7 +45,8 @@ def write(before, site, out):
     gaps = []
     for path in sorted((site / "operating").glob("*.json")):
         new = json.loads(path.read_text())
-        old = json.loads((before / "operating" / path.name).read_text())
+        previous = before / "operating" / path.name
+        old = json.loads(previous.read_text()) if previous.exists() else {"latest": {}, "total": None}
         current, prior = new["latest"], old["latest"]
         sector = "券商" if new["broker"] else "银行" if new["bank"] else "普通"
         keys = list(new["details"]) + new["missing"] if new["bank"] else METRICS

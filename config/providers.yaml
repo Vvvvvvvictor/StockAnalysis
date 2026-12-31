@@ -43,3 +43,9 @@ parallel_fetch:
     sina: *http
 fallback_providers:
   cash_details: [] # sina only for quarantined cross-checks
+# A 股总股本已含港股。仅在同日总股本相符时按两地价格拆分。
+hk_listings:
+  SZSE:300750: '03750'
+  SZSE:002594: '01211'
+  SSE:600941: '00941'
+  SSE:603345: '02648'

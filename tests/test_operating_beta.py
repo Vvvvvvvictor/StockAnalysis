@@ -124,3 +124,22 @@ def test_comparative_and_tax_evidence():
     }
     assert merge({"INCOME_TAX": 10}, doc)["DEFERRED_TAX"] == -2
     assert "DEFERRED_TAX" not in merge({"INCOME_TAX": 9}, doc)
+
+
+def test_separate_lease_supplement_and_blank_rows():
+    block = """现金流量表补充资料
+单位：千元
+使用权资产摊销         1,100     1,200
+长期资产的折旧与摊销    3,400     3,000
+无形资产摊销             -         -
+长期待摊费用摊销
+股份支付的费用摊销     1,500     1,600
+母公司财务报表附注"""
+    items = extract(block, P)
+    doc = {"document": {"items": items}}
+    data = {"USERIGHT_ASSET_AMORTIZE": 1100000}
+    assert depreciation(data, doc, DA) == 4500000
+    assert depreciation(dict(data, USERIGHT_ASSET_AMORTIZE=1200000), doc, DA) is None
+    assert depreciation(dict(data, IA_AMORTIZE=1), doc, DA) is None
+    assert not any(i["field"] == "SUPPLEMENT_DA" for i in extract(block.replace(" -         -", " 2,000     3,000"), P))
+    assert all(i["status"] == "PENDING_REVIEW" for i in items)
