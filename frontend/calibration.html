@@ -1,0 +1,29 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>行业估值校准 · VRT</title><link rel="stylesheet" href="style.css"><script defer src="sort.js"></script></head>
+<body><header><a class="brand" href="./">VRT</a>行业估值校准<small>研究版　/　未校准</small></header>
+<div class="layout calibration"><aside><a href="./">研究总览</a><h3>显示设置</h3></aside><main>
+<a href="./">← 研究总览</a><h1>行业参数与样本外检验</h1>
+<p>截至 {{fit.asof}}　东方财富估值与业绩报表 · {{fit.months}} 个月 · {{fit.companies}} 家 · {{fit.rows}} 个公司月，其中 {{fit.matched}} 条匹配当时可见的财报。历史成分按接口返回的东财板块代理，可能存在回溯修订和退市缺口，未核实申万历史进出。</p>
+<section><h2>行业参考 PE</h2>
+<p>以近五年正 PE 样本拟合 log PE，纳入年化累计 ROE 与营收同比。非金融板块按公司数向市场收缩。常态取行业特征中位数，当前值加入近三个月同比偏离。95% 区间按公司重采样，衡量公司历史中位 PE 的不确定性。拟合误差为样本内绝对相对误差中位数。</p>
+<div class="scroll"><table data-pick="行业参数"><thead><tr>{% for h in ['行业','板块代理','人工 PE','常态 PE','当前 PE','较人工差值','企业数','公司月','起始','截止','拟合误差','95% 下界','上界','ROE 系数','增长系数','增长延续系数','1 月偏离','3 月','6 月','12 月'] %}<th>{{h}}</th>{% endfor %}</tr></thead><tbody>
+{% for s,v in estimates.items() %}{% set b=policy.boards[s] %}{% set f=fit.fits.get(b) %}{% set old=policy.parameters[s][1] %}
+<tr><td>{{s}}</td><td>{{b}}</td><td>{{old}}</td><td>{{v.normal|f}}</td><td>{{v.pe|f}}</td><td>{{(v.pe-old)|f}}</td>
+{% if f %}<td>{{f.firms}}</td><td>{{f.n}}</td><td>{{f.start}}</td><td>{{f.end}}</td><td>{{f.mae|f(true)}}</td>{% for k in f.ci+f.params.huber[1:]+[f.decay] %}<td>{{k|f}}</td>{% endfor %}{% for n in ['1','3','6','12'] %}<td>{{f.trend[n]|f(true)}}</td>{% endfor %}
+{% else %}{% for i in range(14) %}<td>人工回退</td>{% endfor %}{% endif %}</tr>{% endfor %}
+</tbody></table></div></section>
+<section><h2>滚动留出验证</h2>{% set b=fit.backtest %}
+{% if b %}<p>{{b.start}} 至 {{b.end}}，{{b.n}} 条留出记录，研究公司及代码末位 0 或 5 的公司全程留出。按年滚动，估计同期合理倍数。10% 至 90% 分位区间覆盖 {{b.interval|f(true)}}。同样本比较覆盖 {{b.matched_n}} 条。历史 PE 与固定 16 倍 PE-TTM 为代理基准，未回放审批条件。</p>
+<div class="scroll"><table data-pick="误差"><thead><tr><th>方法</th><th>倍数绝对相对误差中位数</th><th>相同样本误差</th></tr></thead><tbody>
+{% for k,v in b.errors.items() %}<tr><td>{{k}}</td><td>{{v|f(true)}}</td><td>{{b.comparison[k]|f(true)}}</td></tr>{% endfor %}</tbody></table></div>
+<p>安全边际由低至高分五组。未复权价格收益，要求期初期末股数一致，不含股息，长窗口重叠。退市和缺失价格可能造成偏差。超额为相对同期同行留出样本的差额。</p>
+<div class="scroll"><table data-pick="安全边际"><thead><tr><th>月数</th><th>样本</th><th>Rank IC</th><th>组别</th><th>平均收益</th><th>行业中性超额</th><th>月度组合最大回撤</th></tr></thead><tbody>
+{% for h,r in b.returns.items() %}{% for k,v in r.groups.ret.items() %}<tr><td>{{h}}</td><td>{{r.n}}</td><td>{{r.ic|f}}</td><td>{{k}}</td><td>{{v|f(true)}}</td><td>{{r.groups.excess[k]|f(true)}}</td><td>{{r.drawdown[k]|f(true) if r.drawdown else '不适用'}}</td></tr>{% endfor %}{% endfor %}</tbody></table></div>{% endif %}</section>
+<section><h2>分业务情景 · 元 / 股</h2><div class="scroll"><table data-pick="公司"><thead><tr><th>公司</th><th>主营截止</th><th>路径</th><th>基本面</th><th>悲观</th><th>市场参考</th><th>乐观</th><th>回退原因</th></tr></thead><tbody>
+{% for symbol,x in stocks.items() %}{% set a=x.sotp %}<tr><td><a href="stocks/{{symbol|slug}}/#value">{{x.company.name}}</a></td><td>{{a.period or '未知'}}</td><td>{{a.path}}</td><td>{{a.intrinsic|f}}</td>{% for v in a['values'] %}<td>{{v|f}}</td>{% endfor %}<td>{{a.reason or '—'}}</td></tr>{% endfor %}
+</tbody></table></div></section>
+<section><h2>经营景气 · <a href="{{official.url}}">国家统计局原文</a></h2><p>{{official.title}}。累计同比，仅作交叉核对，不再叠加到倍数。收入变化不能单独识别量价，成本变化也包含产量和结构影响。</p>
+<div class="scroll"><table data-pick="工业"><thead><tr><th>工业行业</th><th>营收同比</th><th>成本同比</th><th>利润同比</th></tr></thead><tbody>{% for k,row in official['values'].items() %}<tr><td>{{k}}</td>{% for v in row %}<td>{{v|f(true)}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></section>
+<section><h2>历史分布 · 正 PE 且财务特征完整的训练样本</h2><p>10 年为窗口上限，实际起始受接口限制。比例以小数列示。<a href="calibration.json">下载拟合参数与回测</a></p>
+<div class="scroll"><table data-pick="历史分布"><thead><tr><th>板块</th><th>窗口年数</th><th>指标</th><th>公司月</th><th>P10</th><th>中位数</th><th>P90</th></tr></thead><tbody>{% for name,f in fit.fits.items() %}{% for n,metrics in f.stats.items() %}{% for k,row in metrics.items() %}<tr><td>{{name}}</td><td>{{n}}</td><td>{{k}}</td><td>{{row[0]}}</td>{% for v in row[1:] %}<td>{{v|f}}</td>{% endfor %}</tr>{% endfor %}{% endfor %}{% endfor %}</tbody></table></div></section>
+</main></div></body></html>

@@ -379,9 +379,13 @@ def dependencies(m, company, data, health, config, at, estimates):
                 ):
                     sample.append(dict(year=int(a["period"][:4]), dps=dps))
             periods["sample"] = sample
+            # The fiscal year changes before its annual report is due.
+            year = int(at[:4]) - 1
+            if at[5:10] <= "04-30" and fy.get("period") == f"{year-1}-12-31":
+                year -= 1
             need(
                 "近三年同股本且盈利覆盖的已除息 DPS",
-                [r["year"] for r in sample] == [int(at[:4]) - i for i in (1, 2, 3)],
+                [r["year"] for r in sample] == [year - i for i in range(3)],
             )
     outlook = data.get("outlook", {})
     structural = data.get("regime", {}).get("status") == "STRUCTURAL_CHANGE"

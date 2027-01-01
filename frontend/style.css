@@ -111,3 +111,7 @@ th .column-sort{background:none;border:0;color:inherit;font:inherit;padding:2px;
 .overview th:is([data-field=name],[data-field=symbol]){z-index:3}
 .overview [data-field=margin_of_safety]{color:var(--a)}
 @media(max-width:600px){.overview th,.overview td{padding:8px 5px;font-size:12px}.overview [data-field=name]{min-width:76px;width:76px;max-width:76px}.overview [data-field=symbol]{left:76px}}
+
+@media(min-width:1000px){.layout.calibration{grid-template-columns:225px minmax(0,1fr)}}
+.calibration aside label{display:block}
+.calibration td[hidden],#sotp td[hidden],th[hidden]{display:none}

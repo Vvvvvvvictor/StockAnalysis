@@ -22,7 +22,19 @@ def verify(base):
             assert response.ok, path
             return response.json()
 
+        page.goto(urljoin(base, "calibration.html"))
+        table = page.locator('table[data-pick="行业参数"]')
+        table.locator("th button").nth(4).click()
+        assert table.locator("th").nth(4).get_attribute("aria-sort") == "ascending"
+        panel = page.locator("aside details").first
+        panel.locator("summary").click()
+        box = panel.locator("input").first
+        box.uncheck()
+        assert table.locator("th").nth(1).is_hidden()
+        box.check()
+        assert table.locator("th").nth(1).is_visible()
         summary = read("operating.json")
+        parts = {}
         scores = {r["symbol"]: r["total"] for r in summary}
         cfg = configure(ROOT / "config")
         assert set(scores) == cfg["stocks"].keys() | cfg["candidates"].keys()
@@ -30,7 +42,9 @@ def verify(base):
         assert scores == {r["symbol"]: r["score"] for r in read("screen.json")}
         page.goto(base + "#screen", wait_until="domcontentloaded")
         page.wait_for_selector("#pool tr")
-        assert page.locator("#parameters tbody tr").count() == len(cfg["industry_valuation"]["parameters"])
+        assert page.locator("#parameters tbody tr").count() == len(
+            cfg["industry_valuation"]["parameters"]
+        )
         assert page.eval_on_selector_all(
             "#pool tr", "rows=>rows.map(r=>Number(r.dataset.score))"
         ) == sorted(scores.values(), reverse=True)
@@ -47,6 +61,18 @@ def verify(base):
             slug = symbol.replace(":", "-")
             root = "stocks/" + slug + "/"
             x = read(root + "research.json")
+            d = x["sotp"]
+            parts[symbol] = d
+            if d["path"] == "SOTP":
+                assert abs(sum(i["profit"] for i in d["parts"]) / d["core"] - 1) < 1e-8
+                assert (
+                    abs(
+                        (sum(i["value"] for i in d["parts"]) + d["bridge"])
+                        / d["shares"]
+                        - d["values"][1]
+                    )
+                    < 1e-6
+                )
             op = read("operating/" + slug + ".json")
             assert total == x["op2"]["total"] == op["total"]
             assert op["industry"] == x["industry_research"]["sector"]
@@ -59,6 +85,11 @@ def verify(base):
         for symbol, total in scores.items():
             root = "stocks/" + symbol.replace(":", "-") + "/"
             page.goto(urljoin(base, root), wait_until="domcontentloaded", timeout=45000)
+            d = parts[symbol]
+            assert page.locator("#sotp tbody tr").count() == len(d["parts"])
+            assert page.locator("#sotp b").text_content() == "基准 " + fmt(
+                d["values"][1]
+            )
             assert page.locator("#study-total").text_content() == fmt(total)
             assert (
                 page.eval_on_selector("#op-data", "e=>JSON.parse(e.textContent).total")

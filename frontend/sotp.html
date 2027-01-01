@@ -1,0 +1,14 @@
+{% set d=x.sotp %}{% set a=op.latest %}
+<section id="sotp"><small>分业务研究　/　未校准　/　{{d.path}}</small><h2>SOTP 估值 · 元 / 股</h2>
+<p>基本面 {{d.intrinsic|f}}　　市场环境参考　悲观 {{d['values'][0]|f}}　<b>基准 {{d['values'][1]|f}}</b>　乐观 {{d['values'][2]|f}}</p>
+<p>整公司 PE {{d.whole.pe|f}} · {{d.whole.source}}，常态 {{d.whole.normal|f}}，同行趋势 {{d.whole.trend|f}}，个体 {{d.whole.individual|f}}。<a href="../../calibration.html">查看行业参数、来源和样本外误差</a></p>
+{% if d.shortfall %}<p>悲观情景扣除其他索取权后每股剩余 {{d.shortfall|f}} 元，普通股价值按零列示。</p>{% endif %}
+{% if d.reason %}<p>回退原因 · {{d.reason}}。依次尝试 SOTP、整公司行业 PE、原 PE-TTM。</p>{% endif %}
+{% if d.parts %}<p>东财 F10 主营构成 {{d.period}}，采集于 {{d.source}}。分项收入与合并差额 {{d.gap|f(true)}}。带 * 的行业沿用公司主营作为代理。金额为元。</p>
+<div class="scroll"><table data-pick="分部估值"><thead><tr>{% for h in ['业务','行业','收入','收入占比','同比','成本','毛利','估算核心 EBIT','利润占比','常态 PE','趋势 ΔPE','个体 ΔPE','EV/EBIT','分部 EV','EV 占比','估算依据'] %}<th>{{h}}</th>{% endfor %}</tr></thead><tbody>
+{% for i in d.parts %}<tr><td>{{i.name}}</td><td>{{i.sector}}{{'' if i.mapped else '*'}}</td>{% for k in ['sales','weight','growth','cost','gross','profit','share','normal','trend','individual','ev','value','contribution'] %}<td data-raw="{{i.get(k,'')}}">{{i[k]|f(k in ['weight','growth','share','contribution'])}}</td>{% endfor %}<td>{{i.method if i.profit is not none else '不适用'}} · {{i.source}}</td></tr>{% endfor %}</tbody></table></div>
+{% if not op.bank %}<p>按主营构成推算 {{a.period}} 滚动核心 EBIT {{d.core|f}}。利润分摊假设各业务毛利转化率一致，总部费用包含在合并差额。内部抵销保留符号。分部折摊、资本开支和直接 EBIT 未核实。</p>
+<p>股权桥 {{d.bridge|f}} 仅在合计后计入一次，净金融资产 {{a.net|f}} 已扣债务 {{a.debt|f}}，再扣少数权益 {{a.minority|f}} 和优先权益 {{a.preferred|f}}。股数 {{d.shares|f}}。</p>{% endif %}
+{% else %}<p>缺可与合并收入核对的产品或业务明细。</p>{% endif %}
+<details><summary>估算边界与风险</summary><p>拟合截至 {{d.asof}}。行业 PE 以近三个月同行增速相对常态的变化修正，个体使用公司 ROE 和业务增长残差。缺增速时仅用同行变化。分部 EV/EBIT 按拟合 PE 相对人工 PE 的比率缩放，三情景沿用原行业宽度，亏损项反向取倍数。此比例未经独立 EV 倍数回测。</p>
+<p>普通企业基本面独立使用核心 NOPAT、ROIC 和再投资率的多阶段折现，增速向永续值收敛，延续系数 {{d.decay|f}}（缺历史用 0.5），沿用行业成长年限和股权风险溢价假设。金融企业使用基本面 PE。无有效分母时留空，不影响原模型。</p></details></section>

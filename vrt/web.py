@@ -17,6 +17,8 @@ from .disclosures import archive
 from .fields import FIELD_NAMES, SCREEN, field_page, gap
 from .history import monthly
 from .industry import study
+from .dynamic import research, multiple
+from scripts.dynamic_daily import sources
 from .overview import FIELDS, values
 from .screen import overview, research_pool
 from .snapshot import check, history, load, snapshot
@@ -276,6 +278,10 @@ def build(db, cfg, site: Path, current=None):
     if not cache.exists():
         cache = ROOT / "docs/industry/industry_stats.json"
     stats = json.loads(cache.read_text()) if cache.exists() else {}
+    folder = db.cache.parent / "dynamic"
+    fit = json.loads((ROOT / "docs/dynamic/fit.json").read_text())
+    nbs = max(folder.glob("nbs-*.json"), default=ROOT / "docs/dynamic/nbs.json")
+    official = json.loads(nbs.read_text())
     for symbol, x in stocks.items():
         op = operating[symbol]
         day = x["market_price"].get("period") or x["generated_at"][:10]
@@ -300,6 +306,7 @@ def build(db, cfg, site: Path, current=None):
             rate,
             stats.get("industries", {}) if stats.get("asof", "") <= day else {},
         )
+        x["sotp"] = research(x, op, policy, fit, sources(folder,symbol[-6:]))
         # The export includes same-build peers. Keep the original valuation addressable.
         h = x["valuation_history"][-1]
         if symbol in cfg["stocks"]:
@@ -335,6 +342,10 @@ def build(db, cfg, site: Path, current=None):
         for f in ["app.js", "charts.js", "columns.js", "archive.js", "style.css", "operating.js", "sort.js", "industry.js"]:
             shutil.copy(ROOT / "frontend" / f, stage / f)
 
+        (stage / "calibration.html").write_text(env.get_template("calibration.html").render(
+            fit=fit, policy=policy, official=official, stocks=stocks,
+            estimates={s:multiple(policy,s,fit["fits"],None,None) for s in policy["parameters"]}))
+        (stage / "calibration.json").write_text(dump(fit))
         (stage / "operating").mkdir()
         (stage / "screen.json").write_text(dump(candidates))
         (stage / "operating.json").write_text(dump(summaries))

@@ -172,15 +172,17 @@ def test_reference_dividends_do_not_approve_ddm(cfg):
     ]
     c = dict(symbol="SZSE:000001", type="consumer", valuation_models=["ddm"])
 
-    def run():
+    def run(at="2026-03-12"):
         return evaluate(
             c,
             data,
             {k: dict(status="FRESH") for k in data},
             cfg["valuation_models"],
-            "2026-03-12",
+            at,
         )[0]
 
+    assert run("2027-01-01")["dividend_reference"]["cases"]
+    assert not run("2027-05-01")["dividend_reference"]["cases"]
     models = run()
     assert models["dividend_reference"]["cases"] and not models["ddm"]["cases"]
     data["dividends"][0]["TOTAL_SHARES"] = 9

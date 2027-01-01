@@ -14,6 +14,28 @@
    const labels=cols.map(h=>h.textContent.trim())
    const area=t.closest('[id]') || t.closest('article') || document.body
    const key='sort:'+location.pathname+':'+(t.dataset.key || area.id+':'+labels.join('|')+':'+[...area.querySelectorAll('table')].indexOf(t))
+   const title=t.dataset.pick || (t.closest('#screen,#industries') ? labels.slice(0,2).join(' · ') : '')
+   if(title){
+     const panel=document.createElement('details'),summary=document.createElement('summary')
+     summary.textContent=title+' · 显示列'
+     panel.append(summary)
+     const sidebar=document.querySelector('aside')
+     if(sidebar)sidebar.append(panel)
+     else t.parentElement.before(panel)
+     cols.slice(1).forEach((h,j)=>{
+       const label=document.createElement('label'),box=document.createElement('input')
+       box.type='checkbox'
+       const pref=key+':hide:'+labels[j+1]
+       box.checked=localStorage.getItem(pref)!=='1'
+       function show(){
+         for(const r of t.rows)if(r.cells.length===cols.length)r.cells[j+1].hidden=!box.checked
+       }
+       box.onchange=()=>{show();localStorage.setItem(pref,box.checked?'0':'1')}
+       if(!box.checked)show()
+       label.append(box,' '+labels[j+1]+' ')
+       panel.append(label)
+     })
+   }
    let current=-1, direction=1
    function apply(i,d,save){
      if(i<0 || !cols[i])return
