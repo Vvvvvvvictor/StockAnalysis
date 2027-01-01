@@ -1,14 +1,31 @@
 {% set d=x.sotp %}{% set a=op.latest %}
-<section id="sotp"><small>分业务研究　/　未校准　/　{{d.path}}</small><h2>SOTP 估值 · 元 / 股</h2>
-<p>基本面 {{d.intrinsic|f}}　　市场环境参考　悲观 {{d['values'][0]|f}}　<b>基准 {{d['values'][1]|f}}</b>　乐观 {{d['values'][2]|f}}</p>
-<p>整公司 PE {{d.whole.pe|f}} · {{d.whole.source}}，常态 {{d.whole.normal|f}}，同行趋势 {{d.whole.trend|f}}，个体 {{d.whole.individual|f}}。<a href="../../calibration.html">查看行业参数、来源和样本外误差</a></p>
+<section id="sotp"><small>统一估值体系　/　分层锚定　/　{{d.path}}</small><h2>SOTP 估值与跨模型对照 · 元 / 股</h2>
+<p>基本面合理 {{d.intrinsic|f}}　　SOTP 独立 EV 锚点　悲观 {{d['values'][0]|f}}　<b>基准 {{d['values'][1]|f}}</b>　乐观 {{d['values'][2]|f}}{% if d.legacy_values and d.legacy_values|length>1 %}　<small>(旧比例代理对照 {{d.legacy_values[1]|f}})</small>{% endif %}</p>
+<p>隐含 PE {{d.implied_pe|f}}x　行业调整 PE 隐含 EV/EBIT {{d.implied_ev_ebit|f}}x{% if d.reverse_implied_growth!=none %}　当前市值隐含初速 {{d.reverse_implied_growth|f(true)}}{% endif %}。<a href="../../calibration.html">打开行业拟合诊断、消融与样本外检验</a></p>
+<p>独立行业拟合 PE {{d.whole.pe|f}} · {{d.whole.source}}（未收缩常态 {{d.whole.pe_unshrunk|f}}、盈利加权 {{d.whole.pe_earn_w|f}}、原全市场收缩 {{d.whole.pe_shrunk|f}}）。EV/EBIT 采用独立锚点 {{d.whole.ev|f}}x，<b>不再按 PE 比例缩放</b>。</p>
+{% if d.closure %}<p class="equation">SOTP Closure Test：{{'通过 ✓' if d.closure.passed else '待核 !'}}　EV_SOTP = {{d.closure.ev_sotp|f}}　同质检验 EV = {{d.closure.ev_homogeneous|f}} vs 整公司锚点 EV = {{d.closure.ev_whole_anchor|f}}　分部利润差额 = {{d.closure.profit_residual|f}}　资本桥仅计入一次。</p>{% endif %}
 {% if d.shortfall %}<p>悲观情景扣除其他索取权后每股剩余 {{d.shortfall|f}} 元，普通股价值按零列示。</p>{% endif %}
-{% if d.reason %}<p>回退原因 · {{d.reason}}。依次尝试 SOTP、整公司行业 PE、原 PE-TTM。</p>{% endif %}
-{% if d.parts %}<p>东财 F10 主营构成 {{d.period}}，采集于 {{d.source}}。分项收入与合并差额 {{d.gap|f(true)}}。带 * 的行业沿用公司主营作为代理。金额为元。</p>
-<div class="scroll"><table data-pick="分部估值"><thead><tr>{% for h in ['业务','行业','收入','收入占比','同比','成本','毛利','估算核心 EBIT','利润占比','常态 PE','趋势 ΔPE','个体 ΔPE','EV/EBIT','分部 EV','EV 占比','估算依据'] %}<th>{{h}}</th>{% endfor %}</tr></thead><tbody>
-{% for i in d.parts %}<tr><td>{{i.name}}</td><td>{{i.sector}}{{'' if i.mapped else '*'}}</td>{% for k in ['sales','weight','growth','cost','gross','profit','share','normal','trend','individual','ev','value','contribution'] %}<td data-raw="{{i.get(k,'')}}">{{i[k]|f(k in ['weight','growth','share','contribution'])}}</td>{% endfor %}<td>{{i.method if i.profit is not none else '不适用'}} · {{i.source}}</td></tr>{% endfor %}</tbody></table></div>
-{% if not op.bank %}<p>按主营构成推算 {{a.period}} 滚动核心 EBIT {{d.core|f}}。利润分摊假设各业务毛利转化率一致，总部费用包含在合并差额。内部抵销保留符号。分部折摊、资本开支和直接 EBIT 未核实。</p>
-<p>股权桥 {{d.bridge|f}} 仅在合计后计入一次，净金融资产 {{a.net|f}} 已扣债务 {{a.debt|f}}，再扣少数权益 {{a.minority|f}} 和优先权益 {{a.preferred|f}}。股数 {{d.shares|f}}。</p>{% endif %}
+{% if d.reason %}<p>回退原因 · {{d.reason}}。回退顺序：经校准分业务 → 原行业参数分业务 → 原行业调整 PE → 整公司基本面 → 原 PE-TTM。</p>{% endif %}
+{% if d.parts %}<p>东财 F10 主营构成 {{d.period}}，采集于 {{d.source}}。分项收入与合并差额 {{d.gap|f(true)}}。带 * 的行业沿用公司主营作为代理。</p>
+<div class="scroll"><table data-pick="分部估值"><thead><tr>{% for h in ['业务','行业','收入','收入占比','同比','成本','毛利','估算核心 EBIT','利润占比','独立常态 PE','原收缩 PE','趋势 ΔPE','EV/EBIT 锚点','分部 EV','EV 占比','估算依据'] %}<th>{{h}}</th>{% endfor %}</tr></thead><tbody>
+{% for i in d.parts %}<tr><td>{{i.name}}</td><td>{{i.sector}}{{'' if i.mapped else '*'}}</td>{% for k in ['sales','weight','growth','cost','gross','profit','share','normal','pe_shrunk','trend','ev','value','contribution'] %}<td data-raw="{{i.get(k,'')}}">{{i[k]|f(k in ['weight','growth','share','contribution'])}}</td>{% endfor %}<td>{{i.method if i.profit is not none else '不适用'}} · {{i.ev_source}}</td></tr>{% endfor %}</tbody></table></div>
+{% if not op.bank %}<p>按主营构成推算 {{a.period}} 滚动核心 EBIT {{d.core|f}}。股权桥 {{d.bridge|f}} 仅在合计后计入一次（净金融资产 {{a.net|f}} 已扣债务 {{a.debt|f}}，再扣少数权益 {{a.minority|f}} 与优先权益 {{a.preferred|f}}）。股数 {{d.shares|f}}。</p>{% endif %}
 {% else %}<p>缺可与合并收入核对的产品或业务明细。</p>{% endif %}
-<details><summary>估算边界与风险</summary><p>拟合截至 {{d.asof}}。行业 PE 以近三个月同行增速相对常态的变化修正，个体使用公司 ROE 和业务增长残差。缺增速时仅用同行变化。分部 EV/EBIT 按拟合 PE 相对人工 PE 的比率缩放，三情景沿用原行业宽度，亏损项反向取倍数。此比例未经独立 EV 倍数回测。</p>
-<p>普通企业基本面独立使用核心 NOPAT、ROIC 和再投资率的多阶段折现，增速向永续值收敛，延续系数 {{d.decay|f}}（缺历史用 0.5），沿用行业成长年限和股权风险溢价假设。金融企业使用基本面 PE。无有效分母时留空，不影响原模型。</p></details></section>
+<details><summary>估算边界与风险</summary><p>拟合截至 {{d.asof}}。原行业锚点与历史市场拟合已严格分层。独立 EV/EBIT 锚点不随历史市场 PE 比例波动，若后续补齐足够全市场历史经营价值数据，再单独校准 EV 倍数。</p>
+<p>基本面合理估值使用核心 NOPAT、ROIC 与再投资率的多阶段折现（延续系数 {{d.decay|f}}），金融企业使用基本面 PE。未通过样本外验证的趋势修正不会自动放大估值。</p></details></section>
+{% if d.comparison or (d.attribution and d.attribution.to_legacy.steps) %}<section id="sotp-analysis">
+{% if d.comparison %}<details open><summary>跨模型估值对照表（基本面 / 历史市场 / 当前环境分层）</summary>
+<div class="scroll"><table id="sotp-compare" data-pick="跨模型对照"><thead><tr><th>类别</th><th>模型</th><th>元 / 股</th><th>相对锚点偏差</th><th>差异标记</th><th>盈利期限 / 口径</th><th>状态</th></tr></thead><tbody>
+{% for r in d.comparison %}<tr><td>{{r.category}}</td><td>{{r.label}}</td><td data-raw="{{r.value if r.value!=none else ''}}">{{r.value|f}}</td><td data-raw="{{r.vs_anchor_pct if r.vs_anchor_pct!=none else ''}}">{{r.vs_anchor_pct|f(true) if r.vs_anchor_pct!=none else '—'}}</td><td class="{{'warn' if r.flag and ('50%' in r.flag or '100%' in r.flag) else ''}}">{{r.flag or '—'}}</td><td>{{r.period or ''}} · {{r.basis}}</td><td>{{r.status}}</td></tr>{% endfor %}
+</tbody></table></div></details>{% endif %}
+
+{% if d.attribution and d.attribution.to_legacy.steps %}<details open><summary>估值差异逐步归因瀑布图（原行业调整 PE → 新 SOTP 与旧比例代理对照）</summary>
+<div class="waterfall">{% set att=d.attribution.to_legacy %}{% set ns=namespace(lo=att.start,hi=att.start) %}{% for s in att.steps %}{% if s.to < ns.lo %}{% set ns.lo=s.to %}{% endif %}{% if s.to > ns.hi %}{% set ns.hi=s.to %}{% endif %}{% endfor %}{% set span=(ns.hi - ns.lo) or 1 %}
+<div><span>起点 · 原行业调整 PE</span><i><b style="left:0%;width:1%;background:var(--muted)"></b></i><strong>{{att.start|f}}</strong></div>
+{% for s in att.steps %}{% set left=((s['from'] if s['from']<s.to else s.to)-ns.lo)/span*100 %}{% set width=((s.delta|abs)/span*100) %}<div><span>{{s.step}}</span><i><b style="left:{{left|round(2)}}%;width:{{width|round(2)}}%;background:{{'var(--a)' if s.delta<=0 else 'var(--gold)'}}"></b></i><strong>{{'+' if s.delta>=0 else ''}}{{s.delta|f}}</strong></div>{% endfor %}
+<div><span>终点 · 旧比例代理 SOTP（误差 {{att.residual|f}}）</span><i><b style="left:0%;width:1%;background:var(--gold)"></b></i><strong>{{att.end|f}}</strong></div>
+</div>
+<table id="sotp-attribution"><thead><tr><th>步骤</th><th>起点 (元)</th><th>终点 (元)</th><th>差异贡献 (元)</th></tr></thead><tbody>
+{% for s in att.steps %}<tr><td>{{s.step}}</td><td data-raw="{{s['from']}}">{{s['from']|f}}</td><td data-raw="{{s.to}}">{{s.to|f}}</td><td data-raw="{{s.delta}}">{{'+' if s.delta>=0 else ''}}{{s.delta|f}}</td></tr>{% endfor %}
+</tbody></table></details>{% endif %}
+</section>{% endif %}

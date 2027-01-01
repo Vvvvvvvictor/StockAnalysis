@@ -339,8 +339,15 @@ def build(db, cfg, site: Path, current=None):
     with tempfile.TemporaryDirectory(dir=site.parent) as tmp:
         stage = Path(tmp) / "new"
         stage.mkdir()
-        for f in ["app.js", "charts.js", "columns.js", "archive.js", "style.css", "operating.js", "sort.js", "industry.js"]:
+        for f in ["app.js", "charts.js", "columns.js", "archive.js", "style.css", "operating.js", "sort.js", "industry.js", "calibration.js"]:
             shutil.copy(ROOT / "frontend" / f, stage / f)
+
+        diag_src = ROOT / "docs/dynamic/diagnostics"
+        if diag_src.exists():
+            diag_dst = stage / "diagnostics"
+            diag_dst.mkdir()
+            for jf in sorted(diag_src.glob("*.json")):
+                shutil.copy(jf, diag_dst / jf.name)
 
         (stage / "calibration.html").write_text(env.get_template("calibration.html").render(
             fit=fit, policy=policy, official=official, stocks=stocks,

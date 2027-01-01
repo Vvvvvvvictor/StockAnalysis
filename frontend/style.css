@@ -115,3 +115,8 @@ th .column-sort{background:none;border:0;color:inherit;font:inherit;padding:2px;
 @media(min-width:1000px){.layout.calibration{grid-template-columns:225px minmax(0,1fr)}}
 .calibration aside label{display:block}
 .calibration td[hidden],#sotp td[hidden],th[hidden]{display:none}
+.diag-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px}
+.diag-head>div{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.diag-head select,.diag-head button{display:inline-block;width:auto;margin:0}
+.diag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:12px;margin-bottom:14px}
+#diag-panel h3,#diag-panel h4{margin:10px 0 6px}

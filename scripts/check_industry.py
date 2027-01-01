@@ -63,7 +63,7 @@ def verify(base):
             x = read(root + "research.json")
             d = x["sotp"]
             parts[symbol] = d
-            if d["path"] == "SOTP":
+            if d["path"].startswith("SOTP"):
                 assert abs(sum(i["profit"] for i in d["parts"]) / d["core"] - 1) < 1e-8
                 assert (
                     abs(
