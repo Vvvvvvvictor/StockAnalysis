@@ -25,7 +25,7 @@
 {% for s in att.steps %}{% set left=((s['from'] if s['from']<s.to else s.to)-ns.lo)/span*100 %}{% set width=((s.delta|abs)/span*100) %}<div><span>{{s.step}}</span><i><b style="left:{{left|round(2)}}%;width:{{width|round(2)}}%;background:{{'var(--a)' if s.delta<=0 else 'var(--gold)'}}"></b></i><strong>{{'+' if s.delta>=0 else ''}}{{s.delta|f}}</strong></div>{% endfor %}
 <div><span>终点 · 旧比例代理 SOTP（误差 {{att.residual|f}}）</span><i><b style="left:0%;width:1%;background:var(--gold)"></b></i><strong>{{att.end|f}}</strong></div>
 </div>
-<table id="sotp-attribution"><thead><tr><th>步骤</th><th>起点 (元)</th><th>终点 (元)</th><th>差异贡献 (元)</th></tr></thead><tbody>
+<div class="scroll"><table id="sotp-attribution"><thead><tr><th>步骤</th><th>起点 (元)</th><th>终点 (元)</th><th>差异贡献 (元)</th></tr></thead><tbody>
 {% for s in att.steps %}<tr><td>{{s.step}}</td><td data-raw="{{s['from']}}">{{s['from']|f}}</td><td data-raw="{{s.to}}">{{s.to|f}}</td><td data-raw="{{s.delta}}">{{'+' if s.delta>=0 else ''}}{{s.delta|f}}</td></tr>{% endfor %}
-</tbody></table></details>{% endif %}
+</tbody></table></div></details>{% endif %}
 </section>{% endif %}
