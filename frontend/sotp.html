@@ -1,8 +1,8 @@
 {% set d=x.sotp %}{% set a=op.latest %}
 <section id="sotp"><small>统一估值体系　/　分层锚定　/　{{d.path}}</small><h2>SOTP 估值与跨模型对照 · 元 / 股</h2>
-<p>基本面合理 {{d.intrinsic|f}}　　SOTP 独立 EV 锚点　悲观 {{d['values'][0]|f}}　<b>基准 {{d['values'][1]|f}}</b>　乐观 {{d['values'][2]|f}}{% if d.legacy_values and d.legacy_values|length>1 %}　<small>(旧比例代理对照 {{d.legacy_values[1]|f}})</small>{% endif %}</p>
-<p>隐含 PE {{d.implied_pe|f}}x　行业调整 PE 隐含 EV/EBIT {{d.implied_ev_ebit|f}}x{% if d.reverse_implied_growth!=none %}　当前市值隐含初速 {{d.reverse_implied_growth|f(true)}}{% endif %}。<a href="../../calibration.html">打开行业拟合诊断、消融与样本外检验</a></p>
-<p>独立行业拟合 PE {{d.whole.pe|f}} · {{d.whole.source}}（未收缩常态 {{d.whole.pe_unshrunk|f}}、盈利加权 {{d.whole.pe_earn_w|f}}、原全市场收缩 {{d.whole.pe_shrunk|f}}）。EV/EBIT 采用独立锚点 {{d.whole.ev|f}}x，<b>不再按 PE 比例缩放</b>。</p>
+<p>旧版行业 DCF 对照 {{d.intrinsic|f}}　　SOTP 独立 EV 锚点　悲观 {{d['values'][0]|f}}　<b>基准 {{d['values'][1]|f}}</b>　乐观 {{d['values'][2]|f}}{% if d.legacy_values and d.legacy_values|length>1 %}　<small>(旧比例代理对照 {{d.legacy_values[1]|f}})</small>{% endif %}</p>
+<p>隐含 PE {{d.implied_pe|f}}x　行业调整 PE 隐含 EV/EBIT {{d.implied_ev_ebit|f}}x{% if d.reverse_implied_growth!=none %}　当前市值隐含初速 {{d.reverse_implied_growth|f(true)}}{% endif %}。<a href="../../calibration.html">打开行业拟合与样本外检验</a></p>
+<p>旧市场 PE 诊断（不参与基本面） {{d.whole.pe|f}} · {{d.whole.source}}（未收缩常态 {{d.whole.pe_unshrunk|f}}、盈利加权 {{d.whole.pe_earn_w|f}}、原全市场收缩 {{d.whole.pe_shrunk|f}}）。EV/EBIT 采用独立锚点 {{d.whole.ev|f}}x，<b>不再按 PE 比例缩放</b>。</p>
 {% if d.closure %}<p class="equation">SOTP Closure Test：{{'通过 ✓' if d.closure.passed else '待核 !'}}　EV_SOTP = {{d.closure.ev_sotp|f}}　同质检验 EV = {{d.closure.ev_homogeneous|f}} vs 整公司锚点 EV = {{d.closure.ev_whole_anchor|f}}　分部利润差额 = {{d.closure.profit_residual|f}}　资本桥仅计入一次。</p>{% endif %}
 {% if d.shortfall %}<p>悲观情景扣除其他索取权后每股剩余 {{d.shortfall|f}} 元，普通股价值按零列示。</p>{% endif %}
 {% if d.reason %}<p>回退原因 · {{d.reason}}。回退顺序：经校准分业务 → 原行业参数分业务 → 原行业调整 PE → 整公司基本面 → 原 PE-TTM。</p>{% endif %}

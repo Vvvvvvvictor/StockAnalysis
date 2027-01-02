@@ -35,7 +35,7 @@ BUSINESS = {
 
 def dcf(nopat, roic, wacc, terminal, growth, decay, years):
     if not all(map(number, (nopat, roic, wacc, terminal, growth, decay))) or not (
-        nopat > 0 and roic > terminal >= 0 and wacc > terminal
+        nopat > 0 and roic > 0 and -1 < terminal < min(roic, wacc)
     ):
         return None
     ev = 0.0

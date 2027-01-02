@@ -33,6 +33,10 @@ def verify(base):
         assert table.locator("th").nth(1).is_hidden()
         box.check()
         assert table.locator("th").nth(1).is_visible()
+        calibration = read("calibration.json")
+        assert table.locator("tbody tr").count() == len(calibration["sectors"])
+        table.locator("tbody button").first.click()
+        page.wait_for_selector("#fit-detail .fit-grid svg")
         summary = read("operating.json")
         parts = {}
         scores = {r["symbol"]: r["total"] for r in summary}
@@ -40,6 +44,19 @@ def verify(base):
         assert set(scores) == cfg["stocks"].keys() | cfg["candidates"].keys()
         assert len(scores) == len(summary) and None not in scores.values()
         assert scores == {r["symbol"]: r["score"] for r in read("screen.json")}
+        page.goto(base)
+        ranges = page.locator("#ranges .range-row")
+        assert ranges.count() == len(scores)
+        for metric, window in [("normal", "20"), ("pb", "1"), ("ttm", "10")]:
+            page.select_option("#basis", metric)
+            page.select_option("#horizon", window)
+            assert ranges.count() == len(scores)
+        page.select_option("#benchmark", "defensive")
+        page.select_option("#bubble", "market")
+        page.fill("#find-stock", "海尔智家")
+        assert ranges.count() == page.locator("#scatter circle").count() == 1
+        assert page.locator(".overview tbody tr:visible").count() == 1
+        page.fill("#find-stock", "")
         page.goto(base + "#screen", wait_until="domcontentloaded")
         page.wait_for_selector("#pool tr")
         assert page.locator("#parameters tbody tr").count() == len(
@@ -62,6 +79,11 @@ def verify(base):
             root = "stocks/" + slug + "/"
             x = read(root + "research.json")
             d = x["sotp"]
+            f = x["fundamental"]
+            if f["point"] and f["base"] and f["sectorFactor"]:
+                assert abs(f["base"] * f["sectorFactor"] * f["companyFactor"] - f["point"]["pe"]) < 1e-8
+            marker = page.locator(f'#ranges a[href="stocks/{slug}/"]')
+            assert x["company"]["name"] in marker.text_content()
             parts[symbol] = d
             if d["path"].startswith("SOTP"):
                 assert abs(sum(i["profit"] for i in d["parts"]) / d["core"] - 1) < 1e-8
@@ -85,9 +107,11 @@ def verify(base):
         for symbol, total in scores.items():
             root = "stocks/" + symbol.replace(":", "-") + "/"
             page.goto(urljoin(base, root), wait_until="domcontentloaded", timeout=45000)
+            assert page.locator("#ranges .range-row").count() == 1
+            assert page.locator("#entry").text_content()
             d = parts[symbol]
             assert page.locator("#sotp tbody tr").count() == len(d["parts"])
-            assert page.locator("#sotp b").text_content() == "基准 " + fmt(
+            assert page.locator("#sotp b").filter(has_text="基准 ").text_content() == "基准 " + fmt(
                 d["values"][1]
             )
             assert page.locator("#study-total").text_content() == fmt(total)

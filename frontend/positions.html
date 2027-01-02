@@ -1,0 +1,29 @@
+<section id="positions">
+<h2>{{'基本面与历史估值' if x else '全池估值位置'}}</h2>
+<p>历史分位低不等于基本面低估。仅统计当前月之前的有效正倍数。区间从浅至深为 P5–95、P10–90、P25–75，竖线为中位数。● 当前　◇ 人工　◆ 合理　▲ 防御　▼ 压力。悬停查看原值。</p>
+<div class="position-controls">
+<select aria-label="历史窗口" id="horizon">{% for w in [1,3,5,10,20] %}<option value="{{w}}" {{'selected' if w==10}}>{{w}} 年</option>{% endfor %}</select>
+<select aria-label="估值口径" id="basis"><option value="ttm">PE TTM</option><option value="normal">正常化 PE</option><option value="pb">PB</option></select>
+{% if not x %}
+<select id="sector-filter" aria-label="行业"><option value="">全部行业</option></select>
+<input type="search" id="find-stock" placeholder="公司或代码">
+<select id="benchmark" aria-label="价值基准"><option value="fair">合理价值</option><option value="defensive">防御价值</option></select>
+<select id="bubble" aria-label="气泡大小"><option value="score">经营质量</option><option value="market">市值</option></select>
+<label>偏差 ≤ % <input id="max-premium" type="number"></label><label>分位 ≤ % <input id="max-rank" type="number"></label><label>OP2 ≥ <input id="min-score" type="number"></label>
+<select id="position-order" aria-label="排序"><option value="rank">分位升序</option><option value="premium">偏差升序</option><option value="score">质量降序</option></select>
+{% endif %}
+</div>
+{% if not x %}<div id="scatter"></div>{% endif %}
+<div id="ranges"></div>
+{% if x %}{% set f=x.fundamental %}
+<p>{{f.day}} · {{f.sector}}　基础 {{f.base|f}} × 行业 {{f.sectorFactor|f}} × 企业 {{f.companyFactor|f}} = {{f.point.pe|f}} 倍。{{f.period}} 归母 {{f.reported|f}}，经常盈利 {{f.earnings|f}}。{{'结构变化，增长采用板块代理。' if f.regime=='STRUCTURAL_CHANGE'}}{{'情景采用板块年度代理。' if f.risk.proxy}}</p>
+<p>合理 / 防御 / 压力价　{{f.prices.fair|f}} / {{f.prices.defensive|f}} / {{f.prices.stress|f}}　<label>安全边际 % <input type="number" min="0" max="100" value="0" id="discount"></label>　参考价 <b id="entry"></b></p>
+<details><summary>增长、再投资与模型对照</summary>
+<p>增量 ROIC × 再投资率支持增长 {{f.support|f(true)}}。增量 ROE × 股权再投资率 {{f.equitySupport|f(true)}}。股权增长按经常盈利历史预测，结构断点使用行业代理。年报增长窗口按滚动验证相对持平预测的误差改善选择。</p>
+<p>年度情景 PE　{% for q in ["10","25","50","75","90"] %}P{{q}} {{f.risk.get("q",{}).get(q)|f}}　{% endfor %}</p><div id="company-fit"></div>
+<p>FCFF 每股 {{f.fcffPrice|f}}，企业价值 {{f.enterprise|f}}，转股权调整 {{f.bridge|f}}。隐含 EV/Core EBIT {{f.implied.core|f}}、EV/Core EBITDA {{f.implied.core_da|f}}、EV/NOPAT {{f.implied.nopat|f}}、EV/FCFF {{f.implied.fcff|f}}，均为同一估值的诊断。金融企业采用账面权益与 ROE。下方分部及原行业模型独立对照。</p>
+<a href="research.json">下载逐年输入、窗口误差、财报来源与情景</a></details>
+{% endif %}
+<small>正常化月末 PE 按历史 PE × 已披露归母 TTM / 经常盈利 TTM 估算，历史修订可能影响结果。理论价格统一转换为当前所选盈利口径。人工 PE 仅在正常化口径展示。覆盖为有效月 / 已观测月。缺分位或价值的公司仅列在区间图。</small>
+<script type="application/json" id="position-data">{{positions|tojson}}</script>
+</section>

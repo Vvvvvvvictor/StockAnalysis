@@ -255,3 +255,38 @@ def test_reverse_dcf_roundtrip():
     ev = dcf(100, 0.25, 0.09, 0.02, 0.15, 0.7, 7)
     g_inv = implied_growth_dcf(ev, 100, 0.25, 0.09, 0.02, 0.7, 7)
     assert g_inv == pytest.approx(0.15, abs=1e-4)
+
+
+def test_months_before_quote_only_and_untrimmed_tail():
+    from vrt.fundamentals import distribution
+
+    data = {"2025-01-31": 0, "2025-02-28": -1, "2025-03-31": float("inf"),
+            "2025-04-30": 7, "2025-05-30": 8, "2025-06-30": 8,
+            "2025-07-31": 20000, "2025-08-20": 1}
+    w = distribution(data, "2025-08-29", 8, ["2025-05"])["1"]
+    assert (w["rank"], w["n"], w["observed"]) == (0.5, 4, 7)
+    assert w["bottom"] == 8 and w["q"]["95"] > 10000
+    assert distribution(data, "2025-08-29", -1)["5"]["rank"] is None
+
+
+def test_log_trend_zero_crossing_and_holdout():
+    from vrt.fundamentals import slope, trend
+
+    series = {year: 1.1 ** (year-2000) for year in range(2000, 2020)}
+    assert slope(series, 20) == pytest.approx(.1)
+    assert slope({**series, 2019: -2}, 5) is None
+    assert trend(series)["gains"] == trend({**series, 2019: 500})["gains"]
+
+
+def test_equity_decomposition_and_joint_scenarios():
+    from vrt.fundamentals import value, scenarios
+
+    start = value(.02, .13, .09, .5, .02)
+    assert start["pe"] == pytest.approx(1.02*(1-.02/.13)/.07)
+    assert start["half"] == 1
+    assert value(-.01, .12, .08, .6, -.01)["pe"] > 0
+    assert not value(.02, -.1, .1, .5, .02)
+    states = {y: dict(growth=.01*y, roe=.1+.01*y) for y in range(7)}
+    risk = scenarios(start, states, .02)
+    assert risk["defensive"] <= start["pe"]
+    assert risk["states"][2][1] == value(.02, .12, .09, .5, .02)["pe"]

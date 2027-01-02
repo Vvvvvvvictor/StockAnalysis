@@ -1,118 +1,19 @@
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>行业估值校准与诊断 · VRT</title><link rel="stylesheet" href="style.css"><script defer src="sort.js"></script><script defer src="calibration.js"></script></head>
-<body><header><a class="brand" href="./">VRT</a>行业估值校准<small>研究版　/　分层锚定 · 诊断透明</small></header>
+<title>行业基本面校准 · VRT</title><link rel="stylesheet" href="style.css"><script defer src="sort.js"></script><script defer src="calibration.js"></script></head>
+<body><header><a class="brand" href="./">VRT</a>行业基本面校准 <small>{{version}} · {{asof}}</small></header>
 <div class="layout calibration"><aside><a href="./">研究总览</a><h3>显示设置</h3></aside><main>
-<a href="./">← 研究总览</a><h1>行业参数校准、诊断与样本外检验</h1>
-<p>截至 {{fit.asof}}　东方财富估值与业绩报表 · {{fit.months}} 个月 · {{fit.companies}} 家 · {{fit.rows}} 个公司月，其中 {{fit.matched}} 条匹配当时可见的财报。版本 <code>{{fit.meta.git_commit if fit.meta else 'legacy'}}</code>。历史成分按接口返回的东财板块代理（跨年板块变更 {{fit.meta.board_changes_across_years if fit.meta else '未知'}} 家，2026-06 前消失 {{fit.meta.firms_gone_before_2026_06 if fit.meta else '未知'}} 家），存在回溯分类与退市缺口。</p>
-{% if fit.meta %}<div class="kpis">
-<div><small>非金融全市场 Huber PE</small><strong>{{fit.parent.pe_at_mkt_median|f}}x</strong></div>
-<div><small>负 ROE 系数板块 (独立/收缩)</small><strong>{{fit.meta.neg_roe_coef_unshrunk}} / {{fit.meta.neg_roe_coef_shrunk}}</strong></div>
-<div><small>负增长系数板块 (独立/收缩)</small><strong>{{fit.meta.neg_growth_coef_unshrunk}} / {{fit.meta.neg_growth_coef_shrunk}}</strong></div>
-<div><small>近5年训练亏损占比</small><strong>{{(fit.funnel.train_5y.pe_neg_loss / fit.funnel.train_5y.rows)|f(true)}}</strong></div>
-</div>{% endif %}
-
-<section><h2>行业分层参数总览（点击任意行打开独立拟合诊断）</h2>
-<p>原人工参数保留为过渡锚点，未经验证的历史市场拟合不覆盖原估值体系。<b>已取消 EV/EBIT = 原 EV/EBIT × 新 PE / 原 PE 的机械缩放</b>；独立参考 PE 使用未收缩行业模型并禁用负增长系数导致的反向抬高。95% 区间为企业聚类 Bootstrap。</p>
-<div class="scroll"><table data-pick="行业参数"><thead><tr>{% for h in ['行业','板块代理','人工 PE','整体 PE(含亏)','公司等权 PE','盈利加权 PE','独立拟合 PE','全市场收缩 PE','收缩影响 ΔPE','基本面 PE','当前参考 PE','原 EV/EBIT','样本观测 EV/EBIT','EV/EBITDA','正常增速','企业数','有效公司月','样本内误差','样本外误差','聚类95%下界','上界','ROE 系数(独立)','增长系数(独立)','校准状态'] %}<th>{{h}}</th>{% endfor %}</tr></thead><tbody>
-{% for s,v in estimates.items() %}{% set b=policy.boards[s] %}{% set f=fit.fits.get(b) %}{% set old=policy.parameters[s][1] %}{% set fc=fit.fundamental.get(s,{}) if fit.fundamental else {} %}
-<tr data-diag="{{f.id if f and f.id else ''}}"><td>{{s}}</td><td>{{b}}</td><td>{{old}}</td>
-{% if f %}
-<td data-raw="{{f.pe_agg_incl_loss or ''}}">{{f.pe_agg_incl_loss|f if f.pe_agg_incl_loss else '—'}}</td>
-<td data-raw="{{f.pe_median or ''}}">{{f.pe_median|f}}</td>
-<td data-raw="{{f.pe_earn_w or ''}}">{{f.pe_earn_w|f}}</td>
-<td data-raw="{{f.pe_unshrunk or ''}}">{{f.pe_unshrunk|f}}</td>
-<td data-raw="{{f.pe_shrunk or ''}}">{{f.pe_shrunk|f}}</td>
-<td data-raw="{{f.shrink_delta_pe or ''}}">{{f.shrink_delta_pe|f}}</td>
-<td data-raw="{{fc.stable_pe_ttm or ''}}">{{fc.stable_pe_ttm|f if fc.stable_pe_ttm else '—'}}</td>
-<td data-raw="{{v.pe or ''}}">{{v.pe|f}}</td>
-<td data-raw="{{policy.parameters[s][8] or ''}}">{{policy.parameters[s][8]|f if policy.parameters[s][8] else '—'}}</td>
-<td data-raw="{{f.ev_ebit_obs or ''}}">{{f.ev_ebit_obs|f if f.ev_ebit_obs else '—'}}</td>
-<td data-raw="{{policy.parameters[s][9] or ''}}">{{policy.parameters[s][9]|f if policy.parameters[s][9] else '—'}}</td>
-<td data-raw="{{f.growth or ''}}">{{f.growth|f(true)}}</td>
-<td data-raw="{{f.firms}}">{{f.firms}}</td>
-<td data-raw="{{f.n}}">{{f.n}}</td>
-<td data-raw="{{f.mae_unshrunk or f.mae}}">{{(f.mae_unshrunk or f.mae)|f(true)}}</td>
-<td data-raw="{{f.oos_unshrunk_mdape or ''}}">{{f.oos_unshrunk_mdape|f(true) if f.oos_unshrunk_mdape else '—'}}</td>
-<td data-raw="{{(f.ci_cluster or f.ci)[0]}}">{{(f.ci_cluster or f.ci)[0]|f}}</td>
-<td data-raw="{{(f.ci_cluster or f.ci)[1]}}">{{(f.ci_cluster or f.ci)[1]|f}}</td>
-<td data-raw="{{(f.params_unshrunk or f.params).huber[1]}}">{{(f.params_unshrunk or f.params).huber[1]|f}}</td>
-<td data-raw="{{(f.params_unshrunk or f.params).huber[2]}}">{{(f.params_unshrunk or f.params).huber[2]|f}}</td>
-<td>{{'已诊断 · 未校准' if not f.ev_ebit_obs else 'EV 样本部分观测'}}</td>
-{% else %}{% for i in range(21) %}<td>人工回退</td>{% endfor %}{% endif %}</tr>{% endfor %}
-</tbody></table></div></section>
-
-<section id="diag-panel" hidden>
-<div class="diag-head"><h2 id="diag-title">行业拟合诊断</h2>
-<div><label>时间窗口 <select id="diag-window"><option value="3">近 3 年</option><option value="5" selected>近 5 年</option><option value="10">全部可用(≤9年)</option></select></label>
-<button type="button" id="diag-dl-json">下载 JSON</button>
-<button type="button" id="diag-dl-csv">下载散点 CSV</button>
-<button type="button" id="diag-close">关闭</button></div></div>
-<div class="diag-grid">
-  <div><h3>样本排除漏斗（近5年）</h3><div id="diag-funnel" class="scroll"></div></div>
-  <div><h3>参数、企业聚类 SE 与相关矩阵</h3><div id="diag-params" class="scroll"></div></div>
-</div>
-<div class="diag-grid">
-  <div><h3>历史估值走势</h3><div id="diag-ts"></div></div>
-  <div><h3>不同样本权重与窗口对比</h3><div id="diag-weights" class="scroll"></div></div>
-</div>
-<div class="diag-grid">
-  <div id="diag-pe-raw"></div><div id="diag-pe-filt"></div>
-  <div id="diag-pb"></div><div id="diag-ps"></div>
-  <div id="diag-ev"></div><div id="diag-loss"></div>
-</div>
-<div class="diag-grid">
-  <div id="diag-sc-roe"></div><div id="diag-sc-g"></div>
-  <div id="diag-sc-fit"></div><div id="diag-sc-m"></div>
-</div>
-<div class="diag-grid">
-  <div id="diag-res"></div><div id="diag-pull"></div>
-</div>
-<h3>分组拟合误差（年份 / 市值 / 盈利能力）</h3><div id="diag-groups" class="diag-grid"></div>
-<div class="diag-grid">
-  <div><h3>主要公司样本数与实际拟合权重</h3><div id="diag-firms" class="scroll"></div></div>
-  <div><h3>样本外留出误差对照</h3><div id="diag-oos" class="scroll"></div></div>
-</div>
-</section>
-
-{% if fit.funnel %}<section><h2>全局样本排除漏斗</h2>
-<div class="scroll"><table data-pick="样本漏斗"><thead><tr><th>数据集</th><th>总公司月</th><th>企业数</th><th>已匹配财报</th><th>亏损(PE&lt;0)</th><th>PE∈(100,300]</th><th>PE&gt;300</th><th>缺特征排除</th><th>最终有效</th><th>PE&gt;100占比</th><th>财报滞后中位/P90(天)</th></tr></thead><tbody>
-{% for key,fn in fit.funnel.items() %}<tr><td>{{key}}</td><td>{{fn.rows}}</td><td>{{fn.firms}}</td><td>{{fn.matched_known}}</td><td>{{fn.pe_neg_loss}}</td><td>{{fn.pe_100_to_300}}</td><td>{{fn.pe_gt_300}}</td><td>{{fn.pe_1_300_missing_features}}</td><td>{{fn.final_valid}}</td><td>{{fn.pe_100_300_share_of_valid|f(true)}}</td><td>{{fn.median_report_lag_days|f}} / {{fn.p90_report_lag_days|f}}</td></tr>{% endfor %}
-</tbody></table></div></section>{% endif %}
-
-<section><h2>滚动留出验证与消融实验 (A0–A10)</h2>{% set b=fit.backtest %}
-{% if b %}<p>{{b.start}} 至 {{b.end}}，{{b.n}} 条留出记录，共同匹配 {{b.matched_n}} 条。研究公司及代码末位 0 或 5 的公司全程留出。10%–90% 区间覆盖 {{b.interval|f(true)}}；截距稳定性(中位年变)：收缩版 {{b.stability|f}} vs 独立版 {{b.stability_unshrunk|f if b.stability_unshrunk else '—'}}。</p>
-{% if b.ablation %}<div class="scroll"><table data-pick="消融实验"><thead><tr><th>实验</th><th>方法</th><th>共同样本</th><th>MdAPE</th><th>方向偏差</th><th>大市值 MdAPE</th><th>小市值 MdAPE</th><th>大市值偏差</th><th>小市值偏差</th></tr></thead><tbody>
-{% for r in b.ablation %}<tr><td>{{r.id}}</td><td>{{r.label}}</td><td>{{r.n}}</td><td data-raw="{{r.mdape}}">{{r.mdape|f(true)}}</td><td data-raw="{{r.bias}}">{{r.bias|f(true)}}</td><td data-raw="{{r.large_mdape}}">{{r.large_mdape|f(true)}}</td><td data-raw="{{r.small_mdape}}">{{r.small_mdape|f(true)}}</td><td data-raw="{{r.large_bias}}">{{r.large_bias|f(true)}}</td><td data-raw="{{r.small_bias}}">{{r.small_bias|f(true)}}</td></tr>{% endfor %}
-</tbody></table></div>{% endif %}
-<h3>安全边际五组收益率（未复权、不含股息、长窗重叠）</h3>
-<div class="scroll"><table data-pick="安全边际"><thead><tr><th>月数</th><th>样本</th><th>Rank IC</th><th>组别</th><th>平均收益</th><th>行业中性超额</th><th>月度组合最大回撤</th></tr></thead><tbody>
-{% for h,r in b.returns.items() %}{% for k,v in r.groups.ret.items() %}<tr><td>{{h}}</td><td>{{r.n}}</td><td>{{r.ic|f}}</td><td>{{k}}</td><td>{{v|f(true)}}</td><td>{{r.groups.excess[k]|f(true)}}</td><td>{{r.drawdown[k]|f(true) if r.drawdown else '不适用'}}</td></tr>{% endfor %}{% endfor %}</tbody></table></div>{% endif %}</section>
-
-{% if fit.trend_audit %}<section><h2>行业趋势预测能力检验（因果样本外）</h2>
-<p>配对样本：营收增速 {{fit.trend_audit.n_growth_pairs}} 对，净利率 {{fit.trend_audit.n_margin_pairs}} 对。直接延续上期营收增速或叠加 3 个月同行偏离，误差均高于零增长基准；3 月与 12 月行业偏离与次年增速呈负相关（均值回归）。</p>
-<div class="scroll"><table data-pick="趋势检验"><thead><tr><th>预测方法 / 指标</th><th>数值</th></tr></thead><tbody>
-<tr><td>零增长基准 MAE (营收同比)</td><td>{{fit.trend_audit.revenue_growth_mae.zero_benchmark|f(true)}}</td></tr>
-<tr><td>行业历史常态基准 MAE</td><td>{{fit.trend_audit.revenue_growth_mae.board_normal|f(true)}}</td></tr>
-<tr><td>常态 + 0.5×3月偏离 MAE</td><td>{{fit.trend_audit.revenue_growth_mae.normal_plus_half_dev3|f(true)}}</td></tr>
-<tr><td>简单延续上期增速 MAE</td><td>{{fit.trend_audit.revenue_growth_mae.last_year_growth|f(true)}}</td></tr>
-<tr><td>3月行业偏离 vs 次年营收增速相关系数</td><td>{{fit.trend_audit.growth_corr_with_next_year.dev_3|f}}</td></tr>
-<tr><td>12月行业偏离 vs 次年营收增速相关系数</td><td>{{fit.trend_audit.growth_corr_with_next_year.dev_12|f}}</td></tr>
-<tr><td>净利率持平基准 MAE</td><td>{{fit.trend_audit.margin_mae_flat|f(true)}}</td></tr>
-</tbody></table></div></section>{% endif %}
-
-{% if fit.fundamental %}<section><h2>基本面经济约束与反向隐含增速</h2>
-<p>稳定期 PE = (1 + g)(1 − g / ROE) / (Ke − g)。反向增速为显式高成长期内维持目标倍数所需的年化增速（若达 80% 上限说明无法由合理盈利增长解释）。</p>
-<div class="scroll"><table data-pick="基本面约束"><thead><tr><th>行业</th><th>代理板块</th><th>人工 PE</th><th>Ke</th><th>永续 g</th><th>目标 ROE</th><th>稳定 TTM PE</th><th>人工PE隐含增速</th><th>独立拟合PE隐含增速</th><th>原收缩PE隐含增速</th></tr></thead><tbody>
-{% for s,r in fit.fundamental.items() %}<tr><td>{{s}}</td><td>{{r.board}}</td><td>{{r.manual_pe}}</td><td>{{r.ke|f(true)}}</td><td>{{r.g_term|f(true)}}</td><td>{{r.target_roe|f(true)}}</td><td>{{r.stable_pe_ttm|f if r.stable_pe_ttm else '—'}}</td><td>{{r.implied_g_manual|f(true) if r.implied_g_manual!=none else '—'}}</td><td>{{r.implied_g_unshrunk|f(true) if r.implied_g_unshrunk!=none else '—'}}</td><td>{{r.implied_g_shrunk|f(true) if r.implied_g_shrunk!=none else '—'}}</td></tr>{% endfor %}
-</tbody></table></div></section>{% endif %}
-
-<section><h2>分业务情景对照 · 元 / 股</h2><div class="scroll"><table data-pick="公司"><thead><tr><th>公司</th><th>主营截止</th><th>路径</th><th>基本面DCF</th><th>悲观</th><th>修正SOTP基准</th><th>乐观</th><th>旧SOTP(比例代理)</th><th>闭合检验</th><th>回退原因</th></tr></thead><tbody>
-{% for symbol,x in stocks.items() %}{% set a=x.sotp %}<tr><td><a href="stocks/{{symbol|slug}}/#value">{{x.company.name}}</a></td><td>{{a.period or '未知'}}</td><td>{{a.path}}</td><td>{{a.intrinsic|f}}</td>{% for v in a['values'] %}<td>{{v|f}}</td>{% endfor %}<td>{{a.legacy_values[1]|f if a.legacy_values and a.legacy_values|length>1 else '—'}}</td><td>{{'通过' if a.closure and a.closure.passed else ('未启用' if not a.closure else '待核')}}</td><td>{{a.reason or '—'}}</td></tr>{% endfor %}
-</tbody></table></div></section>
-
-<section><h2>经营景气 · <a href="{{official.url}}">国家统计局原文</a></h2><p>{{official.title}}。累计同比，仅作交叉核对，不重复叠加到倍数。</p>
-<div class="scroll"><table data-pick="工业"><thead><tr><th>工业行业</th><th>营收同比</th><th>成本同比</th><th>利润同比</th></tr></thead><tbody>{% for k,row in official['values'].items() %}<tr><td>{{k}}</td>{% for v in row %}<td>{{v|f(true)}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></section>
-
-<section><h2>历史分布 · 正 PE 且财务特征完整的训练样本</h2><p><a href="calibration.json">下载拟合参数、漏斗、消融与回测 (JSON)</a></p>
-<div class="scroll"><table data-pick="历史分布"><thead><tr><th>板块</th><th>窗口年数</th><th>指标</th><th>公司月</th><th>P10</th><th>中位数</th><th>P90</th></tr></thead><tbody>{% for name,f in fit.fits.items() %}{% for n,metrics in f.stats.items() %}{% for k,row in metrics.items() %}<tr><td>{{name}}</td><td>{{n}}</td><td>{{k}}</td><td>{{row[0]}}</td>{% for v in row[1:] %}<td>{{v|f}}</td>{% endfor %}</tr>{% endfor %}{% endfor %}{% endfor %}</tbody></table></div></section>
+<h1>行业基本面与市场位置</h1>
+<p>{{annual}} 个公司年 · {{months}} 个月末 · {{boards|length}} 个东财板块 · {{sectors|length}} 个研究行业。点击行业查看样本、拟合和压力情景。<a href="calibration.json">下载参数与来源哈希</a></p>
+<p>人工 PE 仅作对照。<a href="https://github.com/Vvvvvvvictor/StockAnalysis/blob/main/docs/dynamic/outcomes.json">含分红代理回测与风险对照</a>。A 股低谷取等股本样本月收益中位数组成的指数回撤超过 20% 且市场 PE 低于扩展中位数的连续区间最低点。美股仅有年度截面，不能识别月末低谷。低谷不代表价格下限。</p>
+<section class="scroll"><table data-pick="行业参数"><thead><tr>
+{% for h in ['行业','人工 PE','基础 PE','行业修正','基本面 PE','差额','防御','压力','A 股低谷','美股低谷','美国年度 P10','基础 ROE','当前 ROE','池内 ROIC','历史增长','当前增长','永续','λ / 年','半衰期 · 年','Ke','WACC 假设','现金转化','Beta','公司数','公司年','月覆盖','情景 P10','情景 P90','池内隐含 EV/Core EBIT','池内隐含 EV/Core EBITDA','人工 ROE','人工 Ke','人工增长'] %}<th>{{h}}</th>{% endfor %}</tr></thead>
+<tbody>{% for name,s in sectors.items() %}{% set b=boards[s.board] %}{% set p=s.point %}{% set m=s.assumptions %}
+<tr data-sector="{{name}}"><td><button type="button">{{name}}</button>{% if s.proxy %}<small>盈利组代理</small>{% endif %}</td>
+{% for v in [s.manual,s.base.pe,s.correction,p.pe,p.pe-s.manual if p else none,s.defensive,s.stress,b.windows['10'].bottom,none,s.usQ['10'],b.roe,p.roe,s.roic,b.normal,p.g,p.terminal,p.decay,p.half,p.ke,s.wacc,b.cash,s.beta,b.firms,b.n,b.windows['10'].n/120,s.q['10'],s.q['90'],s.core,s.core_da,m[11],m[4],m[6]] %}<td data-raw="{{v if v is defined and v!=none else ''}}">{{v|f(loop.index in [11,12,13,14,15,16,19,20,21,25,30,31,32])}}</td>{% endfor %}</tr>
+{% endfor %}</tbody></table></section>
+<section id="fit-detail" hidden></section>
+<details><summary>模型、数据口径与限制</summary>
+<p>收入同比以年为单位。按每年 7 月初可见的前两年数据预测目标年度同比，选择验证年误差中位数最小的模型，最后一年单列。少于三轮验证时取历史中位数。历史板块可能回溯重分类。ROIC 取研究池年报，现金转化取每股经营现金流 / 正 EPS，金融业不适用。</p>
+<p>股权现金流按盈利 × (1 − g / ROE) 折现。宏观增长上界 2.5%，受行业长期假设、回报及成本约束。Ke 取国债收益率加 Beta × 假设风险溢价。金融采用配置 Beta。盈利组代理用于行业最新 ROE 非正。情景区间按完整年度增长和 ROE 配对重估，固定折现率。防御情景取合理值与情景 P25 较低者。压力情景盈利下降 25%，零扩张，折现率加 3 个百分点。压力情景独立计算，可能高于防御值。</p>
+<p>美国行业采用 <a href="https://pages.stern.nyu.edu/adamodar/pc/archives/data.html">NYU Damodaran</a> 年度盈利企业 Trailing PE，仅作宽行业对照。国家统计局 <a href="{{official.url}}">{{official.title}}</a> 未作为回归特征。</p></details>
 </main></div></body></html>

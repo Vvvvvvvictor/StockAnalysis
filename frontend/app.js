@@ -22,7 +22,7 @@ function filter(){
   const rank=a=>key&&Number.isFinite(parseFloat(a.dataset[key]))?Number(a.dataset[key]):-Infinity
   const items=[...box.children]
   items.forEach((a,i)=>{a.dataset.order??=i;let d=a.dataset
-   a.hidden=($('#strict').checked&&d.rank!=='1')||($('#scope').value==='watch'&&d.watch!=='1')||!(d.symbol+d.name).toLowerCase().includes($('#search').value.trim().toLowerCase())||!d.symbol.startsWith($('#market').value)||!!$('#industry').value&&$('#industry').value!==d.industry})
+   a.hidden=d.positionExcluded==='1'||($('#strict').checked&&d.rank!=='1')||($('#scope').value==='watch'&&d.watch!=='1')||!(d.symbol+d.name).toLowerCase().includes($('#search').value.trim().toLowerCase())||!d.symbol.startsWith($('#market').value)||!!$('#industry').value&&$('#industry').value!==d.industry})
   if(box.tagName!=='TBODY')box.append(...items.sort((a,b)=>rank(b)-rank(a)||a.dataset.order-b.dataset.order))
  }
  const count=all('.stock:not([hidden])').length+' 家'

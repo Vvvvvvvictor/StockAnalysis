@@ -1,275 +1,76 @@
 (() => {
-  const el = id => document.getElementById(id)
-  const panel = el('diag-panel')
-  if (!panel) return
-  const fmt = (v, pct = false) => {
-    if (v == null || Number.isNaN(v)) return '—'
-    return pct ? (v * 100).toFixed(2) + '%' : Number(v).toFixed(2)
-  }
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
-  let currentData = null
-  let tip = el('chart-tip')
-  if (!tip) {
-    tip = document.createElement('div')
-    tip.id = 'chart-tip'
-    tip.hidden = true
-    document.body.append(tip)
-  }
-  const showTip = (e, text) => {
-    tip.textContent = text
-    tip.hidden = false
-    const x = Math.min(window.innerWidth - 320, e.clientX + 12)
-    const y = Math.min(window.innerHeight - 120, e.clientY + 12)
-    tip.style.left = Math.max(8, x) + 'px'
-    tip.style.top = Math.max(8, y) + 'px'
-  }
-  const hideTip = () => { tip.hidden = true }
-
-  function svgHistCdf(box, dist, title, xLabel) {
-    if (!dist || !dist.counts || !dist.counts.length) {
-      box.innerHTML = `<small>${esc(title)}：样本不足</small>`
-      return
-    }
-    const W = 480, H = 200, pl = 42, pr = 40, pt = 22, pb = 30
-    const cw = W - pl - pr, ch = H - pt - pb
-    const maxC = Math.max(...dist.counts, 1)
-    const n = dist.counts.length
-    const bw = cw / n
-    let bars = '', pts = ''
-    for (let i = 0; i < n; i++) {
-      const c = dist.counts[i], cdf = dist.cdf[i]
-      const bh = (c / maxC) * ch
-      const bx = pl + i * bw
-      const by = pt + ch - bh
-      const lo = dist.edges[i].toFixed(1), hi = dist.edges[i + 1].toFixed(1)
-      const label = `${title}\n区间: [${lo}, ${hi})\n样本数: ${c}\n累积分布: ${(cdf*100).toFixed(1)}%`
-      bars += `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${Math.max(1, bw - 1).toFixed(1)}" height="${bh.toFixed(1)}" fill="var(--a)" opacity="0.72" data-t="${esc(label)}"/>`
-      pts += `${(bx + bw / 2).toFixed(1)},${(pt + ch - cdf * ch).toFixed(1)} `
-    }
-    const ticks = [0, Math.floor(n/2), n].map(i => {
-      const tx = pl + (i / n) * cw
-      return `<text x="${tx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${dist.edges[i].toFixed(1)}</text>`
-    }).join('')
-    box.innerHTML = `<svg class="series" viewBox="0 0 ${W} ${H}">
-      <text x="${pl}" y="13">${esc(title)} (n=${dist.n})</text>
-      <text x="${W - pr}" y="13" text-anchor="end">CDF %</text>
-      <line x1="${pl}" y1="${pt+ch}" x2="${W-pr}" y2="${pt+ch}" stroke="var(--edge)"/>
-      ${bars}
-      <polyline points="${pts}" fill="none" stroke="var(--gold)" stroke-width="1.8"/>
-      <text x="4" y="${pt+8}">${maxC}</text><text x="4" y="${pt+ch}">0</text>
-      <text x="${W-4}" y="${pt+8}" text-anchor="end">100%</text>
-      ${ticks}
-      <text x="${pl + cw/2}" y="${H-1}" text-anchor="middle" style="font-size:10px">${esc(xLabel)}</text>
-    </svg>`
-    box.querySelectorAll('[data-t]').forEach(node => {
-      node.onmouseenter = e => showTip(e, node.dataset.t)
-      node.onmousemove = e => showTip(e, node.dataset.t)
-      node.onmouseleave = hideTip
-    })
-  }
-
-  function svgTimeSeries(box, ts, yrs) {
-    if (!ts || !ts.length) { box.innerHTML = '<small>无时间序列</small>'; return }
-    const slice = yrs === '10' ? ts : ts.slice(-12 * Number(yrs))
-    const vals = slice.flatMap(r => [r.med, r.mw, r.agg_l].filter(v => v != null && v > 0))
-    if (!vals.length) { box.innerHTML = '<small>无有效倍数</small>'; return }
-    const maxV = Math.min(Math.max(...vals), 200)
-    const minV = 0
-    const W = 540, H = 220, pl = 42, pr = 16, pt = 22, pb = 28
-    const cw = W - pl - pr, ch = H - pt - pb
-    const xy = (i, v) => `${(pl + i / Math.max(slice.length - 1, 1) * cw).toFixed(1)},${(pt + ch - Math.min(v, maxV) / (maxV - minV || 1) * ch).toFixed(1)}`
-    const line = (key, color) => {
-      let d = ''
-      slice.forEach((r, i) => {
-        if (r[key] != null && r[key] > 0) d += (d ? 'L' : 'M') + xy(i, r[key])
-      })
-      return d ? `<path d="${d}" fill="none" stroke="${color}" stroke-width="1.8"/>` : ''
-    }
-    const dots = slice.map((r, i) => {
-      if (r.med == null) return ''
-      const [cx, cy] = xy(i, r.med).split(',')
-      const label = `${r.d}\n有效样本: ${r.n}/${r.n_all}\n中位PE: ${fmt(r.med)}\n市值加权中位PE: ${fmt(r.mw)}\n整体PE(含亏): ${fmt(r.agg_l)}\n营收增速中位: ${fmt(r.g, true)}`
-      return `<circle cx="${cx}" cy="${cy}" r="3" fill="var(--a)" opacity="0.2" data-t="${esc(label)}"/>`
-    }).join('')
-    box.innerHTML = `<svg class="series" viewBox="0 0 ${W} ${H}">
-      <text x="${pl}" y="13">历史 PE 走势 · 青=中位 / 金=市值加权 / 灰=整体(含亏)</text>
-      <line x1="${pl}" y1="${pt+ch}" x2="${W-pr}" y2="${pt+ch}" stroke="var(--edge)"/>
-      <text x="4" y="${pt+8}">${maxV.toFixed(0)}x</text><text x="4" y="${pt+ch}">0x</text>
-      ${line('agg_l', '#97abc1')}${line('mw', 'var(--gold)')}${line('med', 'var(--a)')}
-      ${dots}
-      <text x="${pl}" y="${H-8}">${slice[0].d}</text>
-      <text x="${W-pr}" y="${H-8}" text-anchor="end">${slice[slice.length-1].d}</text>
-    </svg>`
-    box.querySelectorAll('[data-t]').forEach(node => {
-      node.onmouseenter = e => showTip(e, node.dataset.t)
-      node.onmousemove = e => showTip(e, node.dataset.t)
-      node.onmouseleave = hideTip
-    })
-  }
-
-  function svgScatter(box, pts, xKey, yKey, title, xLbl, yLbl, diagLine = false) {
-    const valid = (pts || []).filter(p => p[xKey] != null && p[yKey] != null)
-    if (valid.length < 5) { box.innerHTML = `<small>${esc(title)}：样本不足</small>`; return }
-    const xs = valid.map(p => p[xKey]), ys = valid.map(p => p[yKey])
-    let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys)
-    if (diagLine) { x0 = y0 = Math.min(x0, y0); x1 = y1 = Math.max(x1, y1) }
-    const W = 380, H = 200, pl = 42, pr = 14, pt = 22, pb = 28
-    const cw = W - pl - pr, ch = H - pt - pb
-    const sx = v => pl + (v - x0) / (x1 - x0 || 1) * cw
-    const sy = v => pt + ch - (v - y0) / (y1 - y0 || 1) * ch
-    const circles = valid.map(p => {
-      const label = `代码: ${p.c} (${p.d})\nPE: ${p.pe}x  ROE: ${fmt(p.roe, true)}\n增速: ${fmt(p.g, true)}  市值: ${p.mc ?? '—'}亿\n拟合logPE: ${p.fit}  残差: ${p.res}`
-      return `<circle cx="${sx(p[xKey]).toFixed(1)}" cy="${sy(p[yKey]).toFixed(1)}" r="2.6" fill="var(--a)" opacity="0.58" data-t="${esc(label)}"/>`
-    }).join('')
-    const refLine = diagLine ? `<line x1="${sx(x0)}" y1="${sy(y0)}" x2="${sx(x1)}" y2="${sy(y1)}" stroke="var(--gold)" stroke-dasharray="4 3"/>` : ''
-    box.innerHTML = `<svg class="series" viewBox="0 0 ${W} ${H}">
-      <text x="${pl}" y="13">${esc(title)} (抽样 ${valid.length})</text>
-      <line x1="${pl}" y1="${pt+ch}" x2="${W-pr}" y2="${pt+ch}" stroke="var(--edge)"/>
-      <line x1="${pl}" y1="${pt}" x2="${pl}" y2="${pt+ch}" stroke="var(--edge)"/>
-      ${refLine}${circles}
-      <text x="${pl}" y="${H-8}">${x0.toFixed(2)}</text>
-      <text x="${W-pr}" y="${H-8}" text-anchor="end">${x1.toFixed(2)}</text>
-      <text x="3" y="${pt+8}">${y1.toFixed(1)}</text><text x="3" y="${pt+ch}">${y0.toFixed(1)}</text>
-      <text x="${pl+cw/2}" y="${H-1}" text-anchor="middle" style="font-size:10px">${esc(xLbl)} vs ${esc(yLbl)}</text>
-    </svg>`
-    box.querySelectorAll('[data-t]').forEach(node => {
-      node.onmouseenter = e => showTip(e, node.dataset.t)
-      node.onmousemove = e => showTip(e, node.dataset.t)
-      node.onmouseleave = hideTip
-    })
-  }
-
-  function svgLoss(box, trace) {
-    if (!trace || !trace.length) { box.innerHTML = '<small>无迭代曲线</small>'; return }
-    const W = 380, H = 160, pl = 48, pr = 14, pt = 22, pb = 24
-    const cw = W - pl - pr, ch = H - pt - pb
-    const mn = Math.min(...trace), mx = Math.max(...trace)
-    const pts = trace.map((v, i) => `${(pl + i / Math.max(trace.length - 1, 1) * cw).toFixed(1)},${(pt + ch - (v - mn) / (mx - mn || 1) * ch).toFixed(1)}`).join(' ')
-    box.innerHTML = `<svg class="series" viewBox="0 0 ${W} ${H}">
-      <text x="${pl}" y="13">Huber IRLS 损失函数收敛曲线 (${trace.length} 步)</text>
-      <line x1="${pl}" y1="${pt+ch}" x2="${W-pr}" y2="${pt+ch}" stroke="var(--edge)"/>
-      <polyline points="${pts}" fill="none" stroke="var(--a)" stroke-width="2"/>
-      <text x="4" y="${pt+8}">${mx.toFixed(0)}</text><text x="4" y="${pt+ch}">${mn.toFixed(0)}</text>
-      <text x="${pl}" y="${H-6}">1</text><text x="${W-pr}" y="${H-6}" text-anchor="end">${trace.length}</text>
-    </svg>`
-  }
-
-  function renderWeightTable(d, winKey) {
-    const w = d.windows[winKey]
-    if (!w) return '<p>该窗口样本不足</p>'
-    const rows = [
-      ['公司月等权 Huber', w.equal_month],
-      ['每家企业等权 Huber', w.firm_equal],
-      ['每月等权 Huber', w.month_equal],
-      ['市值加权 Huber', w.mcap_weighted],
-      ['正盈利加权 Huber', w.earn_weighted],
-      ['营收加权 Huber', w.rev_weighted],
-      ['公司 PE 中位数', w.pe_median],
-      ['公司 PE 几何平均', w.pe_geom],
-      ['公司 PE 算术平均', w.pe_mean],
-      ['行业整体 PE (含亏损)', w.agg_incl_loss],
-      ['行业整体 PE (仅正盈利)', w.agg_pos_only],
-    ]
-    return `<p>窗口 ${winKey === '10' ? '全部可用(最长9年)' : winKey + '年'}：${w.firms} 家企业 · ${w.rows} 个有效公司月</p>
-      <table><thead><tr><th>权重 / 统计口径</th><th>PE 倍数</th></tr></thead><tbody>
-      ${rows.map(([k, v]) => `<tr><td>${k}</td><td>${fmt(v)}</td></tr>`).join('')}</tbody></table>`
-  }
-
-  function renderGroupTable(groups) {
-    const block = (title, rows) => rows && rows.length
-      ? `<div><h4>${title}</h4><table><thead><tr><th>分组</th><th>样本</th><th>绝对误差中位</th><th>方向偏差中位</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r.g)}</td><td>${r.n}</td><td>${fmt(r.mdape, true)}</td><td>${fmt(r.bias, true)}</td></tr>`).join('')}</tbody></table></div>`
-      : ''
-    return block('按年份', groups.year) + block('按市值', groups.size) + block('按 ROE', groups.roe)
-  }
-
-  function downloadBlob(content, name, type) {
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([content], { type }))
-    a.download = name
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
-
-  function renderPanel(d) {
-    currentData = d
-    panel.hidden = false
-    el('diag-title').textContent = `${d.board}（${d.group}）拟合诊断 · 截至 ${d.asof}`
-    const f = d.funnel
-    el('diag-funnel').innerHTML = `<table><thead><tr><th>筛选步骤 / 指标</th><th>数量 / 占比</th></tr></thead><tbody>
-      <tr><td>近5年总公司月 / 企业数</td><td>${f.rows} / ${f.firms}</td></tr>
-      <tr><td>已匹配可见财报</td><td>${f.matched_known}（未匹配 ${f.unmatched_known}）</td></tr>
-      <tr><td>亏损排除 (PE &lt; 0)</td><td>${f.pe_neg_loss} (${fmt(f.pe_neg_loss / Math.max(f.rows, 1), true)})</td></tr>
-      <tr><td>极端高 PE 排除 (PE &gt; 300)</td><td>${f.pe_gt_300}</td></tr>
-      <tr><td>PE ∈ (100, 300] 高估样本</td><td>${f.pe_100_to_300} (占有效 ${fmt(f.pe_100_300_share_of_valid, true)})</td></tr>
-      <tr><td>有效训练样本 / 企业数</td><td>${f.final_valid} / ${f.final_firms}</td></tr>
-      <tr><td>财报滞后中位 / P90 (天)</td><td>${fmt(f.median_report_lag_days)} / ${fmt(f.p90_report_lag_days)}</td></tr>
-    </tbody></table>`
-
-    const names = ['截距 α', 'β_ROE', 'β_Growth']
-    el('diag-params').innerHTML = `<table><thead><tr><th>参数</th><th>独立拟合</th><th>收缩后</th><th>市场父级</th><th>企业聚类 SE</th></tr></thead><tbody>
-      ${names.map((n, i) => `<tr><td>${n}</td><td>${d.beta_raw[i].toFixed(4)}</td><td>${d.beta_shrunk[i].toFixed(4)}</td><td>${d.beta_parent[i].toFixed(4)}</td><td>${d.se_firm_cluster[i].toFixed(4)}</td></tr>`).join('')}
-    </tbody></table>
-    <p>企业聚类 Bootstrap 95% PE 区间：[${fmt(d.pe_ci95_cluster[0])}, ${fmt(d.pe_ci95_cluster[1])}]</p>
-    <table><thead><tr><th>参数相关矩阵</th>${names.map(n => `<th>${n}</th>`).join('')}</tr></thead><tbody>
-      ${names.map((n, i) => `<tr><td>${n}</td>${d.param_corr[i].map(v => `<td>${v.toFixed(3)}</td>`).join('')}</tr>`).join('')}
-    </tbody></table>`
-
-    const winSel = el('diag-window')
-    const redraw = () => {
-      const yrs = winSel.value
-      svgTimeSeries(el('diag-ts'), d.timeseries, yrs)
-      el('diag-weights').innerHTML = renderWeightTable(d, yrs)
-    }
-    winSel.onchange = redraw
-    redraw()
-
-    svgHistCdf(el('diag-pe-raw'), d.hist.pe_raw, '原始 PE（含亏损与截断尾部）', 'PE (x)')
-    svgHistCdf(el('diag-pe-filt'), d.hist.pe_filtered, '筛选后 PE (1–300x)', 'PE (x)')
-    svgHistCdf(el('diag-pb'), d.hist.pb, 'PB 分布', 'PB (x)')
-    svgHistCdf(el('diag-ps'), d.hist.ps, 'PS 分布', 'PS (x)')
-    svgHistCdf(el('diag-res'), d.hist.residual, '对数残差 Residual', 'log(PE)-fit')
-    svgHistCdf(el('diag-pull'), d.hist.pull, '稳健 Pull (Residual / MAD_σ)', 'Pull')
-    const evBox = el('diag-ev')
-    if (d.hist.ev_ebit) svgHistCdf(evBox, d.hist.ev_ebit, '观测 EV/Core EBIT（独立）', 'EV/EBIT')
-    else evBox.innerHTML = '<small>观测 EV/Core EBIT：样本不足</small>'
-
-    svgScatter(el('diag-sc-roe'), d.scatter, 'roe', 'lpe', 'log(PE) vs ROE（分母效应诊断）', 'ROE', 'log(PE)')
-    svgScatter(el('diag-sc-g'), d.scatter, 'g', 'lpe', 'log(PE) vs 营收同比', 'Growth', 'log(PE)')
-    svgScatter(el('diag-sc-fit'), d.scatter, 'fit', 'lpe', '实际 log(PE) vs 拟合值', 'Fitted', 'Actual', true)
-    svgScatter(el('diag-sc-m'), d.scatter, 'm', 'lpe', 'log(PE) vs 净利率', 'Margin', 'log(PE)')
-    svgLoss(el('diag-loss'), d.loss_trace)
-
-    el('diag-groups').innerHTML = renderGroupTable(d.group_errors)
-    el('diag-firms').innerHTML = `<table><thead><tr><th>代码(非池脱敏)</th><th>样本月</th><th>有效权重占比</th><th>中位PE</th><th>中位ROE</th><th>中位市值(亿)</th><th>平均Huber权</th><th>中位残差</th></tr></thead><tbody>
-      ${(d.firms || []).map(r => `<tr><td>${esc(r.c)}</td><td>${r.rows}</td><td>${fmt(r.share, true)}</td><td>${fmt(r.med_pe)}</td><td>${fmt(r.med_roe, true)}</td><td>${fmt(r.mcap_yi)}</td><td>${r.mean_w.toFixed(3)}</td><td>${r.med_res.toFixed(3)}</td></tr>`).join('')}
-    </tbody></table>`
-    const oosRows = Object.entries(d.oos || {})
-    el('diag-oos').innerHTML = oosRows.length
-      ? `<table><thead><tr><th>留出模型</th><th>样本</th><th>MdAPE</th><th>方向偏差</th></tr></thead><tbody>${oosRows.map(([k, v]) => `<tr><td>${k}</td><td>${v.n}</td><td>${fmt(v.mdape, true)}</td><td>${fmt(v.bias, true)}</td></tr>`).join('')}</tbody></table>`
-      : '<p>该板块留出样本不足</p>'
-
-    panel.scrollIntoView({ behavior: 'smooth', block: 'start' })
-  }
-
-  el('diag-close').onclick = () => { panel.hidden = true }
-  el('diag-dl-json').onclick = () => {
-    if (currentData) downloadBlob(JSON.stringify(currentData, null, 2), `${currentData.id}-${currentData.board}.json`, 'application/json')
-  }
-  el('diag-dl-csv').onclick = () => {
-    if (!currentData || !currentData.scatter) return
-    const keys = ['c', 'd', 'pe', 'lpe', 'fit', 'res', 'roe', 'g', 'm', 'cash', 'mc']
-    const csv = [keys.join(','), ...currentData.scatter.map(r => keys.map(k => r[k] ?? '').join(','))].join('\n')
-    downloadBlob(csv, `${currentData.id}-scatter.csv`, 'text/csv')
-  }
-
-  document.querySelectorAll('table[data-pick="行业参数"] tbody tr[data-diag]').forEach(tr => {
-    tr.style.cursor = 'pointer'
-    tr.onclick = async () => {
-      const id = tr.dataset.diag
-      if (!id) return
-      const resp = await fetch(`diagnostics/${id}.json`)
-      if (!resp.ok) { alert('诊断数据暂不可用'); return }
-      renderPanel(await resp.json())
-    }
-  })
+ const by=id=>document.getElementById(id), ok=Number.isFinite
+ const fmt=(x,n=2)=>ok(x)?x.toFixed(n):'—', pct=x=>ok(x)?fmt(x*100)+'%':'—'
+ const escape=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+ function line(label,series){
+   const points=Object.entries(series).filter(([,v])=>ok(v))
+   if(!points.length)return ''
+   const a=points.map(([,v])=>v),lo=Math.min(...a),hi=Math.max(...a)
+   const xy=a.map((v,i)=>[10+480*i/Math.max(1,a.length-1),90-80*(v-lo)/(hi-lo||1)])
+   return '<div><strong>'+label+'</strong><svg viewBox="0 0 500 100"><polyline stroke="#11857c" fill="none" stroke-width="2" points="'+xy.join(' ')+'"/>'+xy.map(([x,y],i)=>'<circle cx="'+x+'" cy="'+y+'" r="3" fill="#245476"><title>'+escape(points[i].join(' · '))+'</title></circle>').join('')+'</svg><small>'+points[0][0]+' — '+points.at(-1)[0]+'　范围 '+fmt(lo)+' 至 '+fmt(hi)+'</small></div>'
+ }
+ function fits(data){
+   return Object.entries({TOTAL_OPERATE_INCOME:'营收',PARENT_NETPROFIT:'归母',MGJYXJJE:'每股经营现金流',earnings:'经常盈利',core:'Core EBIT',core_da:'Core EBITDA',nopat:'NOPAT',NETCASH_OPERATE:'经营现金流',fcf:'自由现金流',fcff:'FCFF'}).map(([k,name])=>{
+     const t=data[k]
+     if(!t)return ''
+     return line(name+' · '+pct(t.growth)+' · '+t.model,t.series)+line(name+' · 拟合 / 持平基准',t.fitted)+line(name+' · 残差',t.residuals)
+   }).join('')
+ }
+ if(by('fit-detail')){
+   let request
+   document.querySelectorAll('[data-sector]').forEach(row=>row.onclick=async()=>{
+     const el=by('fit-detail')
+     el.hidden=false
+     el.textContent='读取行业参数…'
+     el.scrollIntoView({block:'start'})
+     try{
+       request??=fetch('calibration.json').then(r=>r.json())
+       const data=await request,name=row.dataset.sector,s=data.sectors[name],b=data.boards[s.board],w=b.windows['10']
+       el.innerHTML='<h2>'+escape(name)+' · '+escape(s.board)+'</h2><p>增长、ROE、Ke 顺序贡献（倍） '+s.contributions.map(v=>fmt(v)).join(' / ')+'。现金转化单列，不重复加成。模型 '+b.model+'，板块 Beta '+fmt(b.beta)+'，采用 '+fmt(s.beta)+'。</p>'+
+       '<p>企业年度 ROE 中位数的公司重抽样 95% 区间 '+b.roeCI.map(pct).join(' — ')+'。Ke −1 / 0 / +1 个百分点对应 PE '+s.sensitivity.map(x=>fmt(x)).join(' / ')+'</p><div class="fit-grid">'+fits(b.trends)+line('增长收敛 · 年',s.point.path||[])+line('年度 ROE',Object.fromEntries(Object.entries(b.history).map(([y,r])=>[y,r.roe])))+line('A 股月末 PE',b.pe)+line(escape(s.us)+' · 年度档案',s.usSeries)+'</div>'+
+       '<p>低谷月份 '+Object.entries(w.lows).map(([d,v])=>d+' '+fmt(v)).join(' · ')+'。低于 P20 最长 '+w.duration+' 个月。</p>'+
+       '<details><summary>历史分位、年度样本、拟合系数与留出绝对误差</summary><pre>'+escape(JSON.stringify({windows:b.windows,groups:b.groups,parameters:b.coef,validation:b.errors,states:s.states,annualUS:s.usSeries,annualCN:b.history},null,2))+'</pre></details>'
+     }catch{el.textContent='行业数据加载失败，请检查 calibration.json';request=null}
+   })
+   return
+ }
+ if(!by('position-data'))return
+ const data=JSON.parse(by('position-data').textContent),single=!!by('entry')
+ const val=id=>by(id)?.value||''
+ const link=r=>single?'#value':'stocks/'+r.symbol.replace(':','-')+'/'
+ const title=r=>escape(r.name+' · '+r.sector+'　当前 '+fmt(r.current,4)+'　分位 '+pct(r.rank)+'　偏差 '+pct(r.premium)+'　OP2 '+fmt(r.score))
+ if(single){
+   by('company-fit').className='fit-grid'
+   by('company-fit').innerHTML=fits(data[0].series)
+   by('discount').oninput=()=>{const p=data[0].prices.fair;by('entry').textContent=ok(p)&&by('discount').checkValidity()?fmt(p*(1-Number(val('discount'))/100)):'—'}
+   by('discount').oninput()
+ }else for(const s of [...new Set(data.map(r=>r.sector))].sort())by('sector-filter').add(new Option(s,s))
+ function range(r){
+   const w=r.w,q=w.q
+   const marks=[['●',r.current,'当前'],['◇',val('basis')==='normal'?r.manual:null,'人工'],...['fair','defensive','stress'].map((k,i)=>[['◆','▲','▼'][i],r.price>0&&r.current>0&&ok(r.prices[k])?r.current*r.prices[k]/r.price:null,['合理','防御','压力'][i]])]
+   const top=Math.max(1,q[95]||0,...marks.map(m=>m[1]||0))
+   const scale=v=>8+484*Math.log1p(v)/Math.log1p(top)
+   const nums=Object.entries(q).map(([k,v])=>'P'+k+' '+fmt(v,4)).join('　')+'　'+marks.map(([m,v,t])=>t+' '+fmt(v,4)).join('　')
+   const bands=w.n?[[5,95,8,'#bdcedb'],[10,90,14,'#82b3ba'],[25,75,20,'#27857d']].map(([l,h,a,c])=>'<rect x="'+scale(q[l])+'" y="'+(26-a/2)+'" width="'+Math.max(1,scale(q[h])-scale(q[l]))+'" height="'+a+'" fill="'+c+'"/>').join('')+'<path d="M'+scale(q[50])+' 13v26" stroke="#112e47" stroke-width="2"/>':''
+   return '<a class="range-row" href="'+link(r)+'" title="'+title(r)+'　'+nums+'"><span>'+escape(r.name)+'<small>'+r.symbol+'</small></span><svg viewBox="0 0 500 53">'+bands+marks.map(([m,v],i)=>v>0?'<text x="'+scale(v)+'" y="'+[31,14,48,14,48][i]+'" text-anchor="middle" fill="'+['#a33624','#92661d','#1451a1','#00725a','#a33624'][i]+'">'+m+'</text>':'').join('')+'</svg><span>'+fmt(r.current)+' · '+pct(r.rank)+'<small>'+w.n+'/'+w.observed+' 月 '+pct(w.coverage)+'　'+(w.first?.slice(0,7)||'无有效样本')+'</small></span></a>'
+ }
+ function draw(){
+   const rows=data.map(r=>{
+     const p=r.positions[val('basis')],w=p.windows[val('horizon')]
+     return {...r,w,current:p.current,rank:w.rank,premium:r.premiums[val('benchmark')||'fair']}
+   }).filter(r=>(!val('sector-filter')||r.sector===val('sector-filter'))&&(r.name+r.symbol).toLowerCase().includes(val('find-stock').trim().toLowerCase())&&
+     (!val('max-rank')||ok(r.rank)&&r.rank*100<=+val('max-rank'))&&(!val('max-premium')||ok(r.premium)&&r.premium*100<=+val('max-premium'))&&(!val('min-score')||ok(r.score)&&r.score>=+val('min-score')))
+   const key=val('position-order')||'rank'
+   rows.sort((a,b)=>!ok(a[key])?Number(ok(b[key])):!ok(b[key])?-1:(a[key]-b[key])*(key==='score'?-1:1))
+   by('ranges').innerHTML='<small>'+rows.length+' 家 · 每行独立 log(1 + 倍数) 坐标 · 当前值 / 分位</small>'+rows.map(range).join('')
+   if(single)return
+   const included=new Set(rows.map(r=>r.symbol))
+   document.querySelectorAll('.overview tbody tr').forEach(tr=>tr.dataset.positionExcluded=included.has(tr.dataset.symbol)?'0':'1')
+   filter()
+   const pts=rows.filter(r=>ok(r.rank)&&ok(r.premium)),size=val('bubble'),max=Math.max(1,...pts.map(r=>r[size]||0))
+   const lo=Math.min(-.1,...pts.map(r=>r.premium)),hi=Math.max(.1,...pts.map(r=>r.premium)),y=v=>28+280*(hi-v)/(hi-lo)
+   by('scatter').innerHTML='<small>相对'+(val('benchmark')==='fair'?'合理':'防御')+'价值偏差 · 绿色低于基准 · '+pts.length+' / '+rows.length+' 家可定位</small><svg viewBox="0 0 860 362">'+[hi,0,lo].map(v=>'<text x="2" y="'+y(v)+'">'+pct(v)+'</text><path stroke="#b4c7d3" d="M90 '+y(v)+'H837"/>').join('')+[0,25,50,75,100].map(x=>'<text text-anchor="middle" x="'+(95+x*7.2)+'" y="345">'+x+'%</text>').join('')+pts.map(r=>'<a href="'+link(r)+'"><circle cx="'+(95+r.rank*7.2)+'" cy="'+y(r.premium)+'" r="'+(4+11*Math.sqrt((r[size]||0)/max))+'" fill="'+(r.premium>0?'#cb6a41':'#007968')+'" fill-opacity=".72" stroke="white"><title>'+title(r)+'</title></circle></a>').join('')+'</svg>'
+ }
+ document.querySelectorAll('.position-controls input,.position-controls select').forEach(el=>el.oninput=draw)
+ draw()
 })()

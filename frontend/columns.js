@@ -5,7 +5,7 @@
  const storage='vrt:overview:1', checks=new Map()
  const group=(...names)=>fields.filter(h=>names.includes(h.dataset.group)).map(h=>h.dataset.field)
  const presets={
-  默认总览:keys.slice(0,keys.indexOf('symbol')),
+  默认总览:[...keys.slice(0,keys.indexOf('symbol')),'industry','market','roic','conversion'],
   经营质量:group('评分','经营价值','盈利能力'),
   估值分析:['industry','close','market',...group('估值')],
   现金流与财务安全:['safety','core_da',...group('现金流及负债')],

@@ -134,3 +134,37 @@ boards:
   速冻食品: 食品加工
   品牌服装: 服装家纺
   电信运营商: 通信服务
+# NYU trailing PE, broad economic comparables only. Never train on these levels.
+us:
+  银行Ⅱ: Bank (Money Center)
+  证券Ⅱ: Brokerage & Investment Banking
+  白色家电: Furn/Home Furnishings
+  其他家电Ⅱ: Furn/Home Furnishings
+  通用设备: Machinery
+  自动化设备: Machinery
+  电网设备: Electrical Equipment
+  电力: Power
+  游戏Ⅱ: Software (Entertainment)
+  软件开发: Software (System & Application)
+  广告营销: Advertising
+  医药商业: Healthcare Support Services
+  化学制药: Drugs (Pharmaceutical)
+  中药Ⅱ: Drugs (Pharmaceutical)
+  医疗器械: Healthcare Products
+  医疗服务: Hospitals/Healthcare Facilities
+  调味发酵品Ⅱ: Food Processing
+  饮料乳品: Beverage (Soft)
+  化妆品: Household Products
+  医疗美容: Healthcare Products
+  专业服务: Business & Consumer Services
+  物流: Transportation
+  电池: Electrical Equipment
+  白酒Ⅱ: Beverage (Alcoholic)
+  计算机设备: Computers/Peripherals
+  乘用车: Auto & Truck
+  汽车零部件: Auto Parts
+  消费电子: Electronics (Consumer & Office)
+  光伏设备: Green & Renewable Energy
+  食品加工: Food Processing
+  服装家纺: Apparel
+  通信服务: Telecom. Services

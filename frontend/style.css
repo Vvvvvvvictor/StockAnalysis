@@ -120,3 +120,15 @@ th .column-sort{background:none;border:0;color:inherit;font:inherit;padding:2px;
 .diag-head select,.diag-head button{display:inline-block;width:auto;margin:0}
 .diag-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:12px;margin-bottom:14px}
 #diag-panel h3,#diag-panel h4{margin:10px 0 6px}
+.position-controls{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin:1rem 0}
+#positions input[type=number]{width:5rem}
+#ranges{max-height:62vh;overflow:auto}
+.range-row{display:grid;grid-template-columns: minmax(6rem,1fr) minmax(100px,4fr) minmax(8rem,1.6fr);align-items:center;border-bottom:1px solid #bed0d855;padding:4px;min-width:355px;font-variant-numeric:tabular-nums}
+.range-row:hover,[data-sector]:hover{background:#80b5bc1c;cursor:pointer}
+#positions svg,.fit-grid svg{width:100%;height:auto;display:block}
+#scatter svg{max-height:380px;font-size:14px}
+#scatter circle:hover{stroke:#142e46;stroke-width:2}
+#positions small{display:block}
+.fit-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:1rem}
+#fit-detail{scroll-margin-top:80px}
+#fit-detail pre{max-height:50vh;overflow:auto}

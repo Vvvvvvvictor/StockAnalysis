@@ -3,7 +3,7 @@
 {% from "filings.html" import annual,bridge %}
 <!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{x.company.name if x else '研究总览'}} · VRT</title>
-<link rel="stylesheet" href="{{prefix}}style.css"><script defer src="{{prefix}}charts.js"></script><script defer src="{{prefix}}app.js"></script><script defer src="{{prefix}}sort.js"></script></head>
+<link rel="stylesheet" href="{{prefix}}style.css"><script defer src="{{prefix}}charts.js"></script><script defer src="{{prefix}}app.js"></script><script defer src="{{prefix}}sort.js"></script><script defer src="{{prefix}}calibration.js"></script></head>
 <body data-names='{{names|tojson}}'><header><a href="{{prefix}}" class="brand"><svg width="31" height="31" viewBox="0 0 32 32"><path d="M2 5L14 27 29 5M11 5L15 13 20 5" stroke="currentColor" stroke-width="4" fill="none"/></svg>VRT</a><span>估值研究终端</span><small>● &nbsp; A 股研究 &nbsp; / &nbsp; CNY</small><button id="theme">◐ 主题</button></header>
 <div class="layout">
 <aside><a class="home" href="{{prefix}}calibration.html">行业估值校准</a><a class="home" href="{{prefix}}">▦　研究总览</a><a class="home" href="{{prefix}}#screen">企业质量筛选</a><a class="home" href="{{prefix}}#industries">行业总览</a><h3>股票池 <small id="stock-count">{{stocks|length}} 家</small></h3>
@@ -30,7 +30,7 @@
 {% if not x %}
 <nav><a href="#value">全部股票</a><a href="#screen">质量筛选</a><a href="#industries">行业总览</a><a href="#operating">经营价值</a></nav>
 <article id="value"><h1>研究总览 <small id="stock-hits">{{stocks|length}} 家</small></h1>
-<p>自选 {{watchlist|length}} 家 · 其余为候选企业，缺失数据保留显示 · 优先展示原指定模型 · C 级为未验证参考，D 级无可用估值 · 严格排名仅含已验证的 A / B 级</p>
+<p><a href="#positions" onclick="event.preventDefault();document.getElementById('positions').scrollIntoView()">历史分位、偏差与质量筛选 ↓</a>　自选 {{watchlist|length}} 家 · 其余为候选企业，缺失数据保留显示 · 优先展示原指定模型 · C 级为未验证参考，D 级无可用估值 · 严格排名仅含已验证的 A / B 级</p>
 <section class="scroll overview"><table data-key="overview"><thead><tr>
 {% for key,label,group,unit in fields %}<th data-field="{{key}}" data-group="{{group}}" data-unit="{{unit}}">{{label}}</th>{% endfor %}</tr></thead>
 <tbody class="listed">{% for s,v in stocks.items() %}{% set row=overview[s] %}<tr {{attrs(v)}}>
@@ -43,6 +43,7 @@
 {%- elif key in ['pool_rank','industry_rank','industry_size'] and val is not none -%}{{val}}
 {%- else -%}{{val|f(unit=='%')}}{{' '~unit if val is not none and unit in ['倍','天']}}
 {%- endif -%}</td>{% endfor %}</tr>{% endfor %}</tbody></table></section>
+{% include "positions.html" %}
 <h2>年度归母净利润 <small> 最近十年</small></h2>
 <div class="tiles listed">{% for s,v in stocks.items() %}<section {{attrs(v)}}><a href="stocks/{{s|slug}}/">{{v.company.name}} ↗</a><small>{{v.company.industry}} · {{v.market_price.period or '暂无行情'}}</small><div class="chart" data-series='{{annual_profits(v)|tojson}}'></div></section>{% endfor %}</div></article>
 {% include "screen.html" %}
@@ -52,7 +53,7 @@
 {{archives()}}<h1>{{x.company.name}}　<span>¥ {{q.price|f}}</span> <small>{{(q.change_pct|f ~ '%') if q.change_pct!=none and q.change_pct is defined else '涨幅缺失'}}　 {{q.period or '无有效行情'}}　{{(x.data_quality.daily_prices.status)|zh}}</small></h1>
 {% if q.hk %}<p>两地上市 · {{q.hk.code}}.HK　{% if q.hk.cap %}A 股 {{q.hk.mainland|int}} 股 × {{q.price|f}} 元 + 港股 {{q.hk.shares|int}} 股 × {{q.hk.price|f}} 港元 × <a href="{{q.hk.source}}">同日中间价 {{q.hk.cny_per_hkd|round(6)}}</a> = {{x.market_cap|f}} 元。{% else %}{{q.hk.reason}}。{% endif %}历史期末市值按 A 股价格及当期总股本估算。每股估值沿用合并口径。</p>{% endif %}
 <nav>{% for id,title in [('value','估值'),('finance','财报'), ('operating','经营价值'),('analysis','盈利与预测'),('quality','盈利质量'),('dividend','分红'),('history','实算历史'),('health','数据健康'),('ai','智能研究')] %}<a href="#{{id}}">{{title}}</a>{% if id=='history' and charts %}<a href="#multiples">历史估值</a>{% endif %}{% endfor %}</nav>
-<article id="value">{% include "industry.html" %}{% include "sotp.html" %}<section><h2>选择模型 <select id="model">{% if not (x.primary or x.preferred_model) %}<option value="" selected>请选择模型</option>{% endif %}{% for m in x.valuation_models %}<option value="{{m}}" {{'selected' if m==(x.primary or x.preferred_model)}}>{{m|zh}}</option>{% endfor %}</select></h2>
+<article id="value">{% include "positions.html" %}{% include "industry.html" %}{% include "sotp.html" %}<section><h2>选择模型 <select id="model">{% if not (x.primary or x.preferred_model) %}<option value="" selected>请选择模型</option>{% endif %}{% for m in x.valuation_models %}<option value="{{m}}" {{'selected' if m==(x.primary or x.preferred_model)}}>{{m|zh}}</option>{% endfor %}</select></h2>
 <p>未经校准的参考情景 · 首页默认 {{x.primary|zh if x.primary else '无可用结果'}} · 切换仅影响本页</p><a href="#history">查看所选模型实算历史 ↗</a>
 <div class="kpis" id="selected-values">{% for n,k in [('悲观','bear_value'),('基准','base_value'),('乐观','bull_value'),('安全边际','margin_of_safety')] %}<div><small>{{n}}</small><strong>{{h[k]|f(loop.last)}}</strong></div>{% endfor %}</div>
 {% for m,v in x.valuation_models.items() %}<div class="model" data-id="{{m}}" data-kpi='{{([v.cases.BEAR_CASE.value|f,v.cases.BASE_CASE.value|f,v.cases.BULL_CASE.value|f,v.cases.BASE_CASE.mos|f(true)] if v.cases else ["见阻断原因"]*4)|tojson}}'><small>{{m|zh}} · {{v.status|zh}} · {{'行业推荐' if v.recommended else '非行业主流，仅供交叉核对，参数可能不反映本业风险'}}</small><p>{{v.formula}}</p>{% if v.basis %}<p class="warn">{{(v.basis)|zh}}</p>{% endif %}

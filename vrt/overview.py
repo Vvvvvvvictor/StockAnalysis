@@ -21,6 +21,23 @@ FIELDS = [
     ("delta_base_value", "基准变化", "估值", ""),
     ("forward", "预测市盈率", "估值", ""),
     ("total", "OP2 综合分", "评分", ""),
+    ("normalizedPE","正常化 PE","估值","倍"),
+    *[(f"position{w}",f"{w} 年 PE 分位","估值","%") for w in (3,5,10)],
+    ("sectorRank","板块 PE 历史分位","估值","%"),
+    ("peerRank","池内同行 PE 升序名次","估值",""),
+    ("manual","人工 PE","估值","倍"),
+    ("base","基础 PE","估值","倍"),
+    ("sectorFactor","行业修正","估值","倍"),
+    ("companyFactor","企业修正","估值","倍"),
+    ("fundPE","基本面 PE","估值","倍"),
+    ("defensive","防御 PE","估值","倍"),
+    ("stress","压力 PE","估值","倍"),
+    ("equity","合理股权价值","估值","元"),
+    ("intrinsic","合理价","估值",""),
+    ("premium","合理价值偏差","估值","%"),
+    ("defPremium","防御价值偏差","估值","%"),
+    ("fitGrowth","初始增长","估值","%"),
+    ("monthCoverage","10 年有效月占观测","估值","%"),
     ("symbol", "股票代码", "基础信息", ""),
     ("industry", "细分行业", "基础信息", ""),
     ("market", "市值", "基础信息", "元"),
@@ -39,7 +56,6 @@ FIELDS = [
     ("coverage", "数据覆盖率", "评分", "%"),
     ("fair_pe", "行业合理 PE", "估值", "倍"),
     ("fair", "行业合理价格", "估值", ""),
-    ("percentile", "PE 分位（5年）", "估值", "%"),
     ("core", "Core EBIT", "经营价值", "元"),
     ("core_da", "Core EBITDA", "经营价值", "元"),
     ("nopat", "Core NOPAT", "经营价值", "元"),
@@ -113,8 +129,16 @@ def values(x, op):
          and r["period"] == shift(a["period"], -12)), {}
     )
     sales = div(a.get("TOTAL_OPERATE_INCOME"), previous.get("TOTAL_OPERATE_INCOME"))
-    windows = x["historical_valuation"].get("windows", [])
+    f=x["fundamental"]
+    w=f["positions"]["ttm"]["windows"]
     return {
+        **{k:f[k] for k in ("base","manual","sectorFactor","companyFactor","sectorRank")},
+        **{f"position{i}":w[str(i)]["rank"] for i in (3,5,10)},
+        "peerRank":f["rank"],"fundPE":f["point"].get("pe"),"fitGrowth":f["point"].get("g"),
+        "normalizedPE":f["positions"]["normal"]["current"],"monthCoverage":w["10"]["coverage"],
+        "defensive":f["risk"].get("defensive"),"stress":f["risk"].get("stress"),
+        "equity":f["amounts"]["fair"],"intrinsic":f["prices"]["fair"],
+        "premium":f["premiums"]["fair"],"defPremium":f["premiums"]["defensive"],
         **x["valuation_history"][-1], **a, **x["op2"],
         **{k: fin.get(k) for k in ("ROEJQ", "TOTALOPERATEREVE", "PARENTNETPROFIT", "period")},
         **{k: q.get(k) for k in ("pe_ttm", "pb", "yield")},
@@ -125,8 +149,6 @@ def values(x, op):
         "forward": div(q.get("price"), forward["forward_eps"]) if forward else None,
         "fair_pe": pe[1] if pe else None,
         "fair": sector["cases"]["行业调整 PE"]["values"][1],
-        "percentile": next((r["percentile"] for r in windows
-                            if r["metric"] == "peTTM" and r["window"] == "5Y"), None),
         "fcf_yield": div(a.get("fcf"), market),
         "owner_yield": div(a.get("owner"), market),
         "net_cash": sub(a.get("MONETARYFUNDS"), a.get("debt")),

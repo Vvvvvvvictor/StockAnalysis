@@ -109,6 +109,25 @@ def segments(root, companies):
         cached(root / f"business-{code}-{date.today()}.json.gz", get)
 
 
+def us_annual(root, end):
+    folder = root / "us"
+    folder.mkdir(exist_ok=True)
+    for year in range(2006, end.year - 1):
+        path = folder / f"pedata{year%100:02d}.xls"
+        if path.exists():
+            continue
+        time.sleep(.5)
+        response = requests.get(
+            "https://pages.stern.nyu.edu/~adamodar/pc/archives/" + path.name, timeout=25
+        )
+        if response.status_code == 404:
+            continue
+        response.raise_for_status()
+        if not response.content.startswith(bytes.fromhex("d0cf11e0")):
+            raise ValueError(path.name)
+        path.write_bytes(response.content)
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1])
     root.mkdir(exist_ok=True, parents=True)
@@ -137,6 +156,8 @@ if __name__ == "__main__":
                 )
                 <= end
             ]
+            jobs.append(pool.submit(us_annual, root, end))
+            quarters.extend(f"{y}-12-31" for y in range(2006,2016))
             panel(root, days, True)
             panel(root, quarters, False)
         for job in jobs:

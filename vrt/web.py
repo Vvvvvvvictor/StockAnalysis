@@ -1,3 +1,4 @@
+import gzip
 import json
 import os
 import re
@@ -17,7 +18,8 @@ from .disclosures import archive
 from .fields import FIELD_NAMES, SCREEN, field_page, gap
 from .history import monthly
 from .industry import study
-from .dynamic import research, multiple
+from .dynamic import research
+from . import fundamentals
 from scripts.dynamic_daily import sources
 from .overview import FIELDS, values
 from .screen import overview, research_pool
@@ -282,6 +284,13 @@ def build(db, cfg, site: Path, current=None):
     fit = json.loads((ROOT / "docs/dynamic/fit.json").read_text())
     nbs = max(folder.glob("nbs-*.json"), default=ROOT / "docs/dynamic/nbs.json")
     official = json.loads(nbs.read_text())
+    inputs=json.loads((ROOT / "docs/dynamic/annual.json").read_text())
+    latest_day=max(x["market_price"].get("period") or x["generated_at"][:10] for x in stocks.values())
+    latest_rate=max((r for r in rates if max(r["period"],r["published"])<=latest_day),key=lambda r:r["period"],default={})
+    rf=latest_rate.get("EMM00166466")
+    sectors=fundamentals.sectors(policy,inputs,rf/100 if rf is not None else None,operating)
+    histories={}
+
     for symbol, x in stocks.items():
         op = operating[symbol]
         day = x["market_price"].get("period") or x["generated_at"][:10]
@@ -307,6 +316,22 @@ def build(db, cfg, site: Path, current=None):
             stats.get("industries", {}) if stats.get("asof", "") <= day else {},
         )
         x["sotp"] = research(x, op, policy, fit, sources(folder,symbol[-6:]))
+        records=rows(db,symbol,"historical_valuation",x["generated_at"])
+        histories[symbol]=records
+        earlier=folder/"bao"/(symbol[-6:]+".json.gz")
+        if earlier.exists():
+            with gzip.open(earlier) as raw:
+                records=records+json.load(raw)
+        sector=sectors[op["industry"]]
+        x["fundamental"]=fundamentals.company(x,op,sector,inputs["boards"][sector["board"]],inputs,records)
+    fundamentals.peers(stocks)
+    for name, sector in sectors.items():
+        for key in ("core", "core_da"):
+            sector[key] = fundamentals.med(
+                v["fundamental"]["implied"][key] for v in stocks.values()
+                if v["fundamental"]["sector"] == name
+            )
+    for symbol,x in stocks.items():
         # The export includes same-build peers. Keep the original valuation addressable.
         h = x["valuation_history"][-1]
         if symbol in cfg["stocks"]:
@@ -342,17 +367,9 @@ def build(db, cfg, site: Path, current=None):
         for f in ["app.js", "charts.js", "columns.js", "archive.js", "style.css", "operating.js", "sort.js", "industry.js", "calibration.js"]:
             shutil.copy(ROOT / "frontend" / f, stage / f)
 
-        diag_src = ROOT / "docs/dynamic/diagnostics"
-        if diag_src.exists():
-            diag_dst = stage / "diagnostics"
-            diag_dst.mkdir()
-            for jf in sorted(diag_src.glob("*.json")):
-                shutil.copy(jf, diag_dst / jf.name)
-
-        (stage / "calibration.html").write_text(env.get_template("calibration.html").render(
-            fit=fit, policy=policy, official=official, stocks=stocks,
-            estimates={s:multiple(policy,s,fit["fits"],None,None) for s in policy["parameters"]}))
-        (stage / "calibration.json").write_text(dump(fit))
+        calibration=dict(**inputs,sectors=sectors,official=official)
+        (stage/"calibration.html").write_text(env.get_template("calibration.html").render(**calibration))
+        (stage/"calibration.json").write_text(dump(calibration))
         (stage / "operating").mkdir()
         (stage / "screen.json").write_text(dump(candidates))
         (stage / "operating.json").write_text(dump(summaries))
@@ -390,17 +407,16 @@ def build(db, cfg, site: Path, current=None):
                 op=operating[x["company"]["symbol"]] if x else None,
                 focus=cfg["valuation_models"]["research_focus"],
                 fields=FIELDS,
+                positions=[dict(symbol=s,name=v["company"]["name"],score=v["op2"]["total"],market=v["market_cap"],
+                    price=v["market_price"].get("price"),**{k:f[k] for k in ("sector","positions","prices","premiums","manual")},
+                    series=f["series"] if x else None) for s,v in stocks.items() if not x or s==x["company"]["symbol"]
+                    for f in [v["fundamental"]]],
                 overview=None if x else {s: values(v, operating[s]) for s, v in stocks.items()},
                 op_list=summaries,
                 policy=policy,
                 op_config=cfg["operating"],
                 charts=monthly(
-                    rows(
-                        db,
-                        x["company"]["symbol"],
-                        "historical_valuation",
-                        x["generated_at"],
-                    ),
+                    histories[x["company"]["symbol"]],
                     x["historical_valuation"],
                     cfg["data_quality"],
                 )
